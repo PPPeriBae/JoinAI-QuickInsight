@@ -31,7 +31,7 @@ export function SaveButton({
         prompts,
       });
       if (res.data.ok) {
-        toast.success("Your space is updated! 🎉", {
+        toast.success("已更新", {
           action: {
             label: "See Space",
             onClick: () => {
@@ -43,7 +43,7 @@ export function SaveButton({
           },
         });
       } else {
-        toast.error(res?.data?.error || "Failed to update space");
+        toast.error(res?.data?.error || "更新失败");
       }
     } catch (err: any) {
       toast.error(err.response?.data?.error || err.message);

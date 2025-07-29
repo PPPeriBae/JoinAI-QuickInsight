@@ -117,7 +117,7 @@ export const Preview = ({
         if (isAiWorking) {
           e.preventDefault();
           e.stopPropagation();
-          toast.warning("Please wait for the AI to finish working.");
+          toast.warning("等待AI生成.");
         }
       }}
     >

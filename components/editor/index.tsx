@@ -148,7 +148,7 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
 
   useMount(() => {
     if (deploy && project?._id) {
-      toast.success("Your project is deployed! 🎉", {
+      toast.success("部署成功", {
         action: {
           label: "See Project",
           onClick: () => {
@@ -163,7 +163,7 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
     }
     if (htmlStorage) {
       removeHtmlStorage();
-      toast.warning("Previous HTML content restored from local storage.");
+      // toast.warning("Previous HTML content restored from local storage.");
     }
 
     resetLayout();
@@ -230,7 +230,7 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
                 className="size-4 absolute top-2 right-5 text-neutral-500 hover:text-neutral-300 z-2 cursor-pointer"
                 onClick={() => {
                   copyToClipboard(html);
-                  toast.success("HTML copied to clipboard!");
+                  toast.success("已复制");
                 }}
               />
               <Editor
