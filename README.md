@@ -2,6 +2,11 @@
 
 ## 目录
 - [运行](#运行)
+- [代码结构](#代码结构)
+  - [后端](#后端appapi)
+  - [前端](#前端componentseditor)
+  - [提示词模板](#提示词模板)
+  - [静态文件](#静态文件public)
 - [功能](#功能)
     - [UI 助手](#ui-助手)
     - [PPT 助手](#ppt-助手)
@@ -13,6 +18,29 @@
 npm install & npm run dev
 ```
 默认端口 3010
+
+
+## 代码结构
+
+### 后端（`./app/api`）
+
+- `ask-ai/`
+  - POST：首次生成页面
+  - PUT：编辑修改页面
+- `re-design/`
+  - PUT：根据 URL 获取已有页面
+
+### 前端（`./components/editor`）
+
+- `ask-ai/`：HTML 元素编辑器 + 对话框生成界面
+- `preview/`：页面预览组件
+
+### 提示词模板
+
+- `./lib/prompts.ts`：封装所有提示词
+
+### 静态文件(`./public`)
+- 图标、字体等，可直接通过 URL 访问
 
 ## 功能
 
