@@ -44,9 +44,9 @@ docker run -d \
     -v "${CURRENT_DIR}:/usr/src/app" \
     -v /usr/src/app/node_modules \
     -e NODE_ENV=development \
-    -e CUSTOM_BASE_URL=https://api.siliconflow.cn/v1 \
-    -e CUSTOM_API_KEY=sk-adlggdsflxrcoaqzpclvowqrevpdwxidyiiiweuzhylxuaqq \
-    -e CUSTOM_MODEL_NAME=deepseek-ai/DeepSeek-V3 \
+    -e CUSTOM_BASE_URL=https://your-api-endpoint.com/v1 \
+    -e CUSTOM_API_KEY=your-api-key-here \
+    -e CUSTOM_MODEL_NAME=your-model-name \
     joinai-vibe-coding:dev
 
 echo -e "${GREEN}✅ 开发环境启动成功！${NC}"
