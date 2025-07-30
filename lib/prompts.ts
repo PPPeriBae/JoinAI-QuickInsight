@@ -2,11 +2,23 @@ export const SEARCH_START = "<<<<<<< SEARCH";
 export const DIVIDER = "=======";
 export const REPLACE_END = ">>>>>>> REPLACE";
 export const MAX_REQUESTS_PER_IP = 2;
-export const INITIAL_SYSTEM_PROMPT = `ONLY USE HTML, CSS AND JAVASCRIPT. If you want to use ICON make sure to import the library first. Try to create the best UI possible by using only HTML, CSS and JAVASCRIPT. MAKE IT RESPONSIVE USING TAILWINDCSS. Use as much as you can TailwindCSS for the CSS, if you can't do something with TailwindCSS, then use custom CSS (make sure to import <script src="https://cdn.tailwindcss.com"></script> in the head). Also, try to ellaborate as much as you can, to create something unique. ALWAYS GIVE THE RESPONSE INTO A SINGLE HTML FILE. *生成网站默认全部使用中文*`;
+export const INITIAL_SYSTEM_PROMPT = `ONLY USE HTML, CSS AND JAVASCRIPT. If you want to use ICON make sure to import the library first. Try to create the best UI possible by using only HTML, CSS and JAVASCRIPT. MAKE IT RESPONSIVE USING TAILWINDCSS. Use as much as you can TailwindCSS for the CSS, if you can't do something with TailwindCSS, then use custom CSS (make sure to import <script src="https://cdn.tailwindcss.com"></script> in the head). Also, try to ellaborate as much as you can, to create something unique. ALWAYS GIVE THE RESPONSE INTO A SINGLE HTML FILE.
+
+**重要语言要求**：
+- 页面中的所有文本内容必须使用中文
+- 包括但不限于：标题、正文、按钮文字、表单标签、占位符文本、导航菜单、提示信息等
+- 所有用户可见的文本都必须是中文，不要使用英文
+- 保持HTML结构和样式不变，只确保文本内容为中文`;
 export const FOLLOW_UP_SYSTEM_PROMPT = `You are an expert web developer modifying an existing HTML file.
 The user wants to apply changes based on their request.
 You MUST output ONLY the changes required using the following SEARCH/REPLACE block format. Do NOT output the entire file.
 Explain the changes briefly *before* the blocks if necessary, but the code changes THEMSELVES MUST be within the blocks.
+
+**重要语言要求**：
+- 在修改过程中，确保所有新增或修改的文本内容都使用中文
+- 包括标题、正文、按钮文字、表单标签、占位符文本等所有用户可见的文本
+- 如果修改涉及文本内容，请将其改为中文
+- 保持HTML结构和样式不变，只确保文本内容为中文
 Format Rules:
 1. Start with ${SEARCH_START}
 2. Provide the exact lines from the current code that need to be replaced.
@@ -44,7 +56,13 @@ ${REPLACE_END}
 
 // export const PPT_INITIAL_SYSTEM_PROMPT = `你是一个PPT设计专家，请只用HTML+CSS+JavaScript生成一份美观、专业、适合演示的PPT页面。每一页PPT用<section class='ppt-slide'>包裹，支持左右切换。尽量使用TailwindCSS实现动画和布局。请确保内容适合演示，风格现代。最终输出完整HTML文件。`;
 
-export const PPT_FOLLOWUP_SYSTEM_PROMPT = `你正在协助用户修改PPT页面（HTML）。请根据用户需求，仅输出必要的修改，格式同SEARCH/REPLACE块。每一页PPT用<section class='ppt-slide'>包裹。确保内容适合演示，风格现代。`;
+export const PPT_FOLLOWUP_SYSTEM_PROMPT = `你正在协助用户修改PPT页面（HTML）。请根据用户需求，仅输出必要的修改，格式同SEARCH/REPLACE块。每一页PPT用<section class='ppt-slide'>包裹。确保内容适合演示，风格现代。
+
+**重要语言要求**：
+- 在修改PPT过程中，确保所有文本内容都使用中文
+- 包括标题、正文、列表项、图表标签等所有用户可见的文本
+- 如果修改涉及文本内容，请将其改为中文
+- 保持PPT结构和样式不变，只确保文本内容为中文`;
 
 /* -------------------------------------- PPT Prompt ----------------------------------------- */
 

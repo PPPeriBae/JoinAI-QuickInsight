@@ -1,0 +1,27 @@
+version: '3.8'
+
+services:
+  joinai-dev:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    ports:
+      - "3010:3010"
+    volumes:
+      # 挂载源代码目录（实现代码热更新）
+      - .:/usr/src/app
+      # 排除node_modules，使用容器内的
+      - /usr/src/app/node_modules
+      # 排除.next构建目录，使用容器内的
+      - /usr/src/app/.next
+    environment:
+      - NODE_ENV=development
+      - CUSTOM_BASE_URL=https://api.deepseek.com/v1
+      - CUSTOM_API_KEY=your-api-key-here
+      - CUSTOM_MODEL_NAME=deepseek-chat
+      - MONGODB_URI=mongodb://localhost:27017/joinai-vibe-coding
+    # 保持容器运行
+    stdin_open: true
+    tty: true
+    # 自动重启
+    restart: unless-stopped
