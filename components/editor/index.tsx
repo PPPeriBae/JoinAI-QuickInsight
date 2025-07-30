@@ -338,6 +338,13 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
             setCurrentTab("chat");
           }}
           mode={mode}
+          onHtmlChange={(newHtml) => {
+            // 从完整的HTML文档中提取body内容
+            const parser = new DOMParser();
+            const doc = parser.parseFromString(newHtml, 'text/html');
+            const bodyContent = doc.body.innerHTML;
+            setHtml(bodyContent);
+          }}
         />
       </main>
     </section>

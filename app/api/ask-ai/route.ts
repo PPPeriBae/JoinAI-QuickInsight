@@ -12,12 +12,11 @@ import {
 } from "@/lib/prompts";
 
 const openai = new OpenAI({
-  apiKey: process.env.CUSTOM_API_KEY,
-  baseURL: process.env.CUSTOM_BASE_URL,
+  apiKey: process.env.CUSTOM_API_KEY || "",
+  baseURL: process.env.CUSTOM_BASE_URL || "",
 });
 
-const modelName = "deepseek-chat";
-console.log("ENV:", process.env.CUSTOM_API_KEY);
+const modelName = process.env.CUSTOM_MODEL_NAME || "";
 
 export async function POST(request: NextRequest) {
   const body = await request.json();

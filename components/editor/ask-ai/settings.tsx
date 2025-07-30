@@ -75,7 +75,7 @@ export function Settings({
           align="center"
         >
           <header className="flex items-center justify-center text-sm px-4 py-3 border-b gap-2 bg-neutral-950 border-neutral-800 font-semibold text-neutral-200">
-            模型选择
+            大模型选择
           </header>
           <main className="px-4 pt-5 pb-6 space-y-5">
             {error !== "" && (
@@ -96,7 +96,6 @@ export function Settings({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
-                    <SelectLabel>LLM models</SelectLabel>
                     {MODELS.map(
                       ({
                         value,

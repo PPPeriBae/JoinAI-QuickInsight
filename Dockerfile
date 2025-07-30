@@ -9,7 +9,7 @@ COPY --chown=1000 package.json package-lock.json ./
 # Copy the rest of the application files to the container
 COPY --chown=1000 . .
 
-RUN npm install
+RUN PUPPETEER_SKIP_DOWNLOAD=true npm install
 RUN npm run build
 
 # Expose the application port (assuming your app runs on port 3000)
