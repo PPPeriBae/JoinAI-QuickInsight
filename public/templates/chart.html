@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数据可视化仪表板</title>
+    
+    <!-- 本地字体 -->
+    <link rel="stylesheet" href="/libs/css/local-fonts.css">
+    
+    <!-- Tailwind CSS 基础样式 -->
+    <link rel="stylesheet" href="/libs/css/tailwind-base.css">
+    
+    <!-- Chart.js -->
+    <script src="/libs/js/chart.min.js"></script>
+    
+    <!-- ECharts -->
+    <script src="/libs/js/echarts.min.js"></script>
+    
+    <style>
+        body {
+            font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        
+        .dashboard-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .metric-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 12px;
+            padding: 24px;
+            text-align: center;
+            transition: transform 0.3s ease;
+        }
+        
+        .metric-card:hover {
+            transform: translateY(-4px);
+        }
+        
+        .chart-container {
+            position: relative;
+            height: 300px;
+            margin: 20px 0;
+        }
+    </style>
+</head>
+<body class="p-6">
+    <div class="max-w-7xl mx-auto">
+        <!-- 页面标题 -->
+        <div class="text-center mb-8">
+            <h1 class="text-4xl font-bold text-white mb-4">数据可视化仪表板</h1>
+            <p class="text-xl text-white opacity-90">实时监控业务数据，洞察趋势变化</p>
+        </div>
+
+        <!-- 关键指标卡片 -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+            <div class="metric-card">
+                <div class="text-3xl font-bold mb-2">1,234</div>
+                <div class="text-sm opacity-90">总用户数</div>
+                <div class="text-xs mt-2 opacity-75">↑ 12% 较上月</div>
+            </div>
+            <div class="metric-card">
+                <div class="text-3xl font-bold mb-2">¥56.7万</div>
+                <div class="text-sm opacity-90">月收入</div>
+                <div class="text-xs mt-2 opacity-75">↑ 8.5% 较上月</div>
+            </div>
+            <div class="metric-card">
+                <div class="text-3xl font-bold mb-2">89.2%</div>
+                <div class="text-sm opacity-90">客户满意度</div>
+                <div class="text-xs mt-2 opacity-75">↑ 2.1% 较上月</div>
+            </div>
+            <div class="metric-card">
+                <div class="text-3xl font-bold mb-2">456</div>
+                <div class="text-sm opacity-90">活跃项目</div>
+                <div class="text-xs mt-2 opacity-75">↑ 15% 较上月</div>
+            </div>
+        </div>
+
+        <!-- 图表区域 -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+            <!-- Chart.js 柱状图 -->
+            <div class="dashboard-card p-6">
+                <h3 class="text-xl font-semibold text-gray-800 mb-4">月度销售趋势</h3>
+                <div class="chart-container">
+                    <canvas id="salesChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Chart.js 折线图 -->
+            <div class="dashboard-card p-6">
+                <h3 class="text-xl font-semibold text-gray-800 mb-4">用户增长趋势</h3>
+                <div class="chart-container">
+                    <canvas id="userChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- ECharts 饼图 -->
+            <div class="dashboard-card p-6">
+                <h3 class="text-xl font-semibold text-gray-800 mb-4">产品销售占比</h3>
+                <div id="pieChart" class="chart-container"></div>
+            </div>
+
+            <!-- ECharts 雷达图 -->
+            <div class="dashboard-card p-6">
+                <h3 class="text-xl font-semibold text-gray-800 mb-4">业务能力评估</h3>
+                <div id="radarChart" class="chart-container"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Chart.js 柱状图
+        const salesCtx = document.getElementById('salesChart').getContext('2d');
+        new Chart(salesCtx, {
+            type: 'bar',
+            data: {
+                labels: ['1月', '2月', '3月', '4月', '5月', '6月'],
+                datasets: [{
+                    label: '销售额 (万元)',
+                    data: [12, 19, 15, 25, 22, 30],
+                    backgroundColor: 'rgba(102, 126, 234, 0.8)',
+                    borderColor: 'rgba(102, 126, 234, 1)',
+                    borderWidth: 1,
+                    borderRadius: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: false
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        grid: {
+                            color: 'rgba(0,0,0,0.1)'
+                        }
+                    },
+                    x: {
+                        grid: {
+                            display: false
+                        }
+                    }
+                }
+            }
+        });
+
+        // Chart.js 折线图
+        const userCtx = document.getElementById('userChart').getContext('2d');
+        new Chart(userCtx, {
+            type: 'line',
+            data: {
+                labels: ['1月', '2月', '3月', '4月', '5月', '6月'],
+                datasets: [{
+                    label: '新增用户',
+                    data: [65, 78, 90, 81, 96, 105],
+                    fill: true,
+                    backgroundColor: 'rgba(118, 75, 162, 0.1)',
+                    borderColor: 'rgba(118, 75, 162, 1)',
+                    borderWidth: 3,
+                    tension: 0.4,
+                    pointBackgroundColor: 'rgba(118, 75, 162, 1)',
+                    pointBorderColor: '#fff',
+                    pointBorderWidth: 2,
+                    pointRadius: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: false
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        grid: {
+                            color: 'rgba(0,0,0,0.1)'
+                        }
+                    },
+                    x: {
+                        grid: {
+                            display: false
+                        }
+                    }
+                }
+            }
+        });
+
+        // ECharts 饼图
+        const pieChart = echarts.init(document.getElementById('pieChart'));
+        const pieOption = {
+            tooltip: {
+                trigger: 'item',
+                formatter: '{a} <br/>{b}: {c} ({d}%)'
+            },
+            series: [{
+                name: '产品销售',
+                type: 'pie',
+                radius: ['40%', '70%'],
+                avoidLabelOverlap: false,
+                itemStyle: {
+                    borderRadius: 10,
+                    borderColor: '#fff',
+                    borderWidth: 2
+                },
+                label: {
+                    show: false,
+                    position: 'center'
+                },
+                emphasis: {
+                    label: {
+                        show: true,
+                        fontSize: '18',
+                        fontWeight: 'bold'
+                    }
+                },
+                labelLine: {
+                    show: false
+                },
+                data: [
+                    {value: 335, name: '产品A', itemStyle: {color: '#667eea'}},
+                    {value: 310, name: '产品B', itemStyle: {color: '#764ba2'}},
+                    {value: 234, name: '产品C', itemStyle: {color: '#f093fb'}},
+                    {value: 135, name: '产品D', itemStyle: {color: '#4facfe'}},
+                    {value: 148, name: '产品E', itemStyle: {color: '#43e97b'}}
+                ]
+            }]
+        };
+        pieChart.setOption(pieOption);
+
+        // ECharts 雷达图
+        const radarChart = echarts.init(document.getElementById('radarChart'));
+        const radarOption = {
+            tooltip: {},
+            radar: {
+                indicator: [
+                    { name: '技术能力', max: 100 },
+                    { name: '市场营销', max: 100 },
+                    { name: '客户服务', max: 100 },
+                    { name: '产品质量', max: 100 },
+                    { name: '团队协作', max: 100 },
+                    { name: '创新能力', max: 100 }
+                ],
+                radius: 80,
+                splitArea: {
+                    areaStyle: {
+                        color: ['rgba(102, 126, 234, 0.1)', 'rgba(118, 75, 162, 0.1)']
+                    }
+                }
+            },
+            series: [{
+                name: '业务能力',
+                type: 'radar',
+                data: [{
+                    value: [85, 78, 92, 88, 75, 82],
+                    name: '当前水平',
+                    areaStyle: {
+                        color: 'rgba(102, 126, 234, 0.3)'
+                    },
+                    lineStyle: {
+                        color: '#667eea',
+                        width: 3
+                    },
+                    itemStyle: {
+                        color: '#667eea'
+                    }
+                }]
+            }]
+        };
+        radarChart.setOption(radarOption);
+
+        // 响应式处理
+        window.addEventListener('resize', function() {
+            pieChart.resize();
+            radarChart.resize();
+        });
+
+        // 模拟数据更新
+        setInterval(function() {
+            // 更新关键指标
+            const metrics = document.querySelectorAll('.metric-card .text-3xl');
+            metrics.forEach(metric => {
+                const currentValue = parseInt(metric.textContent.replace(/[^\d]/g, ''));
+                const newValue = currentValue + Math.floor(Math.random() * 10) - 5;
+                if (metric.textContent.includes('¥')) {
+                    metric.textContent = `¥${(newValue / 10).toFixed(1)}万`;
+                } else if (metric.textContent.includes('%')) {
+                    metric.textContent = `${Math.max(0, Math.min(100, newValue))}%`;
+                } else {
+                    metric.textContent = Math.max(0, newValue).toString();
+                }
+            });
+        }, 5000);
+    </script>
+</body>
+</html>

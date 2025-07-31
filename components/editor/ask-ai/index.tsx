@@ -19,6 +19,55 @@ import Loading from "@/components/loading";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
 
+// HTML清理函数，用于处理AI响应中的额外文本
+function cleanAIResponse(response: string): string {
+  const originalLength = response.length;
+  console.log("[HTML-CLEAN] 开始清理，原始内容前100字符:", response.substring(0, 100));
+
+  // 1. 尝试提取完整的HTML文档（最严格的匹配）
+  const htmlMatch = response.match(/<!DOCTYPE html>[\s\S]*?<\/html>/);
+  if (htmlMatch) {
+    console.log("[HTML-CLEAN] ✅ 提取完整HTML文档，原长度:", originalLength, "清理后:", htmlMatch[0].length);
+    return htmlMatch[0];
+  }
+
+  // 2. 尝试提取HTML代码块
+  const codeBlockMatch = response.match(/```html\s*([\s\S]*?)\s*```/);
+  if (codeBlockMatch) {
+    console.log("[HTML-CLEAN] ✅ 提取HTML代码块，原长度:", originalLength, "清理后:", codeBlockMatch[1].trim().length);
+    return codeBlockMatch[1].trim();
+  }
+
+  // 3. 查找HTML开始位置，移除之前的所有内容
+  const htmlStartIndex = response.indexOf('<!DOCTYPE html>');
+  if (htmlStartIndex > 0) {
+    const htmlPart = response.substring(htmlStartIndex);
+    const htmlEndMatch = htmlPart.match(/<!DOCTYPE html>[\s\S]*?<\/html>/);
+    if (htmlEndMatch) {
+      console.log("[HTML-CLEAN] ✅ 找到HTML开始位置并提取，原长度:", originalLength, "清理后:", htmlEndMatch[0].length);
+      return htmlEndMatch[0];
+    }
+  }
+
+  // 4. 手动清理markdown标记
+  let cleaned = response
+    .replace(/^#.*$/gm, '') // 移除markdown标题
+    .replace(/```html\s*/g, '') // 移除开始的代码块标记
+    .replace(/```\s*$/gm, '') // 移除结束的代码块标记
+    .replace(/^[\s\S]*?(?=<!DOCTYPE html>)/m, '') // 移除DOCTYPE之前的所有内容
+    .trim();
+
+  // 5. 如果清理后的内容以<!DOCTYPE开始，说明是有效的HTML
+  if (cleaned.startsWith('<!DOCTYPE') || cleaned.startsWith('<html')) {
+    console.log("[HTML-CLEAN] ✅ 手动清理成功，原长度:", originalLength, "清理后:", cleaned.length);
+    return cleaned;
+  }
+
+  // 6. 最后的fallback，返回原始响应
+  console.log("[HTML-CLEAN] ❌ 无法清理，返回原始响应，长度:", originalLength);
+  return response;
+}
+
 import { TooltipContent } from "@radix-ui/react-tooltip";
 import { SelectedHtmlElement } from "./selected-html-element";
 import { FollowUpTooltip } from "./follow-up-tooltip";
@@ -131,12 +180,14 @@ export function AskAI({
             setisAiWorking(false);
             return;
           }
-          setHtml(res.html);
+          // 清理返回的HTML
+          const cleanedHtml = cleanAIResponse(res.html);
+          setHtml(cleanedHtml);
           toast.success("生成完成");
           setPreviousPrompt(prompt);
           setPrompt("");
           setisAiWorking(false);
-          onSuccess(res.html, prompt, res.updatedLines);
+          onSuccess(cleanedHtml, prompt, res.updatedLines);
           if (audio.current) audio.current.play();
         }
       } else {
@@ -195,14 +246,14 @@ export function AskAI({
               }
               if (audio.current) audio.current.play();
 
-              // Now we have the complete HTML including </html>, so set it to be sure
-              const finalDoc = contentResponse.match(
-                /<!DOCTYPE html>[\s\S]*<\/html>/
-              )?.[0];
-              if (finalDoc) {
-                setHtml(finalDoc);
-              }
-              onSuccess(finalDoc ?? contentResponse, prompt);
+              // 清理AI响应，确保只保存纯HTML
+              console.log("[FINAL-CLEAN] 最终响应长度:", contentResponse.length);
+              console.log("[FINAL-CLEAN] 最终响应前200字符:", contentResponse.substring(0, 200));
+              const cleanedHtml = cleanAIResponse(contentResponse);
+              console.log("[FINAL-CLEAN] 清理后HTML长度:", cleanedHtml.length);
+              console.log("[FINAL-CLEAN] 清理后HTML前200字符:", cleanedHtml.substring(0, 200));
+              setHtml(cleanedHtml);
+              onSuccess(cleanedHtml, prompt);
 
               return;
             }
@@ -221,6 +272,7 @@ export function AskAI({
               }
             }
             contentResponse += chunk;
+            // 尝试从累积的响应中提取HTML
             const newHtml = contentResponse.match(
               /<!DOCTYPE html>[\s\S]*/
             )?.[0];

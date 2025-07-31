@@ -1,4 +1,4 @@
-import { useState } from "react"; 
+import { useState, useEffect } from "react";
 
 import {
   Popover,
@@ -39,6 +39,11 @@ export function Settings({
   onModelChange: (model: string) => void;
 }) {
   const [selectedModel, setSelectedModel] = useState(model); // 添加状态
+  const [isClient, setIsClient] = useState(false);
+
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
 
   const modelAvailableProviders = useMemo(() => {
     const availableProviders = MODELS.find(
@@ -67,7 +72,7 @@ export function Settings({
       <Popover open={open} onOpenChange={onClose}>
         <PopoverTrigger asChild>
           <Button variant="black" size="sm">
-            {getModelLabel(selectedModel)} {/* 显示选中的模型 */}
+            {isClient ? getModelLabel(selectedModel) : "DeepSeek V3"} {/* 避免Hydration错误 */}
           </Button>
         </PopoverTrigger>
         <PopoverContent

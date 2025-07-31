@@ -41,3 +41,25 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# 临时文档和测试文件
+*-ANALYSIS.md
+*-SUMMARY.md
+*-GUIDE.md
+*-REPORT.md
+*-COMPLETE.md
+*-VERIFICATION.md
+AI-*.md
+FONT-*.md
+ICON-*.md
+OFFLINE-*.md
+URGENT-*.md
+FINAL-*.md
+MANUAL-*.md
+optimization-*.md
+public/ai-test*.html
+public/font-test.html
+public/icons-reference.html
+scripts/verify-*.sh
+scripts/fix-*.sh
+scripts/network-*.sh
