@@ -16,7 +16,10 @@ const openai = new OpenAI({
   baseURL: process.env.CUSTOM_BASE_URL || "",
 });
 
-const modelName = process.env.CUSTOM_MODEL_NAME || "";
+const modelName = process.env.CUSTOM_MODEL_NAME || "deepseek-ai/DeepSeek-V3";
+console.log("ENV:", process.env.CUSTOM_API_KEY);
+console.log("MODEL:", modelName);
+console.log("BASE_URL:", process.env.CUSTOM_BASE_URL);
 
 export async function POST(request: NextRequest) {
   const body = await request.json();
@@ -24,6 +27,8 @@ export async function POST(request: NextRequest) {
 
   // Debug log: 是否为PPT mode
   console.log("[ASK-AI][POST] mode:", mode);
+  console.log("[ASK-AI][POST] prompt:", prompt?.substring(0, 100) + "...");
+  console.log("[ASK-AI][POST] using model:", modelName);
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
@@ -52,15 +57,28 @@ export async function POST(request: NextRequest) {
 
         for await (const chunk of openaiStream) {
           const content = chunk.choices[0]?.delta?.content || "";
-          controller.enqueue(encoder.encode(content));
+          try {
+            controller.enqueue(encoder.encode(content));
+          } catch (e) {
+            // Controller might be closed, ignore the error
+            console.log("[ASK-AI] Controller closed, stopping stream");
+            break;
+          }
           completeResponse += content;
 
           if (completeResponse.includes("</html>")) {
             break;
           }
         }
-        controller.close();
+        try {
+          controller.close();
+        } catch (e) {
+          // Controller might already be closed
+          console.log("[ASK-AI] Controller already closed");
+        }
       } catch (err: any) {
+        console.error("[ASK-AI][POST] Error:", err.message);
+        console.error("[ASK-AI][POST] Full error:", err);
         const errorMessage = JSON.stringify({ ok: false, message: err.message });
         controller.enqueue(encoder.encode(errorMessage));
         controller.close();

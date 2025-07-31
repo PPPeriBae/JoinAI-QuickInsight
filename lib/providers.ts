@@ -25,7 +25,7 @@ export const MODELS: Model[] = [
     autoProvider: "deepseek",
   },
   {
-    value: "Qwen3-235B-A22B",
+    value: "Qwen3-235B-A22B", //process.env.CUSTOM_MODEL_NAME,
     label: "Qwen3-235B-A22B",
     providers: ["localQwen"],
     autoProvider: "localQwen",
