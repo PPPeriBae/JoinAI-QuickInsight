@@ -1,22 +1,26 @@
 # 聚智氛围编程助手
 
 ## 目录
+
 - [运行](#运行)
 - [代码结构](#代码结构)
   - [后端](#后端appapi)
   - [前端](#前端componentseditor)
   - [提示词模板](#提示词模板)
   - [静态文件](#静态文件public)
+- [更新记录](#更新记录)
 - [功能](#功能)
-    - [UI 助手](#ui-助手)
-    - [PPT 助手](#ppt-助手)
+  - [UI 助手](#ui-助手)
+  - [PPT 助手](#ppt-助手)
 
 ## 运行
 
 参考 `.env.example` 创建  `.env`，填写大模型 API
+
 ```
 npm install & npm run dev
 ```
+
 默认端口 3010
 
 
@@ -40,19 +44,26 @@ npm install & npm run dev
 - `./lib/prompts.ts`：封装所有提示词
 
 ### 静态文件(`./public`)
+
 - 图标、字体等，可直接通过 URL 访问
+
+## 版本
+
+- 2025/07/31 完善离线功能和修复字符编码问题 [详情](https://github.com/oosk-hu/joinai-vibe-coding/pull/1#issue-3277851637)
 
 ## 功能
 
 ### UI 助手
 
 - **一键生成**：
-    在对话框中描述需求，即可一键生成页面。  
+  在对话框中描述需求，即可一键生成页面。  
+
   - 生成过程实时渲染，支持随时预览页面效果    
     ![一键生成-1](./readme-images/一键生成-1.png)
     ![一键生成-2](./readme-images/一键生成-2.png)
 
 - **编辑模式**：若生成效果不满意，可开启编辑模式，轻松修改页面内容。  
+
   - 只需点击需修改的元素并描述修改意见，AI 将自动完成调整  
     ![编辑模式-1](./readme-images/编辑模式-1.png)
     ![编辑模式-2](./readme-images/编辑模式-2.png)
@@ -63,11 +74,11 @@ npm install & npm run dev
 
 - **检查点回溯**：每次修改均自动记录为一个检查点，支持随时回溯至任意历史版本
 
-    ![检查点](./readme-images/检查点.png)
+  ![检查点](./readme-images/检查点.png)
 
 - **多端预览**：点击上方“预览模式”可进入全屏浏览页面，右上角支持切换小屏/大屏显示效果
-    ![预览-1](./readme-images/预览-1.png)
-    ![预览-2](./readme-images/预览-2.png)
+  ![预览-1](./readme-images/预览-1.png)
+  ![预览-2](./readme-images/预览-2.png)
 
 
 ---
@@ -75,10 +86,9 @@ npm install & npm run dev
 ### PPT 助手
 
 - **一键生成**  ：输入 PPT 参考文档
-    ![PPT生成](./readme-images/PPT生成.png)
+  ![PPT生成](./readme-images/PPT生成.png)
   - （即将上线）支持上传文件作为参考文档
 
 - **编辑模式**：支持对生成的PPT进行内容编辑、文本样式修改
-    ![PPT修改-1](./readme-images/PPT修改-1.png)
-    ![PPT修改-2](./readme-images/PPT修改-2.png)
-
+  ![PPT修改-1](./readme-images/PPT修改-1.png)
+  ![PPT修改-2](./readme-images/PPT修改-2.png)
