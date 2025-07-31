@@ -8,7 +8,7 @@
   - [前端](#前端componentseditor)
   - [提示词模板](#提示词模板)
   - [静态文件](#静态文件public)
-- [更新记录](#更新记录)
+- [版本更新记录](#版本更新记录)
 - [功能](#功能)
   - [UI 助手](#ui-助手)
   - [PPT 助手](#ppt-助手)
@@ -47,7 +47,7 @@ npm install & npm run dev
 
 - 图标、字体等，可直接通过 URL 访问
 
-## 版本
+## 版本更新记录
 
 - 2025/07/31 完善离线功能和修复字符编码问题 [详情](https://github.com/oosk-hu/joinai-vibe-coding/pull/1#issue-3277851637)
 
