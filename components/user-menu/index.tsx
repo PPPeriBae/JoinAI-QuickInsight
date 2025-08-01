@@ -4,6 +4,8 @@ import {
   FolderCode,
   Import,
   LogOut,
+  Sun,
+  Moon,
 } from "lucide-react";
 import Link from "next/link";
 
@@ -19,9 +21,12 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { useUser } from "@/hooks/useUser";
+import { useTheme } from "@/components/contexts/theme-context";
 
 export const UserMenu = ({ className }: { className?: string }) => {
   const { logout, user } = useUser();
+  const { theme, toggleTheme } = useTheme();
+  
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -45,27 +50,36 @@ export const UserMenu = ({ className }: { className?: string }) => {
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
+          <DropdownMenuItem onClick={toggleTheme}>
+            {theme === "light" ? (
+              <Sun className="size-4 text-foreground" />
+            ) : (
+              <Moon className="size-4 text-foreground" />
+            )}
+            {theme === "dark" ? "切换到浅色模式" : "切换到深色模式"}
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
           <Link href="/projects/new">
             <DropdownMenuItem>
-              <CirclePlus className="size-4 text-neutral-100" />
+              <CirclePlus className="size-4 text-foreground" />
               New Project
             </DropdownMenuItem>
           </Link>
           <Link href="/projects">
             <DropdownMenuItem>
-              <Import className="size-4 text-neutral-100" />
+              <Import className="size-4 text-foreground" />
               Import Project
             </DropdownMenuItem>
           </Link>
           <Link href="/projects">
             <DropdownMenuItem>
-              <FolderCode className="size-4 text-neutral-100" />
+              <FolderCode className="size-4 text-foreground" />
               View Projects
             </DropdownMenuItem>
           </Link>
           <a href="https://huggingface.co/settings/billing" target="_blank">
             <DropdownMenuItem>
-              <ChartSpline className="size-4 text-neutral-100" />
+              <ChartSpline className="size-4 text-foreground" />
               Usage Quota
             </DropdownMenuItem>
           </a>

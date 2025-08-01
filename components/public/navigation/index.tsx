@@ -94,7 +94,7 @@ export default function Navigation() {
             width={64}
             height={64}
           />
-          <p className="font-sans text-white text-xl font-bold">DeepSite</p>
+          <p className="font-sans text-foreground text-xl font-bold">DeepSite</p>
         </Link>
         <ul className="items-center justify-center gap-6 hidden">
           {navigationLinks.map((link) => (
@@ -113,7 +113,7 @@ export default function Navigation() {
               <Link
                 href={link.href}
                 className={classNames(
-                  "text-neutral-500 hover:text-primary transition-colors",
+                  "text-muted-foreground hover:text-primary transition-colors",
                   {
                     "text-primary": hash === link.href,
                   }
@@ -135,7 +135,7 @@ export default function Navigation() {
               }
             )}
           >
-            <div className="size-1 bg-white rounded-full" />
+            <div className="size-1 bg-foreground rounded-full" />
           </div>
         </ul>
         <div className="flex items-center justify-end gap-2">

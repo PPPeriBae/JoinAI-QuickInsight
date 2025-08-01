@@ -5,8 +5,6 @@ import classNames from "classnames";
 import { toast } from "sonner";
 import { TbReload, TbEdit, TbEye, TbPointer, TbKeyboard, TbBold, TbItalic, TbUnderline, TbColorSwatch } from "react-icons/tb";
 
-import { cn } from "@/lib/utils";
-import { GridPattern } from "@/components/magic-ui/grid-pattern";
 import { htmlTagToText } from "@/lib/html-tag-to-text";
 
 export const Preview = ({
@@ -386,7 +384,7 @@ export const Preview = ({
     <div
       ref={ref}
       className={classNames(
-        "w-full border-l border-gray-900 h-full relative z-0 flex items-center justify-center",
+        "w-full border-l border-border h-full relative z-0 flex items-center justify-center",
         {
           "lg:p-4": currentTab !== "preview" && mode === "ui",
           "max-lg:h-0": currentTab === "chat",
@@ -401,16 +399,7 @@ export const Preview = ({
         }
       }}
     >
-      {mode === "ui" && (
-        <GridPattern
-          x={-1}
-          y={-1}
-          strokeDasharray={"4 2"}
-          className={cn(
-            "[mask-image:radial-gradient(900px_circle_at_center,white,transparent)]"
-          )}
-        />
-      )}
+
       
       {/* UI模式的元素选择指示器 */}
       {mode === "ui" && !isAiWorking && hoveredElement && selectedElementForUI && (
@@ -463,9 +452,9 @@ export const Preview = ({
           {
             "pointer-events-none": isResizing || isAiWorking,
             "cursor-text": mode === "ppt" && isEditMode && !isResizing && !isAiWorking,
-            "lg:max-w-md lg:mx-auto lg:!rounded-[42px] lg:border-[8px] lg:border-neutral-700 lg:shadow-2xl lg:h-[80dvh] lg:max-h-[996px]":
+            "lg:max-w-md lg:mx-auto lg:!rounded-[42px] lg:border-[8px] lg:border-border lg:shadow-2xl lg:h-[80dvh] lg:max-h-[996px]":
               device === "mobile" && mode === "ui",
-            "lg:border-[8px] lg:border-neutral-700 lg:shadow-2xl lg:rounded-[24px]":
+            "lg:border-[8px] lg:border-border lg:shadow-2xl lg:rounded-[24px]":
               currentTab !== "preview" && device === "desktop" && mode === "ui",
           }
         )}

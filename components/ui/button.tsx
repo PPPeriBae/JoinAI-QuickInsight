@@ -23,7 +23,7 @@ const buttonVariants = cva(
         link: "text-primary underline-offset-4 hover:underline",
         ghostDarker:
           "text-white shadow-xs focus-visible:ring-black/40 bg-black/40 hover:bg-black/70",
-        black: "bg-neutral-950 text-neutral-300 hover:brightness-110",
+        black: "bg-card text-card-foreground border border-border hover:bg-accent dark:bg-neutral-950 dark:text-neutral-300 dark:hover:brightness-110",
         sky: "bg-sky-500 text-white hover:brightness-110",
       },
       size: {

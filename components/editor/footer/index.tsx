@@ -14,7 +14,7 @@ export function Footer({
   const { user } = useUser();
 
   return (
-    <footer className="border-t bg-slate-200 border-slate-300 dark:bg-neutral-950 dark:border-neutral-800 px-3 py-2 flex items-center justify-between sticky bottom-0 z-20">
+    <footer className="border-t bg-background dark:bg-black border-border px-3 py-2 flex items-center justify-between sticky bottom-0 z-20">
       <div className="flex items-center gap-2">
         {user &&
           (user?.isLocalUse ? (
@@ -26,7 +26,7 @@ export function Footer({
           ) : (
             <UserMenu className="!p-1 !pr-3 !h-auto" />
           ))}
-        {user && <p className="text-neutral-700">|</p>}
+        {user && <p className="text-muted-foreground">|</p>}
         <Button size="sm" variant="secondary" onClick={onReset}>
           <MdAdd className="text-sm" />
           New <span className="max-lg:hidden">Project</span>
