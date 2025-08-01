@@ -10,25 +10,70 @@ import {
   PPT_INITIAL_SYSTEM_PROMPT,
   PPT_FOLLOWUP_SYSTEM_PROMPT,
 } from "@/lib/prompts";
+import { MODELS, getServerProviderConfig } from "@/lib/providers";
 
-const openai = new OpenAI({
-  apiKey: process.env.CUSTOM_API_KEY || "",
-  baseURL: process.env.CUSTOM_BASE_URL || "",
-});
+// 根据模型名称获取对应的provider配置
+function getProviderConfig(modelValue: string) {
+  const model = MODELS.find(m => m.value === modelValue);
+  if (!model) {
+    // 如果没找到模型，使用默认配置
+    console.warn(`Model ${modelValue} not found, using default deepseek`);
+    const defaultConfig = getServerProviderConfig("deepseek");
+    return {
+      ...defaultConfig,
+      modelName: "deepseek-chat"
+    };
+  }
+  
+  const providerId = model.autoProvider || model.providers?.[0];
+  if (!providerId) {
+    console.warn(`No provider found for model ${modelValue}, using default deepseek`);
+    const defaultConfig = getServerProviderConfig("deepseek");
+    return {
+      ...defaultConfig,
+      modelName: "deepseek-chat"
+    };
+  }
+  
+  try {
+    const config = getServerProviderConfig(providerId);
+    return {
+      ...config,
+      modelName: modelValue
+    };
+  } catch (error) {
+    console.warn(`Provider ${providerId} config error, using default deepseek:`, error);
+    const defaultConfig = getServerProviderConfig("deepseek");
+    return {
+      ...defaultConfig,
+      modelName: "deepseek-chat"
+    };
+  }
+}
 
-const modelName = process.env.CUSTOM_MODEL_NAME || "deepseek-ai/DeepSeek-V3";
-console.log("ENV:", process.env.CUSTOM_API_KEY);
-console.log("MODEL:", modelName);
-console.log("BASE_URL:", process.env.CUSTOM_BASE_URL);
+// 创建OpenAI客户端
+function createOpenAIClient(modelValue: string) {
+  const config = getProviderConfig(modelValue);
+  console.log(`[ASK-AI] Using provider: ${config.name}, baseUrl: ${config.baseUrl}, model: ${config.modelName}`);
+  
+  return new OpenAI({
+    apiKey: config.apiKey,
+    baseURL: config.baseUrl,
+  });
+}
 
 export async function POST(request: NextRequest) {
   const body = await request.json();
-  const { prompt, redesignMarkdown, html, mode } = body;
+  const { prompt, redesignMarkdown, html, mode, model = "deepseek-chat" } = body;
+
+  // 根据选择的模型创建客户端和获取配置
+  const openai = createOpenAIClient(model);
+  const config = getProviderConfig(model);
 
   // Debug log: 是否为PPT mode
   console.log("[ASK-AI][POST] mode:", mode);
   console.log("[ASK-AI][POST] prompt:", prompt?.substring(0, 100) + "...");
-  console.log("[ASK-AI][POST] using model:", modelName);
+  console.log("[ASK-AI][POST] using model:", config.modelName);
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
@@ -37,7 +82,7 @@ export async function POST(request: NextRequest) {
 
       try {
         const openaiStream = await openai.chat.completions.create({
-          model: modelName,
+          model: config.modelName,
           messages: [
             {
               role: "system",
@@ -97,7 +142,7 @@ export async function POST(request: NextRequest) {
 
 export async function PUT(request: NextRequest) {
   const body = await request.json();
-  const { prompt, html, previousPrompt, selectedElementHtml, mode } = body;
+  const { prompt, html, previousPrompt, selectedElementHtml, mode, model = "deepseek-chat" } = body;
 
   if (!prompt || !html) {
     return NextResponse.json(
@@ -106,9 +151,13 @@ export async function PUT(request: NextRequest) {
     );
   }
 
+  // 根据选择的模型创建客户端和获取配置
+  const openai = createOpenAIClient(model);
+  const config = getProviderConfig(model);
+
   try {
     const response = await openai.chat.completions.create({
-      model: modelName, // 默认模型
+      model: config.modelName,
       messages: [
         { role: "system", content: mode === "ppt" ? PPT_FOLLOWUP_SYSTEM_PROMPT : FOLLOW_UP_SYSTEM_PROMPT },
         {
