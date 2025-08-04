@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type { Metadata, Viewport } from "next";
-import { Inter, PT_Sans } from "next/font/google";
+// 使用本地字体替代Google Fonts
+import "@/public/libs/css/local-fonts.css";
 import { cookies } from "next/headers";
 
 import TanstackProvider from "@/components/providers/tanstack-query-provider";
@@ -11,16 +12,7 @@ import { apiServer } from "@/lib/api";
 import AppContext from "@/components/contexts/app-context";
 import Script from "next/script";
 
-const inter = Inter({
-  variable: "--font-inter-sans",
-  subsets: ["latin"],
-});
-
-const ptSans = PT_Sans({
-  variable: "--font-ptSans-mono",
-  subsets: ["latin"],
-  weight: ["400", "700"],
-});
+// 使用本地字体，无需Next.js字体配置
 
 export const metadata: Metadata = {
   title: "聚智 | 氛围编程助手",
@@ -81,7 +73,7 @@ export default async function RootLayout({
         src="https://plausible.io/js/script.js"
       ></Script>
       <body
-        className={`${inter.variable} ${ptSans.variable} antialiased bg-black dark h-[100dvh] overflow-hidden`}
+        className="font-inter antialiased bg-black dark h-[100dvh] overflow-hidden"
       >
         <Toaster richColors position="bottom-center" />
         <TanstackProvider>

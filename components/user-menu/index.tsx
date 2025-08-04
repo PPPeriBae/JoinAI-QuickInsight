@@ -18,24 +18,24 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { useUser } from "@/hooks/useUser";
+import { useAuth } from "@/hooks/useAuth";
 
 export const UserMenu = ({ className }: { className?: string }) => {
-  const { logout, user } = useUser();
+  const { logout, user } = useAuth();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" className={`${className}`}>
           <Avatar className="size-8 mr-1">
-            <AvatarImage src={user?.avatarUrl} alt="@shadcn" />
+            <AvatarImage src="" alt={user?.username} />
             <AvatarFallback className="text-sm">
-              {user?.fullname?.charAt(0).toUpperCase() ?? "E"}
+              {user?.username?.charAt(0).toUpperCase() ?? "U"}
             </AvatarFallback>
           </Avatar>
-          <span className="max-lg:hidden">{user?.fullname}</span>
+          <span className="max-lg:hidden">{user?.username}</span>
           <span className="lg:hidden">
-            {user?.fullname.slice(0, 10)}
-            {(user?.fullname?.length ?? 0) > 10 ? "..." : ""}
+            {user?.username?.slice(0, 10)}
+            {(user?.username?.length ?? 0) > 10 ? "..." : ""}
           </span>
         </Button>
       </DropdownMenuTrigger>

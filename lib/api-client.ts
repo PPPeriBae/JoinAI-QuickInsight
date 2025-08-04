@@ -1,0 +1,173 @@
+/**
+ * API客户端 - 与FastAPI后端通信
+ * v4.0.0 无认证会话管理版本
+ */
+import axios, { AxiosInstance, AxiosResponse } from 'axios';
+
+// API基础URL - 支持前后端分离部署
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000';
+
+// 会话管理
+const getSessionId = (): string => {
+  if (typeof window === 'undefined') return '';
+
+  let sessionId = localStorage.getItem('joinai_session_id');
+  if (!sessionId) {
+    sessionId = 'session_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+    localStorage.setItem('joinai_session_id', sessionId);
+  }
+  return sessionId;
+};
+
+// 数据类型定义
+export interface User {
+  id: string;
+  username: string;
+  email?: string;
+  created_at: string;
+}
+
+export interface Project {
+  id: string;
+  user_id: string;
+  name: string;
+  description?: string;
+  content: string;
+  prompts: string[];
+  project_type: 'ui' | 'ppt';
+  created_at: string;
+  updated_at: string;
+}
+
+// v4.0.0: 移除认证相关接口，使用会话管理
+
+export interface ProjectCreateRequest {
+  name?: string;
+  description?: string;
+  project_type: 'ui' | 'ppt';
+}
+
+export interface ProjectUpdateRequest {
+  name?: string;
+  description?: string;
+  content?: string;
+  prompts?: string[];
+}
+
+export interface AIGenerateRequest {
+  prompt: string;
+  project_id?: string;
+  project_type: 'ui' | 'ppt';
+  existing_content?: string;
+}
+
+class APIClient {
+  private client: AxiosInstance;
+  private sessionId: string;
+
+  constructor() {
+    this.sessionId = getSessionId();
+
+    this.client = axios.create({
+      baseURL: API_BASE_URL,
+      timeout: 30000,
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Session-ID': this.sessionId,
+      },
+    });
+
+    // 请求拦截器 - 确保会话ID
+    this.client.interceptors.request.use(
+      (config) => {
+        // 确保每个请求都有会话ID
+        config.headers['X-Session-ID'] = this.sessionId;
+        return config;
+      },
+      (error) => {
+        return Promise.reject(error);
+      }
+    );
+
+    // 响应拦截器 - 处理错误
+    this.client.interceptors.response.use(
+      (response) => response,
+      (error) => {
+        // v4.0.0: 无认证架构，移除401处理
+        console.error('API请求错误:', error.response?.data || error.message);
+        return Promise.reject(error);
+      }
+    );
+
+    // v4.0.0: 无需认证，会话ID已在构造函数中设置
+  }
+
+  // 会话管理方法
+  getSessionId(): string {
+    return this.sessionId;
+  }
+
+  refreshSessionId(): void {
+    this.sessionId = getSessionId();
+    // 更新所有后续请求的会话ID
+    this.client.defaults.headers['X-Session-ID'] = this.sessionId;
+  }
+
+  // v4.0.0: 项目管理API（无需认证）
+
+  async getProjects(): Promise<Project[]> {
+    const response = await this.client.get<Project[]>('/api/projects');
+    return response.data;
+  }
+
+  async createProject(projectData: ProjectCreateRequest): Promise<Project> {
+    const response = await this.client.post<Project>('/api/projects', projectData);
+    return response.data;
+  }
+
+  async getProject(id: string): Promise<Project> {
+    const response = await this.client.get<Project>(`/api/projects/${id}`);
+    return response.data;
+  }
+
+  async updateProject(id: string, updateData: ProjectUpdateRequest): Promise<Project> {
+    const response = await this.client.put<Project>(`/api/projects/${id}`, updateData);
+    return response.data;
+  }
+
+  async deleteProject(id: string): Promise<void> {
+    await this.client.delete(`/api/projects/${id}`);
+  }
+
+  // AI生成 - 流式响应
+  async generateAI(request: AIGenerateRequest): Promise<ReadableStream> {
+    const response = await fetch(`${API_BASE_URL}/api/ai/generate`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Session-ID': this.sessionId,
+      },
+      body: JSON.stringify(request),
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP error! status: ${response.status}`);
+    }
+
+    if (!response.body) {
+      throw new Error('No response body');
+    }
+
+    return response.body;
+  }
+
+  // 健康检查
+  async healthCheck(): Promise<{ status: string; version: string }> {
+    const response = await this.client.get('/health');
+    return response.data;
+  }
+}
+
+// 导出单例实例
+export const apiClient = new APIClient();
+export default apiClient;

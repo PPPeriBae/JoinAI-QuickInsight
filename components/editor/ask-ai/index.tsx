@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { MODELS } from "@/lib/providers";
 import { HtmlHistory, Model } from "@/types";
 import { Settings } from "@/components/editor/ask-ai/settings";
-import { LoginModal } from "@/components/login-modal";
+
 import { ReImagine } from "@/components/editor/ask-ai/re-imagine";
 import Loading from "@/components/loading";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -106,7 +106,7 @@ export function AskAI({
   const refThink = useRef<HTMLDivElement | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
 
-  const [open, setOpen] = useState(false);
+
   const [prompt, setPrompt] = useState("");
   const [hasAsked, setHasAsked] = useState(false);
   const [previousPrompt, setPreviousPrompt] = useState("");
@@ -143,32 +143,33 @@ export function AskAI({
     setController(abortController);
     try {
       onNewPrompt(prompt);
-      if (isFollowUp && !redesignMarkdown && !isSameHtml) {
+      // 根据原始项目设计：局部修改模式使用PUT方法（非流式），首次生成使用POST方法（流式）
+      if (isFollowUp && !isSameHtml) {
+        // 局部修改模式：使用PUT方法，返回JSON响应
         const selectedElementHtml = selectedElement
           ? selectedElement.outerHTML
           : "";
-        const request = await fetch("/api/ask-ai", {
+        const request = await fetch("http://localhost:8000/api/ai/ask-ai", {
           method: "PUT",
           body: JSON.stringify({
             prompt,
-            provider,
-            previousPrompt,
-            model,
             html,
+            previousPrompt,
             selectedElementHtml,
             mode,
+            model: "deepseek-ai/DeepSeek-V3",
           }),
           headers: {
             "Content-Type": "application/json",
-            "x-forwarded-for": window.location.hostname,
           },
           signal: abortController.signal,
         });
+
         if (request && request.body) {
           const res = await request.json();
           if (!request.ok) {
             if (res.openLogin) {
-              setOpen(true);
+              toast.error("认证失败，请重试");
             } else if (res.openSelectProvider) {
               setOpenProvider(true);
               setProviderError(res.message);
@@ -191,19 +192,18 @@ export function AskAI({
           if (audio.current) audio.current.play();
         }
       } else {
-        const request = await fetch("/api/ask-ai", {
+        // 首次生成或重新设计：使用POST方法，流式响应
+        const requestBody = {
+          prompt: prompt,
+          html: isSameHtml ? "" : html,
+          mode: mode,
+          model: "deepseek-ai/DeepSeek-V3",
+        };
+        const request = await fetch("http://localhost:8000/api/ai/ask-ai", {
           method: "POST",
-          body: JSON.stringify({
-            prompt,
-            provider,
-            model,
-            html: isSameHtml ? "" : html,
-            redesignMarkdown,
-            mode,
-          }),
+          body: JSON.stringify(requestBody),
           headers: {
             "Content-Type": "application/json",
-            "x-forwarded-for": window.location.hostname,
           },
           signal: abortController.signal,
         });
@@ -223,7 +223,8 @@ export function AskAI({
               const jsonResponse = isJson ? JSON.parse(contentResponse) : null;
               if (jsonResponse && !jsonResponse.ok) {
                 if (jsonResponse.openLogin) {
-                  setOpen(true);
+                  // 无需登录，直接显示错误信息
+                  toast.error("认证失败，请重试");
                 } else if (jsonResponse.openSelectProvider) {
                   setOpenProvider(true);
                   setProviderError(jsonResponse.message);
@@ -259,19 +260,37 @@ export function AskAI({
             }
 
             const chunk = decoder.decode(value, { stream: true });
-            thinkResponse += chunk;
-            if (selectedModel?.isThinker) {
-              const thinkMatch = thinkResponse.match(/<think>[\s\S]*/)?.[0];
-              if (thinkMatch && !thinkResponse?.includes("</think>")) {
-                if ((contentThink?.length ?? 0) < 3) {
-                  setOpenThink(true);
+
+            // 解析SSE格式的数据
+            const lines = chunk.split('\n');
+            for (const line of lines) {
+              if (line.startsWith('data: ')) {
+                try {
+                  const data = JSON.parse(line.slice(6));
+                  if (data.content) {
+                    thinkResponse += data.content;
+                    if (selectedModel?.isThinker) {
+                      const thinkMatch = thinkResponse.match(/<think>[\s\S]*/)?.[0];
+                      if (thinkMatch && !thinkResponse?.includes("</think>")) {
+                        if ((contentThink?.length ?? 0) < 3) {
+                          setOpenThink(true);
+                        }
+                        setThink(thinkMatch.replace("<think>", "").trim());
+                        contentThink += data.content;
+                        return read();
+                      }
+                    }
+                    contentResponse += data.content;
+                  }
+                  if (data.done) {
+                    // 处理完成标志
+                    return read();
+                  }
+                } catch (e) {
+                  console.warn('Failed to parse SSE data:', line);
                 }
-                setThink(thinkMatch.replace("<think>", "").trim());
-                contentThink += chunk;
-                return read();
               }
             }
-            contentResponse += chunk;
             // 尝试从累积的响应中提取HTML
             const newHtml = contentResponse.match(
               /<!DOCTYPE html>[\s\S]*/
@@ -316,7 +335,8 @@ export function AskAI({
       setisAiWorking(false);
       toast.error(error.message);
       if (error.openLogin) {
-        setOpen(true);
+        // 无需登录，直接显示错误信息
+        toast.error("认证失败，请重试");
       }
     }
   };
@@ -494,7 +514,7 @@ export function AskAI({
             </Button>
           </div>
         </div>
-        <LoginModal open={open} onClose={() => setOpen(false)} html={html} />
+
         <ProModal
           html={html}
           open={openProModal}
@@ -522,7 +542,7 @@ export function AskAI({
           </div>
         {/* )} */}
       </div>
-      <audio ref={audio} id="audio" className="hidden">
+      <audio ref={audio} id="audio" className="hidden" onError={() => console.warn('Audio file not found, skipping sound effect')}>
         <source src="/success.mp3" type="audio/mpeg" />
         Your browser does not support the audio element.
       </audio>

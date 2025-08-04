@@ -1,0 +1,70 @@
+# JoinAI Vibe Coding 全栈开发环境
+# 包含Python 3.11 + Node.js 20 + MongoDB客户端工具
+
+FROM node:20-alpine
+
+# 设置为root用户进行系统级安装
+USER root
+
+# 安装Python和系统依赖
+RUN apk add --no-cache \
+    python3 \
+    py3-pip \
+    python3-dev \
+    build-base \
+    linux-headers \
+    curl \
+    bash \
+    git \
+    && ln -sf python3 /usr/bin/python \
+    && ln -sf pip3 /usr/bin/pip
+
+# 创建工作目录
+WORKDIR /usr/src/app
+
+# 设置环境变量
+ENV NODE_ENV=development
+ENV PYTHONPATH=/usr/src/app
+ENV PATH="/usr/src/app/node_modules/.bin:$PATH"
+
+# 复制package.json和requirements.txt
+COPY package.json package-lock.json ./
+COPY backend/requirements.txt ./backend/
+
+# 安装Node.js依赖
+RUN npm install
+
+# 安装Python依赖 (使用--break-system-packages在容器中是安全的)
+RUN pip install --break-system-packages -r backend/requirements.txt
+
+# 复制应用代码
+COPY . .
+
+# 设置权限
+RUN chown -R node:node /usr/src/app
+
+# 切换到node用户
+USER node
+
+# 暴露端口
+EXPOSE 3010 8000
+
+# 创建启动脚本
+RUN echo '#!/bin/bash' > /usr/src/app/start-dev.sh && \
+    echo 'echo "🚀 启动JoinAI Vibe Coding全栈开发环境"' >> /usr/src/app/start-dev.sh && \
+    echo 'echo "Node.js版本: $(node --version)"' >> /usr/src/app/start-dev.sh && \
+    echo 'echo "Python版本: $(python --version)"' >> /usr/src/app/start-dev.sh && \
+    echo 'echo "npm版本: $(npm --version)"' >> /usr/src/app/start-dev.sh && \
+    echo 'echo "pip版本: $(pip --version)"' >> /usr/src/app/start-dev.sh && \
+    echo 'echo ""' >> /usr/src/app/start-dev.sh && \
+    echo 'echo "✅ 开发环境就绪！"' >> /usr/src/app/start-dev.sh && \
+    echo 'echo "前端启动: npm run dev"' >> /usr/src/app/start-dev.sh && \
+    echo 'echo "后端启动: cd backend && python start.py"' >> /usr/src/app/start-dev.sh && \
+    echo 'exec "$@"' >> /usr/src/app/start-dev.sh
+
+USER root
+RUN chmod +x /usr/src/app/start-dev.sh
+USER node
+
+# 默认启动命令
+CMD ["/usr/src/app/start-dev.sh", "bash"]

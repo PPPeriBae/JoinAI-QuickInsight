@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JoinAI Vibe Coding - 静态资源测试</title>
+    
+    <!-- 测试CSS资源 -->
+    <link rel="stylesheet" href="/libs/css/tailwindcss.min.css">
+    <link rel="stylesheet" href="/libs/css/bootstrap.min.css">
+    <link rel="stylesheet" href="/libs/css/local-fonts.css">
+    
+    <style>
+        body {
+            font-family: 'Noto Sans SC', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .test-card {
+            background: white;
+            border-radius: 20px;
+            padding: 2rem;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            max-width: 600px;
+            width: 90%;
+        }
+        
+        .resource-test {
+            margin: 1rem 0;
+            padding: 1rem;
+            border-radius: 10px;
+            border-left: 4px solid #4CAF50;
+            background: #f8f9fa;
+        }
+        
+        .resource-test.error {
+            border-left-color: #f44336;
+            background: #ffebee;
+        }
+        
+        .logo-test {
+            text-align: center;
+            margin: 2rem 0;
+        }
+        
+        .logo-test img {
+            max-width: 200px;
+            height: auto;
+        }
+    </style>
+</head>
+<body>
+    <div class="test-card">
+        <h1 class="text-3xl font-bold text-center mb-6 text-gray-800">
+            🚀 JoinAI Vibe Coding
+        </h1>
+        <h2 class="text-xl text-center mb-8 text-gray-600">
+            静态资源加载测试
+        </h2>
+        
+        <!-- Logo测试 -->
+        <div class="logo-test">
+            <img src="/logo.png" alt="JoinAI Logo" id="logo-img">
+            <p class="mt-2 text-sm text-gray-600">Logo图片测试</p>
+        </div>
+        
+        <!-- 资源测试结果 -->
+        <div id="test-results">
+            <div class="resource-test">
+                <h3>📋 资源加载测试结果</h3>
+                <div id="results-list">
+                    <p>正在测试资源加载...</p>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 功能测试 -->
+        <div class="resource-test">
+            <h3>🔧 功能测试</h3>
+            <button id="test-btn" class="btn btn-primary mr-2">测试按钮</button>
+            <button id="api-test-btn" class="btn btn-success">API测试</button>
+            <div id="api-result" class="mt-2"></div>
+        </div>
+        
+        <!-- 字体测试 -->
+        <div class="resource-test">
+            <h3>🔤 字体测试</h3>
+            <p style="font-family: 'Noto Sans SC', sans-serif;">中文字体测试 - Noto Sans SC</p>
+            <p style="font-family: 'PT Sans', sans-serif;">English Font Test - PT Sans</p>
+        </div>
+    </div>
+
+    <!-- 测试JavaScript资源 -->
+    <script src="/libs/js/bootstrap.bundle.min.js"></script>
+    <script src="/libs/js/heroicons.js"></script>
+    
+    <script>
+        // 资源测试函数
+        function testResource(url, type) {
+            return new Promise((resolve) => {
+                if (type === 'image') {
+                    const img = new Image();
+                    img.onload = () => resolve({ url, status: 'success', type });
+                    img.onerror = () => resolve({ url, status: 'error', type });
+                    img.src = url;
+                } else if (type === 'css') {
+                    const link = document.createElement('link');
+                    link.rel = 'stylesheet';
+                    link.onload = () => resolve({ url, status: 'success', type });
+                    link.onerror = () => resolve({ url, status: 'error', type });
+                    link.href = url;
+                    document.head.appendChild(link);
+                } else if (type === 'js') {
+                    const script = document.createElement('script');
+                    script.onload = () => resolve({ url, status: 'success', type });
+                    script.onerror = () => resolve({ url, status: 'error', type });
+                    script.src = url;
+                    document.head.appendChild(script);
+                }
+            });
+        }
+        
+        // 测试资源列表
+        const resources = [
+            { url: '/logo.png', type: 'image' },
+            { url: '/libs/css/tailwindcss.min.css', type: 'css' },
+            { url: '/libs/css/bootstrap.min.css', type: 'css' },
+            { url: '/libs/js/bootstrap.bundle.min.js', type: 'js' },
+            { url: '/fonts/NotoSansSC-Regular.ttf', type: 'font' }
+        ];
+        
+        // 执行测试
+        async function runTests() {
+            const resultsList = document.getElementById('results-list');
+            resultsList.innerHTML = '';
+            
+            for (const resource of resources) {
+                const result = await testResource(resource.url, resource.type);
+                const div = document.createElement('div');
+                div.className = result.status === 'success' ? 'text-success' : 'text-danger';
+                div.innerHTML = `
+                    ${result.status === 'success' ? '✅' : '❌'} 
+                    ${result.type.toUpperCase()}: ${result.url}
+                `;
+                resultsList.appendChild(div);
+            }
+        }
+        
+        // 页面加载完成后运行测试
+        document.addEventListener('DOMContentLoaded', () => {
+            runTests();
+            
+            // 测试按钮功能
+            document.getElementById('test-btn').addEventListener('click', () => {
+                alert('按钮功能正常！Bootstrap JS已加载');
+            });
+            
+            // API测试
+            document.getElementById('api-test-btn').addEventListener('click', async () => {
+                const resultDiv = document.getElementById('api-result');
+                resultDiv.innerHTML = '正在测试API连接...';
+                
+                try {
+                    const response = await fetch('/api/health');
+                    if (response.ok) {
+                        const data = await response.json();
+                        resultDiv.innerHTML = `<span class="text-success">✅ API连接正常: ${JSON.stringify(data)}</span>`;
+                    } else {
+                        resultDiv.innerHTML = `<span class="text-warning">⚠️ API响应异常: ${response.status}</span>`;
+                    }
+                } catch (error) {
+                    // 尝试后端API
+                    try {
+                        const backendResponse = await fetch('http://localhost:8000/health');
+                        const data = await backendResponse.json();
+                        resultDiv.innerHTML = `<span class="text-success">✅ 后端API连接正常: ${JSON.stringify(data)}</span>`;
+                    } catch (backendError) {
+                        resultDiv.innerHTML = `<span class="text-danger">❌ API连接失败: ${error.message}</span>`;
+                    }
+                }
+            });
+        });
+    </script>
+</body>
+</html>

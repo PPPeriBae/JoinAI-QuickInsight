@@ -1,0 +1,111 @@
+# JoinAI Vibe Coding - 3容器分离开发环境配置
+# MongoDB + Frontend + Backend 独立容器架构
+version: '3.8'
+
+services:
+  # MongoDB数据库
+  mongodb:
+    image: mongo:7.0
+    container_name: joinai-dev-mongodb
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: password123
+      MONGO_INITDB_DATABASE: joinai-vibe-coding
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_dev_data:/data/db
+      - ./scripts/mongo-init.js:/docker-entrypoint-initdb.d/mongo-init.js:ro
+    networks:
+      - joinai-dev-network
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  # FastAPI后端 - 开发模式
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: development  # 使用开发阶段
+    container_name: joinai-dev-backend
+    restart: unless-stopped
+    environment:
+      - MONGODB_URI=mongodb://admin:password123@mongodb:27017/joinai-vibe-coding?authSource=admin
+      - SESSION_EXPIRE_DAYS=7
+      - CUSTOM_BASE_URL=https://api.siliconflow.cn/v1
+      - CUSTOM_API_KEY=sk-adlggdsflxrcoaqzpclvowqrevpdwxidyiiiweuzhylxuaqq
+      - CUSTOM_MODEL_NAME=deepseek-ai/DeepSeek-V3
+      - HOST=0.0.0.0
+      - PORT=8000
+      - DEBUG=true
+      - ALLOWED_ORIGINS=http://localhost:3010,http://localhost:3000,http://frontend:3010
+    ports:
+      - "8000:8000"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    volumes:
+      # 挂载后端源代码，实现热重载
+      - ./backend:/app
+      - ./backend/logs:/app/logs
+      # 排除Python缓存和虚拟环境
+      - /app/__pycache__
+      - /app/venv
+    networks:
+      - joinai-dev-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    # 开发模式：自动重启
+    command: ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+
+  # Next.js前端 - 开发模式
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+      target: development  # 使用开发阶段
+    container_name: joinai-dev-frontend
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=development
+      - NEXT_PUBLIC_API_URL=http://localhost:8000
+      - NEXT_PUBLIC_API_BASE_URL=http://localhost:8000
+      - PORT=3010
+    ports:
+      - "3010:3010"
+    depends_on:
+      backend:
+        condition: service_healthy
+    volumes:
+      # 挂载前端源代码，实现热重载
+      - .:/usr/src/app
+      # 排除node_modules和构建目录，使用容器内的
+      - /usr/src/app/node_modules
+      - /usr/src/app/.next
+      - /usr/src/app/backend
+    networks:
+      - joinai-dev-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3010"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    # 开发模式：启动开发服务器
+    command: ["npm", "run", "dev"]
+
+networks:
+  joinai-dev-network:
+    driver: bridge
+
+volumes:
+  mongodb_dev_data:

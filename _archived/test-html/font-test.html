@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>字体测试页面</title>
+    <link rel="stylesheet" href="/libs/css/local-fonts.css">
+    <style>
+        body {
+            margin: 40px;
+            line-height: 1.6;
+        }
+        .font-test {
+            margin: 20px 0;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+        }
+        .font-inter { font-family: 'Inter', sans-serif; }
+        .font-pt-sans { font-family: 'PT Sans', sans-serif; }
+        .font-noto-sans-sc { font-family: 'Noto Sans SC', sans-serif; }
+        .weight-400 { font-weight: 400; }
+        .weight-500 { font-weight: 500; }
+        .weight-700 { font-weight: 700; }
+    </style>
+</head>
+<body>
+    <h1>字体加载测试页面</h1>
+    
+    <div class="font-test">
+        <h2>Inter 字体测试</h2>
+        <p class="font-inter weight-400">Regular: The quick brown fox jumps over the lazy dog. 1234567890</p>
+        <p class="font-inter weight-700">Bold: The quick brown fox jumps over the lazy dog. 1234567890</p>
+    </div>
+    
+    <div class="font-test">
+        <h2>PT Sans 字体测试</h2>
+        <p class="font-pt-sans weight-400">Regular: The quick brown fox jumps over the lazy dog. 1234567890</p>
+        <p class="font-pt-sans weight-700">Bold: The quick brown fox jumps over the lazy dog. 1234567890</p>
+    </div>
+    
+    <div class="font-test">
+        <h2>Noto Sans SC 中文字体测试</h2>
+        <p class="font-noto-sans-sc weight-400">Regular: 快速的棕色狐狸跳过懒惰的狗。中文字体显示测试。1234567890</p>
+        <p class="font-noto-sans-sc weight-500">Medium: 快速的棕色狐狸跳过懒惰的狗。中文字体显示测试。1234567890</p>
+        <p class="font-noto-sans-sc weight-700">Bold: 快速的棕色狐狸跳过懒惰的狗。中文字体显示测试。1234567890</p>
+    </div>
+    
+    <div class="font-test">
+        <h2>混合语言测试</h2>
+        <p class="font-noto-sans-sc weight-400">Mixed: Hello 你好 World 世界! English 英文 and 和 Chinese 中文 together 一起.</p>
+    </div>
+    
+    <script>
+        // 检查字体加载状态
+        document.fonts.ready.then(function() {
+            console.log('所有字体已加载完成');
+            
+            // 检查每个字体是否成功加载
+            const fonts = [
+                { family: 'Inter', weight: '400' },
+                { family: 'PT Sans', weight: '400' },
+                { family: 'PT Sans', weight: '700' },
+                { family: 'Noto Sans SC', weight: '400' },
+                { family: 'Noto Sans SC', weight: '500' },
+                { family: 'Noto Sans SC', weight: '700' }
+            ];
+            
+            fonts.forEach(font => {
+                const isLoaded = document.fonts.check(`${font.weight} 16px "${font.family}"`);
+                console.log(`${font.family} ${font.weight}: ${isLoaded ? '✅ 已加载' : '❌ 未加载'}`);
+            });
+        });
+    </script>
+</body>
+</html>

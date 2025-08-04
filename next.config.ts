@@ -9,6 +9,8 @@ const nextConfig: NextConfig = {
     buildActivity: false,
     buildActivityPosition: 'bottom-right',
   },
+  // 支持独立输出，用于Docker部署
+  output: 'standalone',
   webpack(config, options) {
     const { isServer } = options;
     config.module.rules.push({

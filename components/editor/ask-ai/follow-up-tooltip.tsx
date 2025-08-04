@@ -22,7 +22,7 @@ export const FollowUpTooltip = () => {
         </header>
         <main className="p-4">
           <p className="text-neutral-300 text-sm">
-            仅对局部进行修改，相比重写整个代码，更快、更高效！
+            基于现有代码进行增量修改，保持整体结构和风格一致。未勾选时可进行大范围重构。
           </p>
         </main>
       </PopoverContent>

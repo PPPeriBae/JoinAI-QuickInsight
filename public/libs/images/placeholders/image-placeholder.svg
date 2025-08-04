@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="400" height="300">
+  <rect width="400" height="300" fill="#f3f4f6"/>
+  
+  <!-- 图片图标 -->
+  <g transform="translate(200, 150)">
+    <rect x="-40" y="-30" width="80" height="60" rx="8" fill="#d1d5db" stroke="#9ca3af" stroke-width="2"/>
+    
+    <!-- 山峰 -->
+    <path d="M -30 10 L -20 -5 L -10 5 L 0 -10 L 10 0 L 20 -8 L 30 10 Z" fill="#9ca3af"/>
+    
+    <!-- 太阳 -->
+    <circle cx="15" cy="-15" r="6" fill="#fbbf24"/>
+  </g>
+  
+  <!-- 文字 -->
+  <text x="200" y="200" text-anchor="middle" fill="#6b7280" font-family="Arial, sans-serif" font-size="16">
+    图片占位符
+  </text>
+</svg>

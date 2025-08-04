@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>改进版人力资源管理系统 | 使用本地图标库</title>
+    
+    <!-- 本地资源 -->
+    <link rel="stylesheet" href="/libs/css/tailwind-base.css">
+    <link rel="stylesheet" href="/libs/css/local-fonts.css">
+    <link rel="stylesheet" href="/libs/css/animate.min.css">
+    <script src="/libs/js/tailwindcss.min.js"></script>
+    <script src="/libs/js/chart.min.js"></script>
+    <script src="/libs/js/heroicons.js"></script>
+    
+    <style>
+        body {
+            font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+        }
+        
+        .dashboard-card {
+            transition: all 0.3s ease;
+        }
+        .dashboard-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+        }
+        .progress-bar {
+            height: 10px;
+            border-radius: 5px;
+            overflow: hidden;
+        }
+        .progress-fill {
+            height: 100%;
+            transition: width 0.5s ease;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800">
+    <!-- 导航栏 -->
+    <nav class="bg-blue-600 text-white px-4 py-3 shadow-md">
+        <div class="container mx-auto flex justify-between items-center">
+            <h1 class="text-xl font-bold">人力资源管理系统</h1>
+            <div class="flex space-x-4">
+                <a href="#" class="flex items-center hover:text-blue-200">
+                    <script>document.write(getIcon('home', 'w-4 h-4 mr-1'));</script>
+                    首页
+                </a>
+                <a href="#" class="flex items-center hover:text-blue-200">
+                    <script>document.write(getIcon('users', 'w-4 h-4 mr-1'));</script>
+                    员工管理
+                </a>
+                <a href="#" class="flex items-center hover:text-blue-200">
+                    <script>document.write(getIcon('clock', 'w-4 h-4 mr-1'));</script>
+                    考勤
+                </a>
+                <a href="#" class="flex items-center hover:text-blue-200">
+                    <script>document.write(getIcon('banknotes', 'w-4 h-4 mr-1'));</script>
+                    薪资
+                </a>
+                <a href="#" class="flex items-center hover:text-blue-200">
+                    <script>document.write(getIcon('chartBar', 'w-4 h-4 mr-1'));</script>
+                    报表
+                </a>
+            </div>
+            <div class="flex items-center space-x-2">
+                <span class="text-sm">欢迎，管理员</span>
+                <div class="w-8 h-8 rounded-full bg-blue-400 flex items-center justify-center">
+                    <script>document.write(getIcon('user', 'w-5 h-5'));</script>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mx-auto px-4 py-6">
+        <h2 class="text-2xl font-bold mb-6">人力资源看板</h2>
+        
+        <!-- 概览卡片 -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+            <!-- 员工总数 -->
+            <div class="dashboard-card bg-white rounded-lg shadow-md p-6 animate__animated animate__fadeIn">
+                <div class="flex items-center">
+                    <div class="p-3 rounded-full bg-blue-100 text-blue-600 mr-4">
+                        <script>document.write(getIcon('users', 'w-6 h-6'));</script>
+                    </div>
+                    <div>
+                        <p class="text-gray-500">员工总数</p>
+                        <h3 class="text-2xl font-bold">246</h3>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 今日出勤 -->
+            <div class="dashboard-card bg-white rounded-lg shadow-md p-6 animate__animated animate__fadeIn animate__delay-1s">
+                <div class="flex items-center">
+                    <div class="p-3 rounded-full bg-green-100 text-green-600 mr-4">
+                        <script>document.write(getIcon('checkCircle', 'w-6 h-6'));</script>
+                    </div>
+                    <div>
+                        <p class="text-gray-500">今日出勤</p>
+                        <h3 class="text-2xl font-bold">221</h3>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 缺勤人数 -->
+            <div class="dashboard-card bg-white rounded-lg shadow-md p-6 animate__animated animate__fadeIn animate__delay-2s">
+                <div class="flex items-center">
+                    <div class="p-3 rounded-full bg-yellow-100 text-yellow-600 mr-4">
+                        <script>document.write(getIcon('exclamationTriangle', 'w-6 h-6'));</script>
+                    </div>
+                    <div>
+                        <p class="text-gray-500">今日缺勤</p>
+                        <h3 class="text-2xl font-bold">25</h3>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 近期入职 -->
+            <div class="dashboard-card bg-white rounded-lg shadow-md p-6 animate__animated animate__fadeIn animate__delay-3s">
+                <div class="flex items-center">
+                    <div class="p-3 rounded-full bg-purple-100 text-purple-600 mr-4">
+                        <script>document.write(getIcon('user', 'w-6 h-6'));</script>
+                    </div>
+                    <div>
+                        <p class="text-gray-500">本月新员工</p>
+                        <h3 class="text-2xl font-bold">12</h3>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 主体内容 -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- 考勤率图表 -->
+            <div class="lg:col-span-2">
+                <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-lg font-semibold flex items-center">
+                            <script>document.write(getIcon('chartBar', 'w-5 h-5 mr-2 text-blue-600'));</script>
+                            月度考勤率
+                        </h3>
+                        <select class="bg-gray-100 border border-gray-300 rounded px-3 py-1 text-sm">
+                            <option>最近30天</option>
+                            <option>最近90天</option>
+                            <option>今年</option>
+                        </select>
+                    </div>
+                    <div class="h-64">
+                        <canvas id="attendanceChart"></canvas>
+                    </div>
+                </div>
+                
+                <!-- 部门人员分布 -->
+                <div class="bg-white rounded-lg shadow-md p-6">
+                    <h3 class="text-lg font-semibold mb-4 flex items-center">
+                        <script>document.write(getIcon('chartPie', 'w-5 h-5 mr-2 text-green-600'));</script>
+                        部门人员分布
+                    </h3>
+                    <div class="h-64">
+                        <canvas id="departmentChart"></canvas>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 右侧栏 -->
+            <div class="space-y-6">
+                <!-- 考勤率统计 -->
+                <div class="bg-white rounded-lg shadow-md p-6">
+                    <h3 class="text-lg font-semibold mb-4 flex items-center">
+                        <script>document.write(getIcon('clock', 'w-5 h-5 mr-2 text-purple-600'));</script>
+                        各部门考勤率
+                    </h3>
+                    <div class="space-y-4">
+                        <div>
+                            <div class="flex justify-between text-sm mb-1">
+                                <span>研发部</span>
+                                <span>98%</span>
+                            </div>
+                            <div class="progress-bar bg-gray-200">
+                                <div class="progress-fill bg-green-500" style="width: 98%"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-sm mb-1">
+                                <span>市场部</span>
+                                <span>92%</span>
+                            </div>
+                            <div class="progress-bar bg-gray-200">
+                                <div class="progress-fill bg-blue-500" style="width: 92%"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-sm mb-1">
+                                <span>财务部</span>
+                                <span>95%</span>
+                            </div>
+                            <div class="progress-bar bg-gray-200">
+                                <div class="progress-fill bg-purple-500" style="width: 95%"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-sm mb-1">
+                                <span>人力资源部</span>
+                                <span>96%</span>
+                            </div>
+                            <div class="progress-bar bg-gray-200">
+                                <div class="progress-fill bg-yellow-500" style="width: 96%"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-sm mb-1">
+                                <span>客服部</span>
+                                <span>88%</span>
+                            </div>
+                            <div class="progress-bar bg-gray-200">
+                                <div class="progress-fill bg-red-500" style="width: 88%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 最近动态 -->
+                <div class="bg-white rounded-lg shadow-md p-6">
+                    <h3 class="text-lg font-semibold mb-4 flex items-center">
+                        <script>document.write(getIcon('bell', 'w-5 h-5 mr-2 text-orange-600'));</script>
+                        最近动态
+                    </h3>
+                    <div class="space-y-4">
+                        <div class="flex items-start">
+                            <div class="bg-blue-100 text-blue-600 rounded-full p-2 mr-3">
+                                <script>document.write(getIcon('user', 'w-4 h-4'));</script>
+                            </div>
+                            <div>
+                                <p class="text-sm">李强加入了研发部</p>
+                                <p class="text-xs text-gray-500">2小时前</p>
+                            </div>
+                        </div>
+                        <div class="flex items-start">
+                            <div class="bg-yellow-100 text-yellow-600 rounded-full p-2 mr-3">
+                                <script>document.write(getIcon('calendar', 'w-4 h-4'));</script>
+                            </div>
+                            <div>
+                                <p class="text-sm">张明申请了3天休假</p>
+                                <p class="text-xs text-gray-500">昨天</p>
+                            </div>
+                        </div>
+                        <div class="flex items-start">
+                            <div class="bg-green-100 text-green-600 rounded-full p-2 mr-3">
+                                <script>document.write(getIcon('checkCircle', 'w-4 h-4'));</script>
+                            </div>
+                            <div>
+                                <p class="text-sm">王芳的晋升申请已批准</p>
+                                <p class="text-xs text-gray-500">2024-01-05</p>
+                            </div>
+                        </div>
+                        <div class="flex items-start">
+                            <div class="bg-purple-100 text-purple-600 rounded-full p-2 mr-3">
+                                <script>document.write(getIcon('banknotes', 'w-4 h-4'));</script>
+                            </div>
+                            <div>
+                                <p class="text-sm">本月薪资已全部发放</p>
+                                <p class="text-xs text-gray-500">2024-01-01</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 快速操作 -->
+                <div class="bg-white rounded-lg shadow-md p-6">
+                    <h3 class="text-lg font-semibold mb-4 flex items-center">
+                        <script>document.write(getIcon('cog', 'w-5 h-5 mr-2 text-gray-600'));</script>
+                        快速操作
+                    </h3>
+                    <div class="space-y-3">
+                        <button class="w-full flex items-center justify-center px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 transition-colors">
+                            <script>document.write(getIcon('plus', 'w-4 h-4 mr-2'));</script>
+                            添加员工
+                        </button>
+                        <button class="w-full flex items-center justify-center px-4 py-2 bg-green-500 text-white rounded hover:bg-green-600 transition-colors">
+                            <script>document.write(getIcon('chartBar', 'w-4 h-4 mr-2'));</script>
+                            生成报表
+                        </button>
+                        <button class="w-full flex items-center justify-center px-4 py-2 bg-purple-500 text-white rounded hover:bg-purple-600 transition-colors">
+                            <script>document.write(getIcon('cog', 'w-4 h-4 mr-2'));</script>
+                            系统设置
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 初始化Chart.js图表
+        function initCharts() {
+            // 考勤率图表
+            const ctx = document.getElementById('attendanceChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'],
+                    datasets: [{
+                        label: '月度考勤率',
+                        data: [92, 94, 96, 93, 95, 97, 94, 96, 95, 97, 98, 96],
+                        backgroundColor: 'rgba(75, 192, 192, 0.2)',
+                        borderColor: 'rgba(75, 192, 192, 1)',
+                        borderWidth: 2,
+                        tension: 0.4,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: true, position: 'top' }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: false,
+                            min: 90,
+                            max: 100,
+                            ticks: {
+                                callback: function(value) {
+                                    return value + '%';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // 部门人员分布饼图
+            const deptCtx = document.getElementById('departmentChart').getContext('2d');
+            new Chart(deptCtx, {
+                type: 'pie',
+                data: {
+                    labels: ['研发部', '市场部', '财务部', '人力资源部', '客服部'],
+                    datasets: [{
+                        data: [85, 42, 28, 20, 35],
+                        backgroundColor: ['#3B82F6', '#10B981', '#8B5CF6', '#F59E0B', '#EF4444'],
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'right' }
+                    }
+                }
+            });
+        }
+
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            initCharts();
+        });
+    </script>
+</body>
+</html>

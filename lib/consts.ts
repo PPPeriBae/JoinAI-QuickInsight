@@ -325,7 +325,7 @@ export const defaultHTML = `<!DOCTYPE html>
 
     <header style="margin-top: 20vh">
         <div class="logo-container fade-in">
-            <img class="logo" src="http://localhost:3010/logo.png" alt="聚智 Logo">
+            <img class="logo" src="/logo.png" alt="聚智 Logo">
             <div class="title">
                 <h1>聚智｜氛围编程助手</h1>
                 <p class="subtitle fade-in delay-1">现在就开始您的智能编程之旅</p>
@@ -337,17 +337,17 @@ export const defaultHTML = `<!DOCTYPE html>
         <div class="carousel-wrapper">
             <div class="carousel">
                 <div class="carousel-item fade-in delay-1">
-                    <img src="http://localhost:3010/ui.png" alt="UI 设计示例">
+                    <img src="/ui.png" alt="UI 设计示例">
                     <div class="image-label">UI 设计助手</div>
                 </div>
                 
                 <div class="carousel-item fade-in delay-2">
-                    <img src="http://localhost:3010/ppt.png" alt="PPT 设计示例">
+                    <img src="/ppt.png" alt="PPT 设计示例">
                     <div class="image-label">PPT 制作助手</div>
                 </div>
                 
                 <div class="carousel-item fade-in delay-3">
-                    <img src="http://localhost:3010/chart.png" alt="数据可视化示例">
+                    <img src="/chart.png" alt="数据可视化示例">
                     <div class="image-label">数据可视化助手</div>
                 </div>
             </div>

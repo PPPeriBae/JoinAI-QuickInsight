@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/popover";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
-import { LoginModal } from "@/components/login-modal";
+
 import { useUser } from "@/hooks/useUser";
 
 export function DeployButton({
@@ -160,13 +160,7 @@ export function DeployButton({
             </Button>
           </>
         )}
-        <LoginModal
-          open={open}
-          onClose={() => setOpen(false)}
-          html={html}
-          title="Log In to save your Project"
-          description="Log In through your Hugging Face account to save your project and increase your monthly free limit."
-        />
+
       </div>
     </div>
   );

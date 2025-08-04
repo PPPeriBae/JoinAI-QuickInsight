@@ -1,0 +1,44 @@
+# 持久卷部署Dockerfile
+# 专门用于代码和容器分离的部署方式
+
+FROM node:20-alpine
+
+# 安装必要的系统工具
+RUN apk add --no-cache \
+    curl \
+    tini \
+    git \
+    bash \
+    && rm -rf /var/cache/apk/*
+
+# 创建非root用户
+RUN addgroup -g 1001 -S nodejs && \
+    adduser -S nextjs -u 1001
+
+# 设置工作目录
+WORKDIR /usr/src/app
+
+# 创建必要的目录并设置权限
+RUN mkdir -p /usr/src/app/logs /var/log/app /usr/src/app/node_modules /var/lib/app && \
+    chown -R nextjs:nodejs /usr/src/app /var/log/app /var/lib/app
+
+# 切换到非root用户
+USER nextjs
+
+# 暴露端口
+EXPOSE 3010
+
+# 设置环境变量
+ENV NODE_ENV=production
+ENV PORT=3010
+ENV HOSTNAME="0.0.0.0"
+
+# 健康检查
+HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+    CMD curl -f http://localhost:3010/api/health || exit 1
+
+# 使用tini作为init进程，处理信号和僵尸进程
+ENTRYPOINT ["/sbin/tini", "--"]
+
+# 启动脚本 - 在持久卷挂载的代码中运行
+CMD ["sh", "-c", "cd /usr/src/app && npm install --production && npm run build && npm start"]

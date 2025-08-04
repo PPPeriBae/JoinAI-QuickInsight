@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "PORT=3010 next dev --turbopack",
+    "dev": "PORT=3010 next dev",
     "build": "next build",
     "start": "PORT=3010 next start",
     "lint": "next lint"

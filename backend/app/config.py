@@ -1,0 +1,49 @@
+"""
+应用配置模块
+"""
+from pydantic_settings import BaseSettings
+from typing import List
+
+
+class Settings(BaseSettings):
+    """应用设置"""
+    
+    # MongoDB配置
+    mongodb_uri: str = "mongodb://localhost:27017/joinai-vibe-coding"
+
+    # 会话配置
+    session_expire_days: int = 7  # 会话过期天数
+
+    # AI模型配置
+    custom_base_url: str = "https://api.deepseek.com/v1"
+    custom_api_key: str = "your-ai-api-key-here"
+    custom_model_name: str = "deepseek-chat"
+
+    # DeepSeek配置
+    deepseek_base_url: str = "https://api.deepseek.com/v1"
+    deepseek_api_key: str = "your-deepseek-api-key-here"
+
+    # Qwen配置
+    qwen_coder_base_url: str = "https://dashscope.aliyuncs.com/compatible-mode/v1"
+    qwen_coder_api_key: str = "your-qwen-api-key-here"
+    
+    # 服务器配置
+    host: str = "0.0.0.0"
+    port: int = 8000
+    debug: bool = True
+    
+    # CORS配置 - 支持前后端分离部署
+    allowed_origins: str = "http://localhost:3010,http://localhost:3000,http://localhost:8080"
+
+    @property
+    def cors_origins(self) -> List[str]:
+        """获取CORS允许的源列表"""
+        return [origin.strip() for origin in self.allowed_origins.split(",")]
+    
+    class Config:
+        env_file = ".env"
+        case_sensitive = False
+
+
+# 全局设置实例
+settings = Settings()
