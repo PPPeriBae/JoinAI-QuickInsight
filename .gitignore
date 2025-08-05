@@ -63,3 +63,6 @@ public/icons-reference.html
 scripts/verify-*.sh
 scripts/fix-*.sh
 scripts/network-*.sh
+_archived/
+backend/venv/
+backend/app/__pycache__/

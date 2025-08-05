@@ -138,7 +138,7 @@ async def put_ask_ai(request: AIEditRequest):
                 },
                 {
                     "role": "assistant",
-                    "content": f"The current code is: \n```html\n{request.html}\n```{f'\n\nYou have to update ONLY the following element, NOTHING ELSE: \n\n```html\n{request.selectedElementHtml}\n```' if request.selectedElementHtml else ''}",
+                    "content": f"The current code is: \n```html\n{request.html}\n```" + (f"\n\nYou have to update ONLY the following element, NOTHING ELSE: \n\n```html\n{request.selectedElementHtml}\n```" if request.selectedElementHtml else ""),
                 },
                 {"role": "user", "content": request.prompt},
             ],
