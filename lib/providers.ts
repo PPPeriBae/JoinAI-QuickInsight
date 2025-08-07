@@ -20,18 +20,18 @@ export const MODELS: Model[] = [
     providers: ["local"],
     autoProvider: "local",
   },
-  {
-    value: "DeepSeek-R1",
-    label: "DeepSeek R1",
-    providers: ["local"],
-    autoProvider: "local",
-  },
-  {
-    value: "qwen3_coder",
-    label: "Qwen3 Coder",
-    providers: ["local"],
-    autoProvider: "local",
-  },
+  // {
+  //   value: "DeepSeek-R1",
+  //   label: "DeepSeek R1",
+  //   providers: ["local"],
+  //   autoProvider: "local",
+  // },
+  // {
+  //   value: "qwen3_coder",
+  //   label: "Qwen3 Coder",
+  //   providers: ["local"],
+  //   autoProvider: "local",
+  // },
   {
     value: "Qwen3-235B_sort1",
     label: "Qwen3 235B",
