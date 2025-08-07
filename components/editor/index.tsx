@@ -30,7 +30,7 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
   // get query params from URL
   const searchParams = useSearchParams();
   const router = useRouter();
-  const deploy = searchParams.get("deploy") === "true";
+  const deploy = searchParams?.get("deploy") === "true";
 
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const preview = useRef<HTMLDivElement>(null);
@@ -58,7 +58,7 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
       return;
     }
     if (
-      window.confirm("切换模式后将重置页面，确定继续吗？")
+      window.confirm("将重置页面，确定继续吗？")
     ) {
       setHtml(defaultHTML);
       removeHtmlStorage();
@@ -218,6 +218,7 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
         onRefresh={handleRefreshIframe}
         mode={mode}
         onModeChange={handleModeChange}
+        onReset={handleReset}
       />
       <main className="bg-neutral-950 flex-1 max-lg:flex-col flex w-full max-lg:h-[calc(100%-82px)] relative">
         {currentTab === "chat" && (

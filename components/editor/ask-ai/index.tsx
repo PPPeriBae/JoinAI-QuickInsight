@@ -157,7 +157,7 @@ export function AskAI({
             previousPrompt,
             selectedElementHtml,
             mode,
-            model: "deepseek-ai/DeepSeek-V3",
+            model,
           }),
           headers: {
             "Content-Type": "application/json",
@@ -197,7 +197,7 @@ export function AskAI({
           prompt: prompt,
           html: isSameHtml ? "" : html,
           mode: mode,
-          model: "deepseek-ai/DeepSeek-V3",
+          model,
         };
         const request = await fetch("http://localhost:8000/api/ai/ask-ai", {
           method: "POST",
@@ -542,10 +542,6 @@ export function AskAI({
           </div>
         {/* )} */}
       </div>
-      <audio ref={audio} id="audio" className="hidden" onError={() => console.warn('Audio file not found, skipping sound effect')}>
-        <source src="/success.mp3" type="audio/mpeg" />
-        Your browser does not support the audio element.
-      </audio>
     </div>
   );
 }
