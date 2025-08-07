@@ -22,10 +22,13 @@ import { useEditor } from "@/hooks/useEditor";
 import { AskAI } from "@/components/editor/ask-ai";
 import { Project } from "@/types";
 import { isTheSameHtml } from "@/lib/compare-html-diff";
+import { useTheme } from "@/components/contexts/theme-context";
 
 export const AppEditor = ({ project }: { project?: Project | null }) => {
   const [htmlStorage, , removeHtmlStorage] = useLocalStorage("html_content");
   const [, copyToClipboard] = useCopyToClipboard();
+  const { theme } = useTheme();
+
   const { html, setHtml, htmlHistory, setHtmlHistory, setPrompts } = useEditor(project?.html ?? (htmlStorage as string) ?? defaultHTML);
   // get query params from URL
   const searchParams = useSearchParams();
@@ -209,7 +212,7 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
   };
 
   return (
-    <section className="h-[100dvh] bg-neutral-950 flex flex-col">
+          <section className="h-[100dvh] bg-background flex flex-col">
       <Header
         tab={currentTab}
         onNewTab={setCurrentTab}
@@ -219,15 +222,15 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
         mode={mode}
         onModeChange={handleModeChange}
       />
-      <main className="bg-neutral-950 flex-1 max-lg:flex-col flex w-full max-lg:h-[calc(100%-82px)] relative">
+              <main className="bg-background flex-1 max-lg:flex-col flex w-full max-lg:h-[calc(100%-82px)] relative">
         {currentTab === "chat" && (
           <>
             <div
               ref={editor}
-              className="bg-neutral-900 relative flex-1 overflow-hidden h-full flex flex-col gap-2 pb-3"
+              className="bg-card relative flex-1 overflow-hidden h-full flex flex-col gap-2 pb-3"
             >
               <CopyIcon
-                className="size-4 absolute top-2 right-5 text-neutral-500 hover:text-neutral-300 z-2 cursor-pointer"
+                className="size-4 absolute top-2 right-5 text-muted-foreground hover:text-foreground z-2 cursor-pointer"
                 onClick={() => {
                   copyToClipboard(html);
                   toast.success("已复制");
@@ -235,9 +238,9 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
               />
               <Editor
                 defaultLanguage="html"
-                theme="vs-dark"
+                theme={theme === "light" ? "vs" : "vs-dark"}
                 className={classNames(
-                  "h-full bg-neutral-900 transition-all duration-200 absolute left-0 top-0",
+                  "h-full bg-card transition-all duration-200 absolute left-0 top-0",
                   {
                     "pointer-events-none": isAiWorking,
                   }
@@ -245,7 +248,6 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
                 options={{
                   colorDecorators: true,
                   fontLigatures: true,
-                  theme: "vs-dark",
                   minimap: { enabled: false },
                   scrollbar: {
                     horizontal: "hidden",
@@ -319,7 +321,7 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
             </div>
             <div
               ref={resizer}
-              className="bg-neutral-800 hover:bg-sky-500 active:bg-sky-500 w-1.5 cursor-col-resize h-full max-lg:hidden"
+              className="bg-border hover:bg-sky-500 active:bg-sky-500 w-1.5 cursor-col-resize h-full max-lg:hidden transition-colors"
             />
           </>
         )}

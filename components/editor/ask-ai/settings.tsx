@@ -76,10 +76,10 @@ export function Settings({
           </Button>
         </PopoverTrigger>
         <PopoverContent
-          className="!rounded-2xl p-0 !w-66 overflow-hidden !bg-neutral-900"
+                          className="!rounded-2xl p-0 !w-66 overflow-hidden !bg-popover"
           align="center"
         >
-          <header className="flex items-center justify-center text-sm px-4 py-3 border-b gap-2 bg-neutral-950 border-neutral-800 font-semibold text-neutral-200">
+                        <header className="flex items-center justify-center text-sm px-4 py-3 border-b gap-2 bg-slate-900 border-border font-semibold text-white">
             大模型选择
           </header>
           <main className="px-4 pt-5 pb-6 space-y-5">
@@ -139,17 +139,17 @@ export function Settings({
             <div className="flex flex-col gap-3">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-neutral-300 text-sm mb-1.5">
+                  <p className="text-popover-foreground text-sm mb-1.5">
                     Use auto-provider
                   </p>
-                  <p className="text-xs text-neutral-400/70">
+                  <p className="text-xs text-muted-foreground/70">
                     We&apos;ll automatically select the best provider for you
                     based on your prompt.
                   </p>
                 </div>
                 <div
                   className={classNames(
-                    "bg-neutral-700 rounded-full min-w-10 w-10 h-6 flex items-center justify-between p-1 cursor-pointer transition-all duration-200",
+                    "bg-muted rounded-full min-w-10 w-10 h-6 flex items-center justify-between p-1 cursor-pointer transition-all duration-200",
                     {
                       "!bg-sky-500": provider === "auto",
                     }
@@ -167,7 +167,7 @@ export function Settings({
                 >
                   <div
                     className={classNames(
-                      "w-4 h-4 rounded-full shadow-md transition-all duration-200 bg-neutral-200",
+                      "w-4 h-4 rounded-full shadow-md transition-all duration-200 bg-popover-foreground",
                       {
                         "translate-x-4": provider === "auto",
                       }
@@ -176,7 +176,7 @@ export function Settings({
                 </div>
               </div>
               <label className="block">
-                <p className="text-neutral-300 text-sm mb-2">
+                <p className="text-popover-foreground text-sm mb-2">
                   Inference Provider
                 </p>
                 <div className="grid grid-cols-2 gap-1.5">

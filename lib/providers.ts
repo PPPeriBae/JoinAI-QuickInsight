@@ -1,21 +1,38 @@
 import { Model } from "../types";
 
+// 客户端安全的provider信息（不包含API密钥）
 export const PROVIDERS = {
   deepseek: {
     name: "DeepSeek V3",
     max_tokens: 8192,
-    id: "deepseek",
-    baseUrl: "https://api.deepseek.com/v1",
-    apiKey: "sk-9651725c49d64c189ff2c95affbd6820", 
   },
-  localQwen: {
-    name: "Qwen3-235B",
-    max_tokens: 128_000,
-    id: "localQwen",
-    baseUrl: "http://10.232.18.208:8008/v1", 
-    apiKey: "EMPTY",
+  qwen_coder: {
+    name: "Qwen3 Coder", 
+    max_tokens: 8192,
   },
 };
+
+export function getServerProviderConfig(providerId: string) {
+  const baseConfig = PROVIDERS[providerId as keyof typeof PROVIDERS];
+  if (!baseConfig) {
+    throw new Error(`Provider ${providerId} not found`);
+  }
+
+  const configs = {
+    deepseek: {
+      ...baseConfig,
+      baseUrl: process.env.DEEPSEEK_BASE_URL || "https://api.deepseek.com/v1",
+      apiKey: process.env.DEEPSEEK_API_KEY || "",
+    },
+    qwen_coder: {
+      ...baseConfig,
+      baseUrl: process.env.QWEN_CODER_BASE_URL || "https://dashscope.aliyuncs.com/compatible-mode/v1",
+      apiKey: process.env.QWEN_CODER_API_KEY || "",
+    },
+  };
+
+  return configs[providerId as keyof typeof configs];
+}
 
 export const MODELS: Model[] = [
   {
@@ -25,9 +42,9 @@ export const MODELS: Model[] = [
     autoProvider: "deepseek",
   },
   {
-    value: "Qwen3-235B-A22B", //process.env.CUSTOM_MODEL_NAME,
-    label: "Qwen3-235B-A22B",
-    providers: ["localQwen"],
-    autoProvider: "localQwen",
+    value: "qwen-plus",
+    label: "Qwen3 Coder",
+    providers: ["qwen_coder"],
+    autoProvider: "qwen_coder",
   },
 ];

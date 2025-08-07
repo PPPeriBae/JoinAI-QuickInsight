@@ -5,6 +5,7 @@ import { useUser } from "@/hooks/useUser";
 import { usePathname, useRouter } from "next/navigation";
 import { useMount } from "react-use";
 import { UserContext } from "@/components/contexts/user-context";
+import { ThemeProvider } from "@/components/contexts/theme-context";
 import { User } from "@/types";
 import { toast } from "sonner";
 import { useBroadcastChannel } from "@/lib/useBroadcastChannel";
@@ -50,8 +51,10 @@ export default function AppContext({
   });
 
   return (
-    <UserContext value={{ user, loading, logout } as any}>
-      {children}
-    </UserContext>
+    <ThemeProvider>
+      <UserContext value={{ user, loading, logout } as any}>
+        {children}
+      </UserContext>
+    </ThemeProvider>
   );
 }

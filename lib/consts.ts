@@ -12,6 +12,7 @@ export const defaultHTML = `<!DOCTYPE html>
         }
 
         :root {
+            /* 深色主题（默认） */
             --primary: #6366f1;
             --primary-light: #818cf8;
             --secondary: #10b981;
@@ -21,11 +22,57 @@ export const defaultHTML = `<!DOCTYPE html>
             --gray: #94a3b8;
             --card-bg: rgba(30, 41, 59, 0.7);
             --transition: all 0.3s ease;
+            
+            /* 主题相关的颜色变量 */
+            --bg-gradient-from: var(--darker);
+            --bg-gradient-to: var(--dark);
+            --text-color: var(--light);
+            --text-muted: var(--gray);
+            --floating-opacity: 0.1;
+        }
+
+        /* 浅色主题 */
+        .light {
+            --primary: #4f46e5;
+            --primary-light: #6366f1;
+            --secondary: #059669;
+            --dark: #f8fafc;
+            --darker: #ffffff;
+            --light: #1e293b;
+            --gray: #475569;
+            --card-bg: rgba(248, 250, 252, 0.8);
+            
+            /* 浅色主题的背景和文字 */
+            --bg-gradient-from: #f8fafc;
+            --bg-gradient-to: #e2e8f0;
+            --text-color: #1e293b;
+            --text-muted: #64748b;
+            --floating-opacity: 0.05;
+        }
+
+        /* 支持系统主题偏好 */
+        @media (prefers-color-scheme: light) {
+            :root:not(.dark) {
+                --primary: #4f46e5;
+                --primary-light: #6366f1;
+                --secondary: #059669;
+                --dark: #f8fafc;
+                --darker: #ffffff;
+                --light: #1e293b;
+                --gray: #475569;
+                --card-bg: rgba(248, 250, 252, 0.8);
+                
+                --bg-gradient-from: #f8fafc;
+                --bg-gradient-to: #e2e8f0;
+                --text-color: #1e293b;
+                --text-muted: #64748b;
+                --floating-opacity: 0.05;
+            }
         }
 
         body {
-            background: linear-gradient(135deg, var(--darker), var(--dark));
-            color: var(--light);
+            background: linear-gradient(135deg, var(--bg-gradient-from), var(--bg-gradient-to));
+            color: var(--text-color);
             font-family: 'Noto Sans SC', sans-serif;
             min-height: 100vh;
             display: flex;
@@ -33,6 +80,7 @@ export const defaultHTML = `<!DOCTYPE html>
             padding: 2rem 1.5rem;
             position: relative;
             overflow-x: hidden;
+            transition: var(--transition);
         }
 
         /* 装饰元素 */
@@ -52,9 +100,10 @@ export const defaultHTML = `<!DOCTYPE html>
             position: absolute;
             border-radius: 50%;
             background: linear-gradient(135deg, var(--primary), var(--secondary));
-            opacity: 0.1;
+            opacity: var(--floating-opacity);
             filter: blur(50px);
             z-index: -1;
+            transition: var(--transition);
         }
 
         .floating:nth-child(1) {
@@ -116,15 +165,16 @@ export const defaultHTML = `<!DOCTYPE html>
 
         .subtitle {
             font-size: 1.2rem;
-            color: var(--gray);
+            color: var(--text-muted);
             font-weight: 300;
             margin-bottom: 1.5rem;
             max-width: 600px;
             margin-left: auto;
             margin-right: auto;
+            transition: var(--transition);
         }
 
-        /* 轮播图部分 - 修改后的样式 */
+        /* 轮播图部分 */
         .carousel-container {
             width: 100%;
             max-width: 600px;
@@ -151,15 +201,24 @@ export const defaultHTML = `<!DOCTYPE html>
             border-radius: 12px;
             overflow: hidden;
             position: relative;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
             transition: var(--transition);
             cursor: pointer;
             padding: 0 10px;
         }
 
+        /* 浅色主题下的阴影调整 */
+        .light .carousel-item {
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        }
+
         .carousel-item:hover {
             transform: translateY(-10px);
-            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.4);
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.3);
+        }
+
+        .light .carousel-item:hover {
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.15);
         }
 
         .carousel-item img {
@@ -190,7 +249,6 @@ export const defaultHTML = `<!DOCTYPE html>
             border-radius: 8px;
         }
 
-
         .carousel-item:hover .image-label {
             background: linear-gradient(
                 to right,
@@ -214,6 +272,11 @@ export const defaultHTML = `<!DOCTYPE html>
             border-radius: 50%;
             cursor: pointer;
             transition: var(--transition);
+        }
+
+        /* 浅色主题下的导航按钮 */
+        .light .nav-btn {
+            background: rgba(30, 41, 59, 0.2);
         }
 
         .nav-btn.active {
@@ -316,6 +379,59 @@ export const defaultHTML = `<!DOCTYPE html>
             }
         }
     </style>
+    <script>
+        // 主题检测和应用
+        (function() {
+            // 检查父文档的主题类
+            function applyTheme() {
+                try {
+                    const parentTheme = window.parent?.document?.documentElement?.classList?.contains('dark');
+                    const currentTheme = document.documentElement.classList.contains('dark');
+                    
+                    if (parentTheme && !currentTheme) {
+                        document.documentElement.classList.add('dark');
+                        document.documentElement.classList.remove('light');
+                    } else if (!parentTheme && currentTheme) {
+                        document.documentElement.classList.remove('dark');
+                        document.documentElement.classList.add('light');
+                    } else if (!parentTheme && !document.documentElement.classList.contains('light')) {
+                        // 如果父文档是浅色主题且当前没有主题类，添加light类
+                        document.documentElement.classList.add('light');
+                    }
+                } catch (e) {
+                    // 如果无法访问父文档，使用系统主题
+                    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
+                        document.documentElement.classList.add('light');
+                        document.documentElement.classList.remove('dark');
+                    } else {
+                        document.documentElement.classList.add('dark');
+                        document.documentElement.classList.remove('light');
+                    }
+                }
+            }
+            
+            // 初始应用主题
+            applyTheme();
+            
+            // 监听主题变化
+            if (window.parent && window.parent !== window) {
+                const observer = new MutationObserver(applyTheme);
+                try {
+                    observer.observe(window.parent.document.documentElement, {
+                        attributes: true,
+                        attributeFilter: ['class']
+                    });
+                } catch (e) {
+                    console.log('无法监听父文档主题变化');
+                }
+            }
+            
+            // 监听系统主题变化
+            if (window.matchMedia) {
+                window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+            }
+        })();
+    </script>
 </head>
 <body>
     <!-- 背景装饰元素 -->
