@@ -9,10 +9,7 @@ import MY_TOKEN_KEY from "@/lib/get-cookie-name";
 import { apiServer } from "@/lib/api";
 import AppContext from "@/components/contexts/app-context";
 import Script from "next/script";
-<<<<<<< Updated upstream
-=======
 
->>>>>>> Stashed changes
 export const metadata: Metadata = {
   title: "聚智 | 氛围编程助手",
   description:
@@ -72,11 +69,7 @@ export default async function RootLayout({
         src="https://plausible.io/js/script.js"
       ></Script>
       <body
-<<<<<<< Updated upstream
         className="font-inter antialiased bg-background text-foreground h-[100dvh] overflow-hidden"
-=======
-        className="antialiased bg-background text-foreground h-[100dvh] overflow-hidden"
->>>>>>> Stashed changes
       >
         <Toaster richColors position="bottom-center" />
         <TanstackProvider>

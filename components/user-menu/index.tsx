@@ -26,10 +26,7 @@ import { useTheme } from "@/components/contexts/theme-context";
 export const UserMenu = ({ className }: { className?: string }) => {
   const { logout, user } = useUser();
   const { theme, toggleTheme } = useTheme();
-<<<<<<< Updated upstream
-=======
-  
->>>>>>> Stashed changes
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>

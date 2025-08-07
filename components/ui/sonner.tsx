@@ -5,10 +5,6 @@ import { Toaster as Sonner, ToasterProps } from "sonner";
 const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
-<<<<<<< Updated upstream
-=======
-
->>>>>>> Stashed changes
       className="toaster group"
       style={
         {
