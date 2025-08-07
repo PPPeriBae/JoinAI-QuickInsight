@@ -26,7 +26,7 @@ import { useTheme } from "@/components/contexts/theme-context";
 export const UserMenu = ({ className }: { className?: string }) => {
   const { logout, user } = useUser();
   const { theme, toggleTheme } = useTheme();
-  
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>

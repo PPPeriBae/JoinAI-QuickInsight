@@ -1,0 +1,87 @@
+"""
+FastAPI主应用
+"""
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from contextlib import asynccontextmanager
+from app.config import settings
+from app.database import connect_to_mongo, close_mongo_connection
+from app.session import init_session_manager
+from app.scheduler import start_scheduler, stop_scheduler
+from app.middleware import ErrorHandlingMiddleware, LoggingMiddleware
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """应用生命周期管理"""
+    # 启动时执行
+    await connect_to_mongo()
+    # 初始化会话管理器
+    from app.database import db
+    init_session_manager(db.database)
+    # 启动数据清理调度器
+    await start_scheduler()
+    yield
+    # 关闭时执行
+    await stop_scheduler()
+    await close_mongo_connection()
+
+
+# 创建FastAPI应用
+app = FastAPI(
+    title="JoinAI Vibe Coding API",
+    description="AI辅助代码生成平台后端API",
+    version="3.0.0",
+    lifespan=lifespan
+)
+
+# 配置CORS (必须在其他中间件之前)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# 添加其他中间件
+app.add_middleware(ErrorHandlingMiddleware)
+app.add_middleware(LoggingMiddleware)
+
+
+@app.get("/")
+async def root():
+    """根路径"""
+    return {
+        "message": "JoinAI Vibe Coding API",
+        "version": "3.0.0",
+        "status": "running"
+    }
+
+
+@app.get("/health")
+async def health_check():
+    """健康检查"""
+    return {
+        "status": "healthy",
+        "version": "3.0.0"
+    }
+
+
+# 导入路由
+from app.routers import projects, ai, admin
+
+# 注册路由
+app.include_router(projects.router, prefix="/api/projects", tags=["项目"])
+app.include_router(ai.router, prefix="/api/ai", tags=["AI生成"])
+app.include_router(admin.router, prefix="/api/admin", tags=["管理员"])
+
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(
+        "app.main:app",
+        host=settings.host,
+        port=settings.port,
+        reload=settings.debug
+    )

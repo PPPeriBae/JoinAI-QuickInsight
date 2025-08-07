@@ -16,10 +16,11 @@ export function SaveButton({
   prompts: string[];
 }) {
   // get params from URL
-  const { namespace, repoId } = useParams<{
+  const params = useParams<{
     namespace: string;
     repoId: string;
   }>();
+  const { namespace, repoId } = params || {};
   const [loading, setLoading] = useState(false);
 
   const updateSpace = async () => {

@@ -69,7 +69,7 @@ export default async function RootLayout({
         src="https://plausible.io/js/script.js"
       ></Script>
       <body
-        className="antialiased bg-background text-foreground h-[100dvh] overflow-hidden"
+        className="font-inter antialiased bg-background text-foreground h-[100dvh] overflow-hidden"
       >
         <Toaster richColors position="bottom-center" />
         <TanstackProvider>

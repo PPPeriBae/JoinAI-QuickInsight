@@ -1,106 +1,76 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCookie } from "react-use";
+import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 
 import { User } from "@/types";
-import MY_TOKEN_KEY from "@/lib/get-cookie-name";
-import { api } from "@/lib/api";
-import { toast } from "sonner";
 
+/**
+ * JoinAI Vibe Coding v5.0 - 简化的用户管理Hook
+ * v4.0.0移除了JWT认证系统，改为会话管理
+ * 此Hook保持向后兼容，但不再处理实际的用户认证
+ */
 export const useUser = (initialData?: {
   user: User | null;
   errCode: number | null;
 }) => {
-  const cookie_name = MY_TOKEN_KEY();
-  const client = useQueryClient();
   const router = useRouter();
-  const [, setCookie, removeCookie] = useCookie(cookie_name);
-  const [currentRoute, setCurrentRoute] = useCookie("deepsite-currentRoute");
 
+  // 简化的用户状态管理，不再依赖认证
   const { data: { user, errCode } = { user: null, errCode: null }, isLoading } =
     useQuery({
       queryKey: ["user.me"],
       queryFn: async () => {
-        return { user: initialData?.user, errCode: initialData?.errCode };
+        // v5.0: 返回默认用户状态，无需认证
+        return {
+          user: {
+            id: "anonymous",
+            fullname: "Anonymous User",
+            avatarUrl: "",
+            name: "Anonymous User",
+            isPro: false,
+            isLocalUse: true
+          } as User,
+          errCode: null
+        };
       },
       refetchOnWindowFocus: false,
       refetchOnReconnect: false,
       refetchOnMount: false,
       retry: false,
-      initialData: initialData
-        ? { user: initialData?.user, errCode: initialData?.errCode }
-        : undefined,
-      enabled: false,
+      initialData: initialData || {
+        user: {
+          id: "anonymous",
+          fullname: "Anonymous User",
+          avatarUrl: "",
+          name: "Anonymous User",
+          isPro: false,
+          isLocalUse: true
+        } as User,
+        errCode: null
+      },
     });
 
-  const { data: loadingAuth } = useQuery({
-    queryKey: ["loadingAuth"],
-    queryFn: async () => false,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-    refetchOnMount: false,
-  });
-  const setLoadingAuth = (value: boolean) => {
-    client.setQueryData(["setLoadingAuth"], value);
-  };
-
+  // 保持API兼容性的空函数
   const openLoginWindow = async () => {
-    setCurrentRoute(window.location.pathname);
-    return router.push("/auth");
+    // v5.0: 无需登录，直接跳转到项目页面
+    router.push("/projects/new");
   };
 
   const loginFromCode = async (code: string) => {
-    setLoadingAuth(true);
-    if (loadingAuth) return;
-    await api
-      .post("/auth", { code })
-      .then(async (res: any) => {
-        if (res.data) {
-          setCookie(res.data.access_token, {
-            expires: res.data.expires_in
-              ? new Date(Date.now() + res.data.expires_in * 1000)
-              : undefined,
-            sameSite: "none",
-            secure: true,
-          });
-          client.setQueryData(["user.me"], {
-            user: res.data.user,
-            errCode: null,
-          });
-          if (currentRoute) {
-            router.push(currentRoute);
-            setCurrentRoute("");
-          } else {
-            router.push("/projects");
-          }
-          toast.success("Login successful");
-        }
-      })
-      .catch((err: any) => {
-        toast.error(err?.data?.message ?? err.message ?? "An error occurred");
-      })
-      .finally(() => {
-        setLoadingAuth(false);
-      });
+    // v5.0: 无需实际登录处理
+    console.log("v5.0: 认证已移除，跳过登录处理");
   };
 
   const logout = async () => {
-    removeCookie();
+    // v5.0: 无需实际登出处理
     router.push("/");
-    toast.success("Logout successful");
-    client.setQueryData(["user.me"], {
-      user: null,
-      errCode: null,
-    });
-    window.location.reload();
   };
 
   return {
     user,
     errCode,
-    loading: isLoading || loadingAuth,
+    loading: false, // v5.0: 无认证加载状态
     openLoginWindow,
     loginFromCode,
     logout,

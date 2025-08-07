@@ -107,13 +107,14 @@ export async function checkResourcesStatus(): Promise<{
     const categoryResults: ResourceStatus[] = [];
     
     for (const [name, config] of Object.entries(resources)) {
-      const fullPath = path.join(process.cwd(), 'public', config.path);
+      const resourceConfig = config as any;
+      const fullPath = path.join(process.cwd(), 'public', resourceConfig.path);
       const exists = await fileExists(fullPath);
       const size = exists ? await getFileSize(fullPath) : 0;
       
       const status: ResourceStatus = {
-        name: config.name,
-        path: config.path,
+        name: resourceConfig.name,
+        path: resourceConfig.path,
         exists,
         size,
         formattedSize: formatFileSize(size),
@@ -136,7 +137,7 @@ export async function checkResourcesStatus(): Promise<{
       }
     }
     
-    results[category as keyof typeof results] = categoryResults;
+    (results as any)[category] = categoryResults;
   }
 
   return results;

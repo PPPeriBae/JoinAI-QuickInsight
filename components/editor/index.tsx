@@ -28,12 +28,11 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
   const [htmlStorage, , removeHtmlStorage] = useLocalStorage("html_content");
   const [, copyToClipboard] = useCopyToClipboard();
   const { theme } = useTheme();
-
   const { html, setHtml, htmlHistory, setHtmlHistory, setPrompts } = useEditor(project?.html ?? (htmlStorage as string) ?? defaultHTML);
   // get query params from URL
   const searchParams = useSearchParams();
   const router = useRouter();
-  const deploy = searchParams.get("deploy") === "true";
+  const deploy = searchParams?.get("deploy") === "true";
 
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const preview = useRef<HTMLDivElement>(null);
@@ -212,7 +211,7 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
   };
 
   return (
-          <section className="h-[100dvh] bg-background flex flex-col">
+    <section className="h-[100dvh] bg-background flex flex-col">
       <Header
         tab={currentTab}
         onNewTab={setCurrentTab}
@@ -222,7 +221,7 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
         mode={mode}
         onModeChange={handleModeChange}
       />
-              <main className="bg-background flex-1 max-lg:flex-col flex w-full max-lg:h-[calc(100%-82px)] relative">
+      <main className="bg-background flex-1 max-lg:flex-col flex w-full max-lg:h-[calc(100%-82px)] relative">
         {currentTab === "chat" && (
           <>
             <div

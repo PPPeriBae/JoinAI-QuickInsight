@@ -15,7 +15,7 @@ import { Input } from "../ui/input";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { useUser } from "@/hooks/useUser";
-import { LoginModal } from "../login-modal";
+
 import { useRouter } from "next/navigation";
 
 export const LoadProject = ({
@@ -28,7 +28,7 @@ export const LoadProject = ({
   const { user } = useUser();
   const router = useRouter();
 
-  const [openLoginModal, setOpenLoginModal] = useState(false);
+
   const [open, setOpen] = useState(false);
   const [url, setUrl] = useState<string>("");
   const [isLoading, setIsLoading] = useState(false);
@@ -80,34 +80,7 @@ export const LoadProject = ({
 
   return (
     <>
-      {!user ? (
-        <>
-          <Button
-            variant="outline"
-            className="max-lg:hidden"
-            onClick={() => setOpenLoginModal(true)}
-          >
-            <Import className="size-4 mr-1.5" />
-            Load existing Project
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="lg:hidden"
-            onClick={() => setOpenLoginModal(true)}
-          >
-            {fullXsBtn && <Import className="size-3.5 mr-1" />}
-            Load
-            {fullXsBtn && " existing Project"}
-          </Button>
-          <LoginModal
-            open={openLoginModal}
-            onClose={setOpenLoginModal}
-            title="Log In to load your Project"
-            description="Log In through Hugging Face to load an existing project and increase your free limit!"
-          />
-        </>
-      ) : (
+      {/* v4.0.0: 无需认证，直接显示加载项目功能 */}
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild>
             <div>
@@ -194,7 +167,6 @@ export const LoadProject = ({
             </main>
           </DialogContent>
         </Dialog>
-      )}
     </>
   );
 };

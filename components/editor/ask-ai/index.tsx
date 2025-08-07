@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { MODELS } from "@/lib/providers";
 import { HtmlHistory, Model } from "@/types";
 import { Settings } from "@/components/editor/ask-ai/settings";
-import { LoginModal } from "@/components/login-modal";
+
 import { ReImagine } from "@/components/editor/ask-ai/re-imagine";
 import Loading from "@/components/loading";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -106,7 +106,7 @@ export function AskAI({
   const refThink = useRef<HTMLDivElement | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
 
-  const [open, setOpen] = useState(false);
+
   const [prompt, setPrompt] = useState("");
   const [hasAsked, setHasAsked] = useState(false);
   const [previousPrompt, setPreviousPrompt] = useState("");
@@ -143,32 +143,33 @@ export function AskAI({
     setController(abortController);
     try {
       onNewPrompt(prompt);
-      if (isFollowUp && !redesignMarkdown && !isSameHtml) {
+      // 根据原始项目设计：局部修改模式使用PUT方法（非流式），首次生成使用POST方法（流式）
+      if (isFollowUp && !isSameHtml) {
+        // 局部修改模式：使用PUT方法，返回JSON响应
         const selectedElementHtml = selectedElement
           ? selectedElement.outerHTML
           : "";
-        const request = await fetch("/api/ask-ai", {
+        const request = await fetch("http://localhost:8000/api/ai/ask-ai", {
           method: "PUT",
           body: JSON.stringify({
             prompt,
-            provider,
-            previousPrompt,
-            model,
             html,
+            previousPrompt,
             selectedElementHtml,
             mode,
+            model: "deepseek-ai/DeepSeek-V3",
           }),
           headers: {
             "Content-Type": "application/json",
-            "x-forwarded-for": window.location.hostname,
           },
           signal: abortController.signal,
         });
+
         if (request && request.body) {
           const res = await request.json();
           if (!request.ok) {
             if (res.openLogin) {
-              setOpen(true);
+              toast.error("认证失败，请重试");
             } else if (res.openSelectProvider) {
               setOpenProvider(true);
               setProviderError(res.message);
@@ -191,19 +192,18 @@ export function AskAI({
           if (audio.current) audio.current.play();
         }
       } else {
-        const request = await fetch("/api/ask-ai", {
+        // 首次生成或重新设计：使用POST方法，流式响应
+        const requestBody = {
+          prompt: prompt,
+          html: isSameHtml ? "" : html,
+          mode: mode,
+          model: "deepseek-ai/DeepSeek-V3",
+        };
+        const request = await fetch("http://localhost:8000/api/ai/ask-ai", {
           method: "POST",
-          body: JSON.stringify({
-            prompt,
-            provider,
-            model,
-            html: isSameHtml ? "" : html,
-            redesignMarkdown,
-            mode,
-          }),
+          body: JSON.stringify(requestBody),
           headers: {
             "Content-Type": "application/json",
-            "x-forwarded-for": window.location.hostname,
           },
           signal: abortController.signal,
         });
@@ -223,7 +223,8 @@ export function AskAI({
               const jsonResponse = isJson ? JSON.parse(contentResponse) : null;
               if (jsonResponse && !jsonResponse.ok) {
                 if (jsonResponse.openLogin) {
-                  setOpen(true);
+                  // 无需登录，直接显示错误信息
+                  toast.error("认证失败，请重试");
                 } else if (jsonResponse.openSelectProvider) {
                   setOpenProvider(true);
                   setProviderError(jsonResponse.message);
@@ -259,19 +260,37 @@ export function AskAI({
             }
 
             const chunk = decoder.decode(value, { stream: true });
-            thinkResponse += chunk;
-            if (selectedModel?.isThinker) {
-              const thinkMatch = thinkResponse.match(/<think>[\s\S]*/)?.[0];
-              if (thinkMatch && !thinkResponse?.includes("</think>")) {
-                if ((contentThink?.length ?? 0) < 3) {
-                  setOpenThink(true);
+
+            // 解析SSE格式的数据
+            const lines = chunk.split('\n');
+            for (const line of lines) {
+              if (line.startsWith('data: ')) {
+                try {
+                  const data = JSON.parse(line.slice(6));
+                  if (data.content) {
+                    thinkResponse += data.content;
+                    if (selectedModel?.isThinker) {
+                      const thinkMatch = thinkResponse.match(/<think>[\s\S]*/)?.[0];
+                      if (thinkMatch && !thinkResponse?.includes("</think>")) {
+                        if ((contentThink?.length ?? 0) < 3) {
+                          setOpenThink(true);
+                        }
+                        setThink(thinkMatch.replace("<think>", "").trim());
+                        contentThink += data.content;
+                        return read();
+                      }
+                    }
+                    contentResponse += data.content;
+                  }
+                  if (data.done) {
+                    // 处理完成标志
+                    return read();
+                  }
+                } catch (e) {
+                  console.warn('Failed to parse SSE data:', line);
                 }
-                setThink(thinkMatch.replace("<think>", "").trim());
-                contentThink += chunk;
-                return read();
               }
             }
-            contentResponse += chunk;
             // 尝试从累积的响应中提取HTML
             const newHtml = contentResponse.match(
               /<!DOCTYPE html>[\s\S]*/
@@ -316,7 +335,8 @@ export function AskAI({
       setisAiWorking(false);
       toast.error(error.message);
       if (error.openLogin) {
-        setOpen(true);
+        // 无需登录，直接显示错误信息
+        toast.error("认证失败，请重试");
       }
     }
   };
@@ -350,16 +370,16 @@ export function AskAI({
 
   return (
     <div className="px-3">
-      <div className="relative bg-card rounded-2xl ring-[4px] focus-within:ring-primary/30 ring-transparent z-10 w-full group shadow-sm dark:shadow-md">
+      <div className="relative bg-card border border-border rounded-2xl ring-[4px] focus-within:ring-ring/30 focus-within:border-ring ring-transparent z-10 w-full group">
         {think && (
-                      <div className="w-full bg-muted/30 relative overflow-hidden">
+          <div className="w-full border-b border-border relative overflow-hidden">
             <header
-                              className="flex items-center justify-between px-5 py-2.5 group hover:bg-accent transition-colors duration-200 cursor-pointer"
+              className="flex items-center justify-between px-5 py-2.5 group hover:bg-muted/20 transition-colors duration-200 cursor-pointer"
               onClick={() => {
                 setOpenThink(!openThink);
               }}
             >
-                              <p className="text-sm font-medium text-muted-foreground group-hover:text-foreground transition-colors duration-200">
+              <p className="text-sm font-medium text-muted-foreground group-hover:text-foreground transition-colors duration-200">
                 {isThinking ? "聚智正在思考..." : "聚智已完成"}
               </p>
               <ChevronDown
@@ -375,11 +395,11 @@ export function AskAI({
               ref={refThink}
               className={classNames(
                 "overflow-y-auto transition-all duration-200 ease-in-out",
-                                  {
-                    "max-h-[0px]": !openThink,
-                    "min-h-[250px] max-h-[250px] bg-muted/20":
-                      openThink,
-                  }
+                {
+                  "max-h-[0px]": !openThink,
+                  "min-h-[250px] max-h-[250px] border-t border-border":
+                    openThink,
+                }
               )}
             >
               <p className="text-[13px] text-muted-foreground whitespace-pre-line px-5 pb-4 pt-3">
@@ -407,7 +427,7 @@ export function AskAI({
                 </p>
               </div>
               <div
-                className="text-xs text-muted-foreground px-1 py-0.5 rounded-md border border-border flex items-center justify-center gap-1.5 bg-card hover:bg-accent transition-all duration-200 cursor-pointer"
+                className="text-xs text-muted-foreground px-1 py-0.5 rounded-md border border-border flex items-center justify-center gap-1.5 bg-card hover:brightness-110 transition-all duration-200 cursor-pointer"
                 onClick={stopController}
               >
                 <FaStopCircle />
@@ -419,7 +439,7 @@ export function AskAI({
             type="text"
             disabled={isAiWorking}
             className={classNames(
-              "w-full bg-transparent text-sm outline-none text-card-foreground placeholder:text-muted-foreground p-4",
+              "w-full bg-transparent text-sm outline-none text-foreground placeholder:text-muted-foreground p-4",
               {
                 "!pt-2.5": selectedElement && !isAiWorking,
               }
@@ -453,15 +473,9 @@ export function AskAI({
                       setIsEditableModeEnabled?.(!isEditableModeEnabled);
                     }}
                     className={classNames("h-[28px]", {
-                      "!text-muted-foreground hover:!text-foreground !border-border !hover:!border-primary":
+                      "!text-muted-foreground hover:!text-foreground !border-border !hover:!border-ring":
                         !isEditableModeEnabled,
-                      "!bg-blue-500 !text-white !border-blue-500": isEditableModeEnabled,
                     })}
-                    style={isEditableModeEnabled ? {
-                      backgroundColor: '#3b82f6',
-                      color: 'white',
-                      borderColor: '#3b82f6'
-                    } : {}}
                   >
                     <SquareMousePointer className="size-4" />
                     编辑模式
@@ -495,20 +509,19 @@ export function AskAI({
               size="iconXs"
               disabled={isAiWorking || !prompt.trim()}
               onClick={() => callAi()}
-              className="dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary/90 bg-slate-600 text-white hover:bg-slate-700"
             >
               <ArrowUp className="size-4" />
             </Button>
           </div>
         </div>
-        <LoginModal open={open} onClose={() => setOpen(false)} html={html} />
+
         <ProModal
           html={html}
           open={openProModal}
           onClose={() => setOpenProModal(false)}
         />
         {/* {!isSameHtml && ( */}
-          <div className="absolute top-0 right-0 -translate-y-[calc(100%+8px)] select-none text-xs text-muted-foreground flex items-center justify-center gap-2 bg-card rounded-md p-1 pr-2.5 shadow-sm">
+          <div className="absolute top-0 right-0 -translate-y-[calc(100%+8px)] select-none text-xs text-muted-foreground flex items-center justify-center gap-2 bg-card border border-border rounded-md p-1 pr-2.5">
             <label
               htmlFor="diff-patch-checkbox"
               className="flex items-center gap-1.5 cursor-pointer"
@@ -516,7 +529,6 @@ export function AskAI({
               <Checkbox
                 id="diff-patch-checkbox"
                 checked={isFollowUp}
-                className="data-[state=checked]:text-white data-[state=checked]:bg-blue-500 dark:data-[state=checked]:text-primary-foreground dark:data-[state=checked]:bg-primary"
                 onCheckedChange={(e) => {
                   if (e === true && !isSameHtml && selectedModel?.isThinker) {
                     setModel(MODELS[0].value);
@@ -530,7 +542,7 @@ export function AskAI({
           </div>
         {/* )} */}
       </div>
-      <audio ref={audio} id="audio" className="hidden">
+      <audio ref={audio} id="audio" className="hidden" onError={() => console.warn('Audio file not found, skipping sound effect')}>
         <source src="/success.mp3" type="audio/mpeg" />
         Your browser does not support the audio element.
       </audio>

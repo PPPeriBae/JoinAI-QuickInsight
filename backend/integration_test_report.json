@@ -1,0 +1,85 @@
+{
+  "timestamp": 1753948615.365815,
+  "total_tests": 10,
+  "passed_tests": 10,
+  "failed_tests": 0,
+  "results": [
+    {
+      "test": "后端健康检查",
+      "success": true,
+      "message": "后端服务正常 - 版本: 3.0.0",
+      "data": {
+        "status": "healthy",
+        "version": "3.0.0"
+      },
+      "timestamp": 1753948610.0329
+    },
+    {
+      "test": "用户注册",
+      "success": true,
+      "message": "用户注册成功: integration_test_1753948610",
+      "data": null,
+      "timestamp": 1753948610.893955
+    },
+    {
+      "test": "用户认证",
+      "success": true,
+      "message": "认证成功: integration_test_1753948610",
+      "data": null,
+      "timestamp": 1753948611.41098
+    },
+    {
+      "test": "项目创建",
+      "success": true,
+      "message": "项目创建成功: 集成测试项目",
+      "data": null,
+      "timestamp": 1753948611.947048
+    },
+    {
+      "test": "项目列表",
+      "success": true,
+      "message": "成功获取项目列表 (1个项目)",
+      "data": null,
+      "timestamp": 1753948612.483062
+    },
+    {
+      "test": "项目更新",
+      "success": true,
+      "message": "项目更新成功: 更新后的集成测试项目",
+      "data": null,
+      "timestamp": 1753948612.504637
+    },
+    {
+      "test": "AI生成端点",
+      "success": true,
+      "message": "AI生成端点可访问 (状态码: 200)",
+      "data": null,
+      "timestamp": 1753948613.313925
+    },
+    {
+      "test": "CORS配置",
+      "success": true,
+      "message": "CORS头配置正确",
+      "data": {
+        "Access-Control-Allow-Origin": "http://localhost:3010",
+        "Access-Control-Allow-Credentials": "true",
+        "Vary": "Origin"
+      },
+      "timestamp": 1753948613.82206
+    },
+    {
+      "test": "错误处理",
+      "success": true,
+      "message": "无效token正确返回401错误",
+      "data": null,
+      "timestamp": 1753948614.3360782
+    },
+    {
+      "test": "数据清理",
+      "success": true,
+      "message": "测试项目删除成功",
+      "data": null,
+      "timestamp": 1753948614.860568
+    }
+  ]
+}

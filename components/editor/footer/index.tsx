@@ -1,7 +1,7 @@
 import { HtmlHistory } from "@/types";
 import { Button } from "@/components/ui/button";
 import { MdAdd } from "react-icons/md";
-import { UserMenu } from "@/components/user-menu";
+
 import { useUser } from "@/hooks/useUser";
 
 export function Footer({
@@ -24,7 +24,9 @@ export function Footer({
               </div>
             </>
           ) : (
-            <UserMenu className="!p-1 !pr-3 !h-auto" />
+            <div className="text-sm text-neutral-600">
+              JoinAI Vibe Coding v4.0.0
+            </div>
           ))}
         {user && <p className="text-muted-foreground">|</p>}
         <Button size="sm" variant="secondary" onClick={onReset}>
