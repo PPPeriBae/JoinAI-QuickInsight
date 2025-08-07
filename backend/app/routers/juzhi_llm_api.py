@@ -1,0 +1,169 @@
+import base64
+import hashlib
+import hmac
+import json
+import logging
+import time
+from datetime import datetime, timezone
+from urllib.parse import urlparse
+import requests
+from openai import AsyncOpenAI
+import uuid
+import os
+
+logger = logging.getLogger(__name__)
+
+def getUUID():
+    return "".join(str(uuid.uuid4()).split("-"))
+
+def get_signature(host, date, request_line, api_secret):
+    if not host:
+        raise ValueError("host is empty")
+    if not date:
+        raise ValueError("date is empty")
+    if not request_line:
+        raise ValueError("request_line is empty")
+    if not api_secret:
+        raise ValueError("apiSecret is empty")
+    
+    signing_str = f"host: {host}\ndate: {date}\n{request_line}"
+    print(f"\n--signing string:---------------------------------------\n{signing_str}\n--signing string:---------------------------------------")
+    
+    digest = hmac.new(
+        api_secret.encode('utf-8'),
+        signing_str.encode('utf-8'),
+        hashlib.sha256
+    ).digest()
+    
+    signature = base64.b64encode(digest).decode('utf-8')
+    print(f"signature:{signature}")
+    return signature
+
+def get_client(request_url, api_key, api_secret, model_id, model_source, trace_id):
+    # Generate authorization
+    http_method = "POST"
+    http_request_url = request_url.replace("ws://", "http://").replace("wss://", "https://")
+    api_key_key = "hmac api_key"
+    
+    parsed_url = urlparse(http_request_url)
+    host = parsed_url.hostname
+    
+    # Generate GMT date string
+    date_str = datetime.now(timezone.utc).strftime('%a, %d %b %Y %H:%M:%S GMT')
+    
+    # Construct request line
+    path = parsed_url.path
+    request_line = f"{http_method} {path} HTTP/1.1"
+    
+    # Generate signature
+    signature = get_signature(host, date_str, request_line, api_secret)
+    
+    # Build auth string
+    auth_string = (
+        f'{api_key_key}=\"{api_key}\", algorithm=\"hmac-sha256\", '
+        f'headers=\"host date request-line\", signature=\"{signature}\", '
+        f'modelId=\"{model_id}\", modelSource=\"{model_source}\", '
+        f'traceId=\"{trace_id}\", host=\"{host}\", '
+        f'date=\"{date_str}\", request-line=\"{request_line}\"'
+    )
+    
+    auth_base64 = base64.b64encode(auth_string.encode('utf-8')).decode('utf-8')
+    #authorization = f"Bearer {auth_base64}"
+    #print(f"authorization的值: {authorization}")
+    
+    # openAI 
+    print(f"base_url的值: {request_url}")
+    print(f"api_key的值: {auth_base64}")
+    client = AsyncOpenAI(api_key=auth_base64, base_url=request_url)
+    return client
+
+def get_provider_config(model_value: str = "deepseek-chat") -> dict:
+    """
+    根据模型名称获取provider配置
+    
+    Args:
+        model_value: 模型名称
+        
+    Returns:
+        dict: provider配置
+    """
+    import os
+    
+    # 模型配置映射
+    models = {
+        "DeepSeek-V3": {
+            "name": "DeepSeek V3",
+            "provider": "local",
+            "base_url": "http://172.16.251.142:9060/openapi/flames/api/v1/openai/chat",# os.getenv("DEEPSEEK_V3_BASE_URL", ""),
+            "api_key": "BD907C40E98C417EACF1",
+            "api_secret": "57AEDFBEBBE94F679BDD0243A638BB67",
+            "model_id": "c1eab462-b433-4dcf-87eb-83fea974743b",
+        },
+        "DeepSeek-R1": {
+            "name": "DeepSeek R1",
+            "provider": "local",
+            "base_url": "http://172.16.251.142:9060/openapi/flames/api/v1/openai/chat",
+            "api_key": "BD907C40E98C417EACF1",
+            "api_secret": "57AEDFBEBBE94F679BDD0243A638BB67",
+            "model_id":"eafbff3b-b65d-4909-bab9-59f3dee1102e",
+        },
+        "qwen3_coder": {
+            "name": "Qwen3 Coder",
+            "provider": "local",
+            "base_url": "http://172.16.251.142:9060/openapi/flames/api/v1/openai/chat",
+            "api_key": "545813E08FD8419E87AC",
+            "api_secret": "17702C85E1AD4124A96365ED43DC5501",
+            "model_id":"95fbc1f8-fc4a-44ec-a591-3a2149de8942",
+        },
+        "Qwen3-235B_sort1": {
+            "name": "Qwen3 235B",
+            "provider": "local",
+            "base_url": "http://172.16.251.142:9060/openapi/flames/api/v1/openai/chat",
+            "api_key": "545813E08FD8419E87AC",
+            "api_secret": "17702C85E1AD4124A96365ED43DC5501",
+            "model_id":"fbd95b0d-a225-4228-955b-abb58140091b",
+        },
+
+    }
+    
+    config = models.get(model_value)
+    if not config:
+        # 使用默认配置
+        print(f"Model {model_value} not found, using default deepseek")
+        config = models["Deepseek-V3"]
+    
+    return config
+
+def create_openai_client(model_value: str = "Deepseek-V3") -> AsyncOpenAI:
+    """创建OpenAI客户端"""
+    config = get_provider_config(model_value)
+    logger.info(f"[ASK-AI] Using provider: {config['name']}, baseUrl: {config['base_url']}, model: {model_value}, api_key: {config['api_key']}, api_secret: {config['api_secret']}, model_id: {config['model_id']}")
+
+    client = get_client(
+        request_url=config["base_url"],
+        api_key=config["api_key"],
+        api_secret=config["api_secret"],
+        model_id=config["model_id"],
+        model_source="public",
+        trace_id=getUUID()
+    )
+    return client
+
+
+if __name__ == "__main__":
+
+    a = os.getenv("DEEPSEEK_V3_BASE_URL", "")
+    print(a)
+
+    model_value = "DeepSeek-V3"
+    client = create_openai_client(model_value)
+
+    response = client.chat.completions.create(
+        model="DeepSeek-V3",
+        messages=[
+            {"role": "user", "content": "你好"},
+            ],
+        stream=False
+    )
+    print(response)
+

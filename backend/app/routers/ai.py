@@ -18,20 +18,10 @@ from app.prompts import (
 from app.utils import apply_replacements, get_provider_config
 from app.config import settings
 from openai import AsyncOpenAI
+from .juzhi_llm_api import create_openai_client
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
-
-
-def create_openai_client(model_value: str = "deepseek-chat") -> AsyncOpenAI:
-    """创建OpenAI客户端"""
-    config = get_provider_config(model_value)
-    logger.info(f"[ASK-AI] Using provider: {config['name']}, baseUrl: {config['base_url']}, model: {model_value}")
-
-    return AsyncOpenAI(
-        api_key=config["api_key"],
-        base_url=config["base_url"],
-    )
 
 
 @router.post("/ask-ai")
@@ -46,40 +36,54 @@ async def ask_ai(request: AIGenerateRequest):
         # 调用真实AI API
         client = create_openai_client(request.model)
 
-        # 根据模式选择系统提示词
-        if request.mode == "ppt":
-            system_prompt = PPT_INITIAL_SYSTEM_PROMPT if not request.conversation_history else PPT_FOLLOWUP_SYSTEM_PROMPT
-        else:
-            system_prompt = INITIAL_SYSTEM_PROMPT if not request.conversation_history else FOLLOW_UP_SYSTEM_PROMPT
-
-        # 构建消息列表
-        messages = [{"role": "system", "content": system_prompt}]
-
-        # 添加对话历史
-        if request.conversation_history:
-            messages.extend(request.conversation_history)
-
-        # 添加当前用户消息
-        messages.append({"role": "user", "content": request.prompt})
-
-        logger.info(f"[ASK-AI] Calling AI API with {len(messages)} messages")
-
-        # 调用AI API
-        response = await client.chat.completions.create(
-            model=request.model,
-            messages=messages,
-            stream=True,
-            temperature=0.7,
-            max_tokens=4000
-        )
+        # Debug log
+        logger.info(f"[ASK-AI][POST] mode: {request.mode}")
+        logger.info(f"[ASK-AI][POST] prompt: {request.prompt[:100]}...")
+        logger.info(f"[ASK-AI][POST] using model: {request.model}")
 
         async def generate_stream():
-            try:
-                async for chunk in response:
-                    if chunk.choices[0].delta.content:
-                        content = chunk.choices[0].delta.content
-                        yield f"data: {json.dumps({'content': content})}\n\n"
+            complete_response = ""
 
+            try:
+                openai_stream = await client.chat.completions.create(
+                    model=request.model,
+                    messages=[
+                        {
+                            "role": "system",
+                            "content": PPT_INITIAL_SYSTEM_PROMPT if request.mode == "ppt" else INITIAL_SYSTEM_PROMPT,
+                        },
+                        {
+                            "role": "user",
+                            "content": (
+                                f"以下是我目前的 Markdown 设计稿:\n\n{request.redesignMarkdown}\n\n请基于此创建一个新的设计。"
+                                if request.redesignMarkdown
+                                else f"以下是我目前的 HTML 代码：\n\n```html\n{request.html}\n```\n\n请基于此创建一个新的设计。"
+                                if request.html
+                                else ""
+                            ) + (
+                                f"\n\n我对新的 HTML 的需求如下：\n{request.prompt}"
+                                if request.prompt
+                                else ""
+                            )
+                        },
+                    ],
+                    stream=True,
+                    max_tokens=16384,  # 设置为16K，充分利用DeepSeek V3的token限制
+                )
+                
+
+                async for chunk in openai_stream:
+                    content = chunk.choices[0].delta.content or ""
+                    if content:
+                        # 输出SSE格式的数据
+                        sse_data = json.dumps({"content": content})
+                        yield f"data: {sse_data}\n\n"
+                        complete_response += content
+
+                    if complete_response.find("</html>") != -1:
+                        break
+
+                # 发送完成信号
                 yield f"data: {json.dumps({'done': True})}\n\n"
 
             except Exception as e:

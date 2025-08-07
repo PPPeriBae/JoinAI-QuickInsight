@@ -1,4 +1,4 @@
-import { Eye, MessageCircleCode, RefreshCcw, BotMessageSquare, Monitor } from "lucide-react";
+import { Eye, MessageCircleCode, RefreshCcw, BotMessageSquare, Monitor, RotateCcw } from "lucide-react";
 
 import Logo from "@/assets/logo.png";
 
@@ -41,6 +41,7 @@ export function Header({
   onRefresh,
   mode,
   onModeChange,
+  onReset,
 }: {
   tab: string;
   onNewTab: (tab: string) => void;
@@ -49,6 +50,7 @@ export function Header({
   onRefresh: () => void;
   mode: "ui" | "ppt";
   onModeChange: (mode: "ui" | "ppt") => void;
+  onReset: () => void;
 }) {
   return (
     <header className="border-b bg-gradient-to-r from-indigo-300 to-blue-300 dark:!bg-neutral-950 dark:bg-gradient-to-none border-border px-3 lg:px-6 py-2 flex items-center max-lg:gap-3 justify-between lg:grid lg:grid-cols-3 z-20">
@@ -92,6 +94,10 @@ export function Header({
             PPT助手
           </Button>
         </div>
+        <Button size="sm" variant="outline" onClick={onReset}>
+          <RotateCcw className="size-3.5" />
+          <span className="max-lg:hidden">重置</span>
+        </Button>
       </div>
       <div className="flex items-center justify-center gap-3 max-lg:pl-3 flex-1 max-lg:border-l max-lg:border-l-border">
         {/* 原有tab按钮 */}

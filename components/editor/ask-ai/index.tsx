@@ -119,7 +119,7 @@ export function AskAI({
   const [openThink, setOpenThink] = useState(false);
   const [isThinking, setIsThinking] = useState(true);
   const [controller, setController] = useState<AbortController | null>(null);
-  const [isFollowUp, setIsFollowUp] = useState(true);
+  const [isFollowUp, setIsFollowUp] = useState(false);
 
   const selectedModel = useMemo(() => {
     const availableModels = MODELS.filter((m): m is Model & { value: string } => m.value !== undefined);
@@ -157,7 +157,7 @@ export function AskAI({
             previousPrompt,
             selectedElementHtml,
             mode,
-            model: "deepseek-ai/DeepSeek-V3",
+            model,
           }),
           headers: {
             "Content-Type": "application/json",
@@ -197,7 +197,7 @@ export function AskAI({
           prompt: prompt,
           html: isSameHtml ? "" : html,
           mode: mode,
-          model: "deepseek-ai/DeepSeek-V3",
+          model,
         };
         const request = await fetch("http://localhost:8000/api/ai/ask-ai", {
           method: "POST",
@@ -370,7 +370,7 @@ export function AskAI({
 
   return (
     <div className="px-3">
-      <div className="relative bg-card border border-border rounded-2xl ring-[4px] focus-within:ring-ring/30 focus-within:border-ring ring-transparent z-10 w-full group">
+      <div className="relative bg-card border border-border rounded-2xl ring-[4px] focus-within:ring-ring/30 focus-within:border-ring ring-transparent z-10 w-full group shadow-sm dark:shadow-none focus-within:shadow-md dark:focus-within:shadow-none transition-shadow duration-200">
         {think && (
           <div className="w-full border-b border-border relative overflow-hidden">
             <header
@@ -521,13 +521,14 @@ export function AskAI({
           onClose={() => setOpenProModal(false)}
         />
         {/* {!isSameHtml && ( */}
-          <div className="absolute top-0 right-0 -translate-y-[calc(100%+8px)] select-none text-xs text-muted-foreground flex items-center justify-center gap-2 bg-card border border-border rounded-md p-1 pr-2.5">
+          <div className="absolute top-0 right-0 -translate-y-[calc(100%+8px)] select-none text-xs text-muted-foreground flex items-center justify-center gap-2 bg-card border-2 border-border/60 dark:border-border rounded-md p-1 pr-2.5 shadow-sm dark:shadow-none hover:border-border dark:hover:border-border transition-all duration-200">
             <label
               htmlFor="diff-patch-checkbox"
               className="flex items-center gap-1.5 cursor-pointer"
             >
               <Checkbox
                 id="diff-patch-checkbox"
+                className="bg-white dark:bg-input/30 border border-gray-400 dark:border-input data-[state=checked]:bg-black dark:data-[state=checked]:bg-primary data-[state=checked]:border-black dark:data-[state=checked]:border-primary data-[state=checked]:text-white dark:data-[state=checked]:text-primary-foreground hover:border-gray-500 dark:hover:border-input focus-visible:border-black dark:focus-visible:border-ring"
                 checked={isFollowUp}
                 onCheckedChange={(e) => {
                   if (e === true && !isSameHtml && selectedModel?.isThinker) {
@@ -542,10 +543,6 @@ export function AskAI({
           </div>
         {/* )} */}
       </div>
-      <audio ref={audio} id="audio" className="hidden" onError={() => console.warn('Audio file not found, skipping sound effect')}>
-        <source src="/success.mp3" type="audio/mpeg" />
-        Your browser does not support the audio element.
-      </audio>
     </div>
   );
 }

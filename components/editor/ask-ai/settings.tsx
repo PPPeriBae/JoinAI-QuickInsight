@@ -71,7 +71,7 @@ export function Settings({
     <div className="">
       <Popover open={open} onOpenChange={onClose}>
         <PopoverTrigger asChild>
-          <Button variant="black" size="sm">
+          <Button variant="black" size="sm" className="shadow-sm dark:shadow-none border-2 border-border/60 dark:border-border hover:border-border dark:hover:border-border hover:shadow-md dark:hover:shadow-none transition-all duration-200">
             {isClient ? getModelLabel(selectedModel) : "DeepSeek V3"} {/* 避免Hydration错误 */}
           </Button>
         </PopoverTrigger>

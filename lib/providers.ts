@@ -15,15 +15,28 @@ export const PROVIDERS = {
 // 前端模型选择配置
 export const MODELS: Model[] = [
   {
-    value: "deepseek-chat",
+    value: "DeepSeek-V3",
     label: "DeepSeek V3",
-    providers: ["deepseek"],
-    autoProvider: "deepseek",
+    providers: ["local"],
+    autoProvider: "local",
   },
+  // {
+  //   value: "DeepSeek-R1",
+  //   label: "DeepSeek R1",
+  //   providers: ["local"],
+  //   autoProvider: "local",
+  // },
+  // {
+  //   value: "qwen3_coder",
+  //   label: "Qwen3 Coder",
+  //   providers: ["local"],
+  //   autoProvider: "local",
+  // },
   {
-    value: "qwen-plus",
-    label: "Qwen3 Coder",
-    providers: ["qwen_coder"],
-    autoProvider: "qwen_coder",
+    value: "Qwen3-235B_sort1",
+    label: "Qwen3 235B",
+    providers: ["local"],
+    autoProvider: "local",
   },
+
 ];
