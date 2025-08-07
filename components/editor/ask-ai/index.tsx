@@ -528,7 +528,7 @@ export function AskAI({
             >
               <Checkbox
                 id="diff-patch-checkbox"
-                className="bg-white dark:bg-input/30 border border-gray-400 dark:border-input data-[state=checked]:bg-black data-[state=checked]:text-white dark:data-[state=checked]:bg-primary dark:data-[state=checked]:text-primary-foreground data-[state=checked]:border-black dark:data-[state=checked]:border-primary hover:border-gray-500 dark:hover:border-input focus-visible:border-black dark:focus-visible:border-ring"
+                className="bg-white dark:bg-input/30 border border-gray-400 dark:border-input data-[state=checked]:bg-black dark:data-[state=checked]:bg-primary data-[state=checked]:border-black dark:data-[state=checked]:border-primary data-[state=checked]:text-white dark:data-[state=checked]:text-primary-foreground hover:border-gray-500 dark:hover:border-input focus-visible:border-black dark:focus-visible:border-ring"
                 checked={isFollowUp}
                 onCheckedChange={(e) => {
                   if (e === true && !isSameHtml && selectedModel?.isThinker) {
