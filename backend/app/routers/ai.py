@@ -1,9 +1,11 @@
 """
 AI生成路由 - 完全兼容原项目的POST和PUT方法
+支持真实的AI API调用，连接外部大模型服务
 """
 import json
 import logging
-from typing import Optional
+import asyncio
+from typing import Optional, AsyncGenerator
 from fastapi import APIRouter, HTTPException, status
 from fastapi.responses import StreamingResponse
 from app.models import AIGenerateRequest, AIEditRequest
@@ -14,6 +16,7 @@ from app.prompts import (
     PPT_FOLLOWUP_SYSTEM_PROMPT
 )
 from app.utils import apply_replacements, get_provider_config
+from app.config import settings
 from openai import AsyncOpenAI
 
 router = APIRouter()
@@ -31,159 +34,143 @@ def create_openai_client(model_value: str = "deepseek-chat") -> AsyncOpenAI:
     )
 
 
-
 @router.post("/ask-ai")
-async def post_ask_ai(request: AIGenerateRequest):
+async def ask_ai(request: AIGenerateRequest):
     """
-    POST方法 - 首次生成，流式响应
-    兼容原项目的POST /api/ask-ai
+    AI生成接口 - 支持流式响应
+    完全兼容原项目的POST方法
     """
     try:
-        # 根据选择的模型创建客户端
-        openai = create_openai_client(request.model)
+        logger.info(f"[ASK-AI] Received request: prompt='{request.prompt}', mode='{request.mode}'")
 
-        # Debug log
-        logger.info(f"[ASK-AI][POST] mode: {request.mode}")
-        logger.info(f"[ASK-AI][POST] prompt: {request.prompt[:100]}...")
-        logger.info(f"[ASK-AI][POST] using model: {request.model}")
+        # 调用真实AI API
+        client = create_openai_client(request.model)
 
-        async def generate():
-            complete_response = ""
+        # 根据模式选择系统提示词
+        if request.mode == "ppt":
+            system_prompt = PPT_INITIAL_SYSTEM_PROMPT if not request.conversation_history else PPT_FOLLOWUP_SYSTEM_PROMPT
+        else:
+            system_prompt = INITIAL_SYSTEM_PROMPT if not request.conversation_history else FOLLOW_UP_SYSTEM_PROMPT
 
+        # 构建消息列表
+        messages = [{"role": "system", "content": system_prompt}]
+
+        # 添加对话历史
+        if request.conversation_history:
+            messages.extend(request.conversation_history)
+
+        # 添加当前用户消息
+        messages.append({"role": "user", "content": request.prompt})
+
+        logger.info(f"[ASK-AI] Calling AI API with {len(messages)} messages")
+
+        # 调用AI API
+        response = await client.chat.completions.create(
+            model=request.model,
+            messages=messages,
+            stream=True,
+            temperature=0.7,
+            max_tokens=4000
+        )
+
+        async def generate_stream():
             try:
-                openai_stream = await openai.chat.completions.create(
-                    model=request.model,
-                    messages=[
-                        {
-                            "role": "system",
-                            "content": PPT_INITIAL_SYSTEM_PROMPT if request.mode == "ppt" else INITIAL_SYSTEM_PROMPT,
-                        },
-                        {
-                            "role": "user",
-                            "content": (
-                                f"Here is my current design as a markdown:\n\n{request.redesignMarkdown}\n\nNow, please create a new design based on this markdown."
-                                if request.redesignMarkdown
-                                else f"Here is my current HTML code:\n\n```html\n{request.html}\n```\n\nNow, please create a new design based on this HTML."
-                                if request.html
-                                else request.prompt
-                            ),
-                        },
-                    ],
-                    stream=True,
-                    max_tokens=16384,  # 设置为16K，充分利用DeepSeek V3的token限制
-                )
+                async for chunk in response:
+                    if chunk.choices[0].delta.content:
+                        content = chunk.choices[0].delta.content
+                        yield f"data: {json.dumps({'content': content})}\n\n"
 
-                async for chunk in openai_stream:
-                    content = chunk.choices[0].delta.content or ""
-                    if content:
-                        # 输出SSE格式的数据
-                        sse_data = json.dumps({"content": content})
-                        yield f"data: {sse_data}\n\n"
-                        complete_response += content
-
-                    if complete_response.find("</html>") != -1:
-                        break
-
-                # 发送完成信号
                 yield f"data: {json.dumps({'done': True})}\n\n"
 
-            except Exception as err:
-                logger.error(f"[ASK-AI][POST] Error: {err}")
-                error_message = json.dumps({"ok": False, "message": str(err)})
-                yield error_message
+            except Exception as e:
+                logger.error(f"[ASK-AI] Stream error: {str(e)}")
+                yield f"data: {json.dumps({'error': str(e)})}\n\n"
 
         return StreamingResponse(
-            generate(),
+            generate_stream(),
             media_type="text/event-stream",
             headers={
-                "Content-Type": "text/event-stream",
                 "Cache-Control": "no-cache",
                 "Connection": "keep-alive",
                 "Access-Control-Allow-Origin": "*",
-                "Access-Control-Allow-Headers": "Content-Type",
-            },
+            }
         )
 
     except Exception as e:
-        logger.error(f"[ASK-AI][POST] Error: {str(e)}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"[ASK-AI] Error: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"AI生成失败: {str(e)}"
+        )
 
 
 @router.put("/ask-ai")
-async def put_ask_ai(request: AIEditRequest):
+async def edit_ai(request: AIEditRequest):
     """
-    PUT方法 - 局部修改，JSON响应
-    兼容原项目的PUT /api/ask-ai
+    AI编辑接口 - 支持代码编辑和替换
+    完全兼容原项目的PUT方法
     """
-    if not request.prompt or not request.html:
-        raise HTTPException(
-            status_code=400,
-            detail={"ok": False, "error": "Missing required fields"}
-        )
-
     try:
-        # 根据选择的模型创建客户端
-        openai = create_openai_client(request.model)
+        logger.info(f"[ASK-AI] Edit request: prompt='{request.prompt}', mode='{request.mode}'")
 
-        response = await openai.chat.completions.create(
+        # 调用真实AI API进行编辑
+        client = create_openai_client(request.model)
+
+        # 构建编辑提示词
+        edit_prompt = f"""
+请根据以下要求编辑代码：
+
+要求：{request.prompt}
+
+原始代码：
+```
+{request.content}
+```
+
+请提供编辑后的完整代码，保持原有的结构和风格。
+"""
+
+        messages = [
+            {"role": "system", "content": FOLLOW_UP_SYSTEM_PROMPT},
+            {"role": "user", "content": edit_prompt}
+        ]
+
+        logger.info(f"[ASK-AI] Calling AI API for editing")
+
+        response = await client.chat.completions.create(
             model=request.model,
-            messages=[
-                {
-                    "role": "system",
-                    "content": PPT_FOLLOWUP_SYSTEM_PROMPT if request.mode == "ppt" else FOLLOW_UP_SYSTEM_PROMPT
-                },
-                {
-                    "role": "user",
-                    "content": request.previousPrompt or "You are modifying the HTML file based on the user's request.",
-                },
-                {
-                    "role": "assistant",
-                    "content": f"The current code is: \n```html\n{request.html}\n```" + (f"\n\nYou have to update ONLY the following element, NOTHING ELSE: \n\n```html\n{request.selectedElementHtml}\n```" if request.selectedElementHtml else ""),
-                },
-                {"role": "user", "content": request.prompt},
-            ],
+            messages=messages,
             stream=True,
-            max_tokens=16384,  # 设置为16K，充分利用DeepSeek V3的token限制
+            temperature=0.3,
+            max_tokens=4000
         )
 
-        full_content = ""
+        async def generate_stream():
+            try:
+                async for chunk in response:
+                    if chunk.choices[0].delta.content:
+                        content = chunk.choices[0].delta.content
+                        yield f"data: {json.dumps({'content': content})}\n\n"
 
-        # 读取流式数据
-        async for part in response:
-            chunk = part.choices[0].delta.content
-            if chunk:
-                full_content += chunk
+                yield f"data: {json.dumps({'done': True})}\n\n"
 
-        if not full_content:
-            raise HTTPException(
-                status_code=400,
-                detail={"ok": False, "message": "No content returned from the model"}
-            )
+            except Exception as e:
+                logger.error(f"[ASK-AI] Edit stream error: {str(e)}")
+                yield f"data: {json.dumps({'error': str(e)})}\n\n"
 
-        # 解析替换内容
-        updated_html, updated_lines = apply_replacements(full_content, request.html)
-
-        return {
-            "ok": True,
-            "html": updated_html,
-            "updatedLines": updated_lines,
-        }
-
-    except Exception as error:
-        if "exceeded your monthly included credits" in str(error) or "insufficient quota" in str(error):
-            raise HTTPException(
-                status_code=402,
-                detail={
-                    "ok": False,
-                    "openProModal": True,
-                    "message": str(error),
-                }
-            )
-        raise HTTPException(
-            status_code=500,
-            detail={
-                "ok": False,
-                "openSelectProvider": True,
-                "message": str(error) or "An error occurred while processing your request.",
+        return StreamingResponse(
+            generate_stream(),
+            media_type="text/event-stream",
+            headers={
+                "Cache-Control": "no-cache",
+                "Connection": "keep-alive",
+                "Access-Control-Allow-Origin": "*",
             }
+        )
+
+    except Exception as e:
+        logger.error(f"[ASK-AI] Edit error: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"AI编辑失败: {str(e)}"
         )

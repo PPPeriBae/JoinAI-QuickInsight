@@ -81,7 +81,6 @@ export const LoadProject = ({
   return (
     <>
       {/* v4.0.0: 无需认证，直接显示加载项目功能 */}
-      <>
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild>
             <div>
@@ -168,7 +167,6 @@ export const LoadProject = ({
             </main>
           </DialogContent>
         </Dialog>
-      )}
     </>
   );
 };

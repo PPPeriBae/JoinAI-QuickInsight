@@ -1,7 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type { Metadata, Viewport } from "next";
-// 使用本地字体替代Google Fonts
-import "@/public/libs/css/local-fonts.css";
 import { cookies } from "next/headers";
 
 import TanstackProvider from "@/components/providers/tanstack-query-provider";
@@ -11,6 +9,10 @@ import MY_TOKEN_KEY from "@/lib/get-cookie-name";
 import { apiServer } from "@/lib/api";
 import AppContext from "@/components/contexts/app-context";
 import Script from "next/script";
+<<<<<<< Updated upstream
+=======
+
+>>>>>>> Stashed changes
 export const metadata: Metadata = {
   title: "聚智 | 氛围编程助手",
   description:
@@ -70,7 +72,11 @@ export default async function RootLayout({
         src="https://plausible.io/js/script.js"
       ></Script>
       <body
+<<<<<<< Updated upstream
         className="font-inter antialiased bg-background text-foreground h-[100dvh] overflow-hidden"
+=======
+        className="antialiased bg-background text-foreground h-[100dvh] overflow-hidden"
+>>>>>>> Stashed changes
       >
         <Toaster richColors position="bottom-center" />
         <TanstackProvider>

@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>人力资源管理系统 - 离线版</title>
+    <!-- 本地文件访问路径 -->
+    <link rel="stylesheet" href="../public/libs/css/tailwind-base.css">
+    <link rel="stylesheet" href="../public/libs/css/tailwindcss.min.css">
+    <link rel="stylesheet" href="../public/libs/css/local-fonts.css">
+    <link rel="stylesheet" href="../public/libs/css/animate.min.css">
+    <script src="../public/libs/js/heroicons.js"></script>
+    <script src="../public/libs/js/chart.min.js"></script>
+
+    <!-- 如果通过HTTP服务器访问，请取消注释以下行并注释上面的行 -->
+    <!--
+    <link rel="stylesheet" href="/libs/css/tailwind-base.css">
+    <link rel="stylesheet" href="/libs/css/tailwindcss.min.css">
+    <link rel="stylesheet" href="/libs/css/local-fonts.css">
+    <link rel="stylesheet" href="/libs/css/animate.min.css">
+    <script src="/libs/js/heroicons.js"></script>
+    <script src="/libs/js/chart.min.js"></script>
+    -->
+</head>
+<body class="bg-gray-100 font-sans text-gray-800">
+    <!-- 顶部导航栏 -->
+    <nav class="bg-white shadow-md">
+        <div class="container mx-auto px-4">
+            <div class="flex justify-between items-center py-4">
+                <div class="flex items-center space-x-2">
+                    <script>document.write(getIcon('users', 'w-8 h-8 text-blue-600'));</script>
+                    <h1 class="text-xl font-bold text-blue-800">人力资源管理系统</h1>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <div class="relative">
+                        <script>document.write(getIcon('bell', 'w-6 h-6 text-gray-600'));</script>
+                        <span class="absolute top-0 right-0 w-2 h-2 bg-red-500 rounded-full"></span>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <img src="../public/libs/images/avatars/default-user.jpg" alt="管理员" class="w-8 h-8 rounded-full">
+                        <span class="hidden md:inline">管理员</span>
+                        <script>document.write(getIcon('chevronDown', 'w-4 h-4 text-gray-600'));</script>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mx-auto px-4 py-6 flex flex-col md:flex-row">
+        <!-- 侧边栏菜单 -->
+        <aside class="w-full md:w-64 mb-6 md:mb-0 md:mr-6">
+            <div class="bg-white rounded-lg shadow p-4">
+                <ul class="space-y-2">
+                    <li>
+                        <a href="#" class="flex items-center px-3 py-2 bg-blue-50 rounded text-blue-600">
+                            <script>document.write(getIcon('home', 'w-5 h-5 mr-2'));</script>
+                            <span>首页</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a href="#" class="flex items-center px-3 py-2 hover:bg-gray-100 rounded">
+                            <script>document.write(getIcon('user', 'w-5 h-5 mr-2 text-gray-600'));</script>
+                            <span>员工管理</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a href="#" class="flex items-center px-3 py-2 hover:bg-gray-100 rounded">
+                            <script>document.write(getIcon('briefcase', 'w-5 h-5 mr-2 text-gray-600'));</script>
+                            <span>部门管理</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a href="#" class="flex items-center px-3 py-2 hover:bg-gray-100 rounded">
+                            <script>document.write(getIcon('banknotes', 'w-5 h-5 mr-2 text-gray-600'));</script>
+                            <span>薪资管理</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a href="#" class="flex items-center px-3 py-2 hover:bg-gray-100 rounded">
+                            <script>document.write(getIcon('calendar', 'w-5 h-5 mr-2 text-gray-600'));</script>
+                            <span>考勤管理</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a href="#" class="flex items-center px-3 py-2 hover:bg-gray-100 rounded">
+                            <script>document.write(getIcon('chartBar', 'w-5 h-5 mr-2 text-gray-600'));</script>
+                            <span>数据分析</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a href="#" class="flex items-center px-3 py-2 hover:bg-gray-100 rounded">
+                            <script>document.write(getIcon('cog', 'w-5 h-5 mr-2 text-gray-600'));</script>
+                            <span>系统设置</span>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </aside>
+
+        <!-- 主内容区 -->
+        <main class="flex-1">
+            <!-- 欢迎卡片 -->
+            <div class="bg-white rounded-lg shadow p-6 mb-6">
+                <div class="flex flex-col md:flex-row items-center justify-between">
+                    <div>
+                        <h2 class="text-2xl font-bold text-gray-800 mb-2">欢迎回来，管理员</h2>
+                        <p class="text-gray-600">今天是2023年11月15日，祝您工作愉快！</p>
+                    </div>
+                    <button class="mt-4 md:mt-0 px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 flex items-center">
+                        <script>document.write(getIcon('plus', 'w-5 h-5 mr-2'));</script>
+                        添加新员工
+                    </button>
+                </div>
+            </div>
+
+            <!-- 统计卡片 -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
+                <div class="bg-white rounded-lg shadow p-6">
+                    <div class="flex justify-between">
+                        <div>
+                            <p class="text-gray-500 text-sm">员工总数</p>
+                            <h3 class="text-2xl font-bold mt-1">158</h3>
+                        </div>
+                        <div class="p-3 rounded-full bg-blue-100">
+                            <script>document.write(getIcon('users', 'w-6 h-6 text-blue-600'));</script>
+                        </div>
+                    </div>
+                    <div class="mt-4 text-sm text-green-500 flex items-center">
+                        <script>document.write(getIcon('arrowUp', 'w-4 h-4 mr-1'));</script>
+                        比上月增加 5%
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-lg shadow p-6">
+                    <div class="flex justify-between">
+                        <div>
+                            <p class="text-gray-500 text-sm">本月入职</p>
+                            <h3 class="text-2xl font-bold mt-1">12</h3>
+                        </div>
+                        <div class="p-3 rounded-full bg-green-100">
+                            <script>document.write(getIcon('user', 'w-6 h-6 text-green-600'));</script>
+                        </div>
+                    </div>
+                    <div class="mt-4 text-sm text-green-500 flex items-center">
+                        <script>document.write(getIcon('arrowUp', 'w-4 h-4 mr-1'));</script>
+                        比上月增加 20%
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-lg shadow p-6">
+                    <div class="flex justify-between">
+                        <div>
+                            <p class="text-gray-500 text-sm">本月离职</p>
+                            <h3 class="text-2xl font-bold mt-1">3</h3>
+                        </div>
+                        <div class="p-3 rounded-full bg-red-100">
+                            <script>document.write(getIcon('user', 'w-6 h-6 text-red-600'));</script>
+                        </div>
+                    </div>
+                    <div class="mt-4 text-sm text-green-500 flex items-center">
+                        <script>document.write(getIcon('arrowDown', 'w-4 h-4 mr-1'));</script>
+                        比上月减少 25%
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-lg shadow p-6">
+                    <div class="flex justify-between">
+                        <div>
+                            <p class="text-gray-500 text-sm">考勤异常</p>
+                            <h3 class="text-2xl font-bold mt-1">7</h3>
+                        </div>
+                        <div class="p-3 rounded-full bg-yellow-100">
+                            <script>document.write(getIcon('exclamationTriangle', 'w-6 h-6 text-yellow-600'));</script>
+                        </div>
+                    </div>
+                    <div class="mt-4 text-sm text-red-500 flex items-center">
+                        <script>document.write(getIcon('arrowUp', 'w-4 h-4 mr-1'));</script>
+                        比上月增加 40%
+                    </div>
+                </div>
+            </div>
+
+            <!-- 图表和表格区 -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+                <!-- 部门人数分布 -->
+                <div class="bg-white rounded-lg shadow p-6 lg:col-span-2">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-lg font-semibold">部门人数分布</h3>
+                        <select class="border border-gray-300 rounded px-3 py-1 text-sm">
+                            <option>本月</option>
+                            <option>上月</option>
+                            <option>本季度</option>
+                        </select>
+                    </div>
+                    <canvas id="departmentChart" height="250"></canvas>
+                </div>
+
+                <!-- 近期生日员工 -->
+                <div class="bg-white rounded-lg shadow p-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-lg font-semibold">近期生日员工</h3>
+                        <script>document.write(getIcon('calendar', 'w-5 h-5 text-gray-500'));</script>
+                    </div>
+                    <div class="space-y-4">
+                        <div class="flex items-center">
+                            <img src="../public/libs/images/avatars/user-female.jpg" alt="员工头像" class="w-10 h-10 rounded-full">
+                            <div class="ml-3">
+                                <p class="font-medium">张丽</p>
+                                <p class="text-sm text-gray-500">11月18日 (3天后)</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center">
+                            <img src="../public/libs/images/avatars/default-user.jpg" alt="员工头像" class="w-10 h-10 rounded-full">
+                            <div class="ml-3">
+                                <p class="font-medium">王强</p>
+                                <p class="text-sm text-gray-500">11月20日 (5天后)</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center">
+                            <img src="../public/libs/images/avatars/user-business.jpg" alt="员工头像" class="w-10 h-10 rounded-full">
+                            <div class="ml-3">
+                                <p class="font-medium">李华</p>
+                                <p class="text-sm text-gray-500">11月22日 (7天后)</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center">
+                            <img src="../public/libs/images/avatars/default-user.jpg" alt="员工头像" class="w-10 h-10 rounded-full">
+                            <div class="ml-3">
+                                <p class="font-medium">赵明</p>
+                                <p class="text-sm text-gray-500">11月25日 (10天后)</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 员工列表 -->
+            <div class="bg-white rounded-lg shadow overflow-hidden mb-6">
+                <div class="px-6 py-4 border-b border-gray-200 flex justify-between items-center">
+                    <h3 class="text-lg font-semibold">员工列表</h3>
+                    <div class="flex space-x-2">
+                        <input type="text" placeholder="搜索员工..." class="border border-gray-300 rounded px-3 py-1 text-sm">
+                        <button class="px-3 py-1 bg-gray-100 rounded text-sm flex items-center">
+                            <script>document.write(getIcon('cog', 'w-4 h-4 mr-1'));</script>
+                            筛选
+                        </button>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">姓名</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">职位</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">部门</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">入职日期</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">状态</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-gray-200">
+                            <tr>
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    <div class="flex items-center">
+                                        <img src="../public/libs/images/avatars/user-female.jpg" alt="员工头像" class="w-8 h-8 rounded-full">
+                                        <div class="ml-3">
+                                            <p class="font-medium">张丽</p>
+                                            <p class="text-sm text-gray-500">zhangli@company.com</p>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap">高级产品经理</td>
+                                <td class="px-6 py-4 whitespace-nowrap">产品部</td>
+                                <td class="px-6 py-4 whitespace-nowrap">2021-03-15</td>
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    <span class="px-2 py-1 bg-green-100 text-green-800 text-xs rounded-full">在职</span>
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                                    <button class="text-blue-600 hover:text-blue-900 mr-3">查看</button>
+                                    <button class="text-gray-600 hover:text-gray-900">编辑</button>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    <div class="flex items-center">
+                                        <img src="../public/libs/images/avatars/default-user.jpg" alt="员工头像" class="w-8 h-8 rounded-full">
+                                        <div class="ml-3">
+                                            <p class="font-medium">王强</p>
+                                            <p class="text-sm text-gray-500">wangqiang@company.com</p>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap">前端开发工程师</td>
+                                <td class="px-6 py-4 whitespace-nowrap">技术部</td>
+                                <td class="px-6 py-4 whitespace-nowrap">2022-06-10</td>
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    <span class="px-2 py-1 bg-green-100 text-green-800 text-xs rounded-full">在职</span>
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                                    <button class="text-blue-600 hover:text-blue-900 mr-3">查看</button>
+                                    <button class="text-gray-600 hover:text-gray-900">编辑</button>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    <div class="flex items-center">
+                                        <img src="../public/libs/images/avatars/user-business.jpg" alt="员工头像" class="w-8 h-8 rounded-full">
+                                        <div class="ml-3">
+                                            <p class="font-medium">李华</p>
+                                            <p class="text-sm text-gray-500">lihua@company.com</p>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap">人力资源总监</td>
+                                <td class="px-6 py-4 whitespace-nowrap">人力资源部</td>
+                                <td class="px-6 py-4 whitespace-nowrap">2020-09-22</td>
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    <span class="px-2 py-1 bg-green-100 text-green-800 text-xs rounded-full">在职</span>
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                                    <button class="text-blue-600 hover:text-blue-900 mr-3">查看</button>
+                                    <button class="text-gray

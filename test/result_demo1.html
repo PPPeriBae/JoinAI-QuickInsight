@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>企业人力资源管理系统</title>
+    <link rel="stylesheet" href="/libs/css/tailwind-base.css">
+    <link rel="stylesheet" href="/libs/css/local-fonts.css">
+    <link rel="stylesheet" href="/libs/css/animate.min.css">
+    <script src="/libs/js/heroicons.js"></script>
+</head>
+<body class="bg-gray-50 text-gray-800 font-sans">
+    <!-- 导航栏 -->
+    <nav class="bg-white shadow-md">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center">
+                    <div class="flex-shrink-0 flex items-center">
+                        <script>document.write(getIcon('briefcase', 'w-8 h-8 text-blue-600'));</script>
+                        <span class="ml-2 text-xl font-bold text-gray-800">企业HR系统</span>
+                    </div>
+                    <div class="hidden md:ml-6 md:flex md:space-x-8">
+                        <a href="#" class="border-blue-500 text-gray-900 inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium">
+                            <script>document.write(getIcon('home', 'w-5 h-5 mr-1'));</script>
+                            首页
+                        </a>
+                        <a href="#" class="border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium">
+                            <script>document.write(getIcon('users', 'w-5 h-5 mr-1'));</script>
+                            员工管理
+                        </a>
+                        <a href="#" class="border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium">
+                            <script>document.write(getIcon('chart-bar', 'w-5 h-5 mr-1'));</script>
+                            考勤统计
+                        </a>
+                        <a href="#" class="border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium">
+                            <script>document.write(getIcon('banknotes', 'w-5 h-5 mr-1'));</script>
+                            薪资管理
+                        </a>
+                        <a href="#" class="border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium">
+                            <script>document.write(getIcon('chart-pie', 'w-5 h-5 mr-1'));</script>
+                            数据分析
+                        </a>
+                    </div>
+                </div>
+                <div class="hidden md:ml-4 md:flex md:items-center">
+                    <button class="bg-white p-1 rounded-full text-gray-400 hover:text-gray-500 focus:outline-none">
+                        <script>document.write(getIcon('bell', 'w-6 h-6'));</script>
+                    </button>
+                    <div class="ml-3 relative">
+                        <div>
+                            <button type="button" class="bg-white rounded-full flex text-sm focus:outline-none">
+                                <img class="h-8 w-8 rounded-full" src="/libs/images/avatars/default-user.jpg" alt="用户头像">
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="-mr-2 flex items-center md:hidden">
+                    <button type="button" class="bg-white inline-flex items-center justify-center p-2 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100 focus:outline-none">
+                        <script>document.write(getIcon('chevron-down', 'w-6 h-6'));</script>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 主要内容区 -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <div class="flex flex-col md:flex-row gap-6">
+            <!-- 侧边栏 -->
+            <div class="w-full md:w-1/4">
+                <div class="bg-white rounded-lg shadow p-4 mb-6">
+                    <div class="flex flex-col items-center">
+                        <img class="h-24 w-24 rounded-full mb-3" src="/libs/images/avatars/default-user.jpg" alt="管理员头像">
+                        <h3 class="text-lg font-medium text-gray-900">张经理</h3>
+                        <p class="text-sm text-gray-500">人力资源总监</p>
+                    </div>
+                    <div class="mt-4 space-y-1">
+                        <a href="#" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 hover:text-gray-900 rounded-md">
+                            <script>document.write(getIcon('user', 'w-4 h-4 mr-2 inline-block'));</script>
+                            个人资料
+                        </a>
+                        <a href="#" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 hover:text-gray-900 rounded-md">
+                            <script>document.write(getIcon('cog', 'w-4 h-4 mr-2 inline-block'));</script>
+                            系统设置
+                        </a>
+                        <a href="#" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 hover:text-gray-900 rounded-md">
+                            <script>document.write(getIcon('lock-closed', 'w-4 h-4 mr-2 inline-block'));</script>
+                            修改密码
+                        </a>
+                        <a href="#" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 hover:text-gray-900 rounded-md">
+                            <script>document.write(getIcon('arrow-right', 'w-4 h-4 mr-2 inline-block'));</script>
+                            退出登录
+                        </a>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-lg shadow p-4">
+                    <h3 class="text-lg font-medium text-gray-900 mb-3">快捷导航</h3>
+                    <div class="space-y-2">
+                        <a href="#" class="flex items-center p-2 text-sm text-gray-700 hover:bg-gray-100 rounded-md">
+                            <script>document.write(getIcon('plus', 'w-4 h-4 mr-2 text-blue-500'));</script>
+                            新增员工
+                        </a>
+                        <a href="#" class="flex items-center p-2 text-sm text-gray-700 hover:bg-gray-100 rounded-md">
+                            <script>document.write(getIcon('calendar', 'w-4 h-4 mr-2 text-green-500'));</script>
+                            考勤记录
+                        </a>
+                        <a href="#" class="flex items-center p-2 text-sm text-gray-700 hover:bg-gray-100 rounded-md">
+                            <script>document.write(getIcon('banknotes', 'w-4 h-4 mr-2 text-yellow-500'));</script>
+                            薪资发放
+                        </a>
+                        <a href="#" class="flex items-center p-2 text-sm text-gray-700 hover:bg-gray-100 rounded-md">
+                            <script>document.write(getIcon('chart-pie', 'w-4 h-4 mr-2 text-purple-500'));</script>
+                            报表统计
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 主内容区 -->
+            <div class="w-full md:w-3/4">
+                <!-- 统计卡片 -->
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
+                    <div class="bg-white rounded-lg shadow p-6">
+                        <div class="flex items-center">
+                            <div class="p-3 rounded-full bg-blue-100 text-blue-600">
+                                <script>document.write(getIcon('users', 'w-6 h-6'));</script>
+                            </div>
+                            <div class="ml-4">
+                                <h4 class="text-sm font-medium text-gray-500">员工总数</h4>
+                                <p class="text-2xl font-semibold text-gray-900">248</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-lg shadow p-6">
+                        <div class="flex items-center">
+                            <div class="p-3 rounded-full bg-green-100 text-green-600">
+                                <script>document.write(getIcon('check-circle', 'w-6 h-6'));</script>
+                            </div>
+                            <div class="ml-4">
+                                <h4 class="text-sm font-medium text-gray-500">在岗员工</h4>
+                                <p class="text-2xl font-semibold text-gray-900">235</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-lg shadow p-6">
+                        <div class="flex items-center">
+                            <div class="p-3 rounded-full bg-yellow-100 text-yellow-600">
+                                <script>document.write(getIcon('exclamation-triangle', 'w-6 h-6'));</script>
+                            </div>
+                            <div class="ml-4">
+                                <h4 class="text-sm font-medium text-gray-500">试用期</h4>
+                                <p class="text-2xl font-semibold text-gray-900">13</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-lg shadow p-6">
+                        <div class="flex items-center">
+                            <div class="p-3 rounded-full bg-purple-100 text-purple-600">
+                                <script>document.write(getIcon('clock', 'w-6 h-6'));</script>
+                            </div>
+                            <div class="ml-4">
+                                <h4 class="text-sm font-medium text-gray-500">本月迟到</h4>
+                                <p class="text-2xl font-semibold text-gray-900">8</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 图表区域 -->
+                <div class="bg-white rounded-lg shadow p-6 mb-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-lg font-medium text-gray-900">员工部门分布</h3>
+                        <select class="border border-gray-300 rounded-md px-3 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <option>本月</option>
+                            <option>本季度</option>
+                            <option>本年度</option>
+                        </select>
+                    </div>
+                    <div class="h-64">
+                        <canvas id="departmentChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- 最近员工列表 -->
+                <div class="bg-white rounded-lg shadow overflow-hidden">
+                    <div class="px-6 py-4 border-b border-gray-200">
+                        <h3 class="text-lg font-medium text-gray-900">最近入职员工</h3>
+                    </div>
+                    <div class="divide-y divide-gray-200">
+                        <div class="px-6 py-4 flex items-center">
+                            <img class="h-10 w-10 rounded-full" src="/libs/images/avatars/user-female.jpg" alt="员工头像">
+                            <div class="ml-4">
+                                <h4 class="text-sm font-medium text-gray-900">李敏</h4>
+                                <p class="text-sm text-gray-500">市场部 | 市场专员</p>
+                            </div>
+                            <div class="ml-auto text-sm text-gray-500">2023-06-15入职</div>
+                        </div>
+                        <div class="px-6 py-4 flex items-center">
+                            <img class="h-10 w-10 rounded-full" src="/libs/images/avatars/default-user.jpg" alt="员工头像">
+                            <div class="ml-4">
+                                <h4 class="text-sm font-medium text-gray-900">王强</h4>
+                                <p class="text-sm text-gray-500">技术部 | 前端开发</p>
+                            </div>
+                            <div class="ml-auto text-sm text-gray-500">2023-06-10入职</div>
+                        </div>
+                        <div class="px-6 py-4 flex items-center">
+                            <img class="h-10 w-10 rounded-full" src="/libs/images/avatars/user-business.jpg" alt="员工头像">
+                            <div class="ml-4">
+                                <h4 class="text-sm font-medium text-gray-900">张伟</h4>
+                                <p class="text-sm text-gray-500">销售部 | 销售经理</p>
+                            </div>
+                            <div class="ml-auto text-sm text-gray-500">2023-06-05入职</div>
+                        </div>
+                        <div class="px-6 py-4 flex items-center">
+                            <img class="h-10 w-10 rounded-full" src="/libs/images/avatars/default-avatar.svg" alt="员工头像">
+                            <div class="ml-4">
+                                <h4 class="text-sm font-medium text-gray-900">赵芳</h4>
+                                <p class="text-sm text-gray-500">人事部 | 人事专员</p>
+                            </div>
+                            <div class="ml-auto text-sm text-gray-500">2023-05-28入职</div>
+                        </div>
+                    </div>
+                    <div class="px-6 py-4 bg-gray-50 text-right">
+                        <a href="#" class="text-sm font-medium text-blue-600 hover:text-blue-500">查看全部员工</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 页脚 -->
+    <footer class="bg-white border-t border-gray-200 mt-8">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+            <div class="md:flex md:items-center md:justify-between">
+                <div class="flex justify-center md:order-2 space-x-6">
+                    <a href="#" class="text-gray-400 hover:text-gray-500">
+                        <script>document.write(getIcon('envelope', 'w-5 h-5'));</script>
+                    </a>
+                    <a href="#" class="text-gray-400 hover:text-gray-500">
+                        <script>document.write(getIcon('phone', 'w-5 h-5'));</script>
+                    </a>
+                    <a href="#" class="text-gray-400 hover:text-gray-500">
+                        <script>document.write(getIcon('location-marker', 'w-5 h-5'));</script>
+                    </a>
+                </div>
+                <div class="mt-8 md:mt-0 md:order-1">
+                    <p class="text-center text-sm text-gray-500">&copy; 2023 企业人力资源管理系统. 版权所有.</p>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- 图表脚本 -->
+    <script src="/libs/js/chart.min.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const ctx = document.getElementById('departmentChart').getContext('2d');
+            const departmentChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['技术部', '市场部', '销售部', '人事部', '财务部', '行政部'],
+                    datasets: [{
+                        data: [42, 35, 28, 15, 8, 10],
+                        backgroundColor: [
+                            'rgba(59, 130, 246, 0.7)',
+                            'rgba(16, 185, 129, 0.7)',
+                            'rgba(245, 158, 11, 0.7)',
+                            'rgba(139, 92, 246, 0.7)',
+                            'rgba(236, 72, 153, 0.7)',
+                            'rgba(20, 184, 166, 0.7)'
+                        ],
+                        borderColor: [
+                            'rgba(59, 130, 246, 1)',
+                            'rgba(16, 185, 129, 1)',
+                            'rgba(245, 158, 11, 1)',
+                            'rgba(139, 92, 246, 1)',
+                            'rgba(236, 72, 153, 1)',
+                            'rgba(20, 184, 166, 1)'
+                        ],
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                        }
+                    }
+                }
+            });
+        });
+    </script>
+</body>
+</html>

@@ -370,16 +370,16 @@ export function AskAI({
 
   return (
     <div className="px-3">
-      <div className="relative bg-card rounded-2xl ring-[4px] focus-within:ring-primary/30 ring-transparent z-10 w-full group shadow-sm dark:shadow-md">
+      <div className="relative bg-card border border-border rounded-2xl ring-[4px] focus-within:ring-ring/30 focus-within:border-ring ring-transparent z-10 w-full group">
         {think && (
-                      <div className="w-full bg-muted/30 relative overflow-hidden">
+          <div className="w-full border-b border-border relative overflow-hidden">
             <header
-                              className="flex items-center justify-between px-5 py-2.5 group hover:bg-accent transition-colors duration-200 cursor-pointer"
+              className="flex items-center justify-between px-5 py-2.5 group hover:bg-muted/20 transition-colors duration-200 cursor-pointer"
               onClick={() => {
                 setOpenThink(!openThink);
               }}
             >
-                              <p className="text-sm font-medium text-muted-foreground group-hover:text-foreground transition-colors duration-200">
+              <p className="text-sm font-medium text-muted-foreground group-hover:text-foreground transition-colors duration-200">
                 {isThinking ? "聚智正在思考..." : "聚智已完成"}
               </p>
               <ChevronDown
@@ -395,11 +395,11 @@ export function AskAI({
               ref={refThink}
               className={classNames(
                 "overflow-y-auto transition-all duration-200 ease-in-out",
-                                  {
-                    "max-h-[0px]": !openThink,
-                    "min-h-[250px] max-h-[250px] bg-muted/20":
-                      openThink,
-                  }
+                {
+                  "max-h-[0px]": !openThink,
+                  "min-h-[250px] max-h-[250px] border-t border-border":
+                    openThink,
+                }
               )}
             >
               <p className="text-[13px] text-muted-foreground whitespace-pre-line px-5 pb-4 pt-3">
@@ -427,7 +427,7 @@ export function AskAI({
                 </p>
               </div>
               <div
-                className="text-xs text-muted-foreground px-1 py-0.5 rounded-md border border-border flex items-center justify-center gap-1.5 bg-card hover:bg-accent transition-all duration-200 cursor-pointer"
+                className="text-xs text-muted-foreground px-1 py-0.5 rounded-md border border-border flex items-center justify-center gap-1.5 bg-card hover:brightness-110 transition-all duration-200 cursor-pointer"
                 onClick={stopController}
               >
                 <FaStopCircle />
@@ -439,7 +439,7 @@ export function AskAI({
             type="text"
             disabled={isAiWorking}
             className={classNames(
-              "w-full bg-transparent text-sm outline-none text-card-foreground placeholder:text-muted-foreground p-4",
+              "w-full bg-transparent text-sm outline-none text-foreground placeholder:text-muted-foreground p-4",
               {
                 "!pt-2.5": selectedElement && !isAiWorking,
               }
@@ -473,15 +473,9 @@ export function AskAI({
                       setIsEditableModeEnabled?.(!isEditableModeEnabled);
                     }}
                     className={classNames("h-[28px]", {
-                      "!text-muted-foreground hover:!text-foreground !border-border !hover:!border-primary":
+                      "!text-muted-foreground hover:!text-foreground !border-border !hover:!border-ring":
                         !isEditableModeEnabled,
-                      "!bg-blue-500 !text-white !border-blue-500": isEditableModeEnabled,
                     })}
-                    style={isEditableModeEnabled ? {
-                      backgroundColor: '#3b82f6',
-                      color: 'white',
-                      borderColor: '#3b82f6'
-                    } : {}}
                   >
                     <SquareMousePointer className="size-4" />
                     编辑模式
@@ -515,7 +509,6 @@ export function AskAI({
               size="iconXs"
               disabled={isAiWorking || !prompt.trim()}
               onClick={() => callAi()}
-              className="dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary/90 bg-slate-600 text-white hover:bg-slate-700"
             >
               <ArrowUp className="size-4" />
             </Button>
@@ -528,7 +521,7 @@ export function AskAI({
           onClose={() => setOpenProModal(false)}
         />
         {/* {!isSameHtml && ( */}
-          <div className="absolute top-0 right-0 -translate-y-[calc(100%+8px)] select-none text-xs text-muted-foreground flex items-center justify-center gap-2 bg-card rounded-md p-1 pr-2.5 shadow-sm">
+          <div className="absolute top-0 right-0 -translate-y-[calc(100%+8px)] select-none text-xs text-muted-foreground flex items-center justify-center gap-2 bg-card border border-border rounded-md p-1 pr-2.5">
             <label
               htmlFor="diff-patch-checkbox"
               className="flex items-center gap-1.5 cursor-pointer"
@@ -536,7 +529,6 @@ export function AskAI({
               <Checkbox
                 id="diff-patch-checkbox"
                 checked={isFollowUp}
-                className="data-[state=checked]:text-white data-[state=checked]:bg-blue-500 dark:data-[state=checked]:text-primary-foreground dark:data-[state=checked]:bg-primary"
                 onCheckedChange={(e) => {
                   if (e === true && !isSameHtml && selectedModel?.isThinker) {
                     setModel(MODELS[0].value);

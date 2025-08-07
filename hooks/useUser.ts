@@ -25,9 +25,11 @@ export const useUser = (initialData?: {
         return {
           user: {
             id: "anonymous",
-            username: "Anonymous User",
-            email: null,
-            created_at: new Date().toISOString()
+            fullname: "Anonymous User",
+            avatarUrl: "",
+            name: "Anonymous User",
+            isPro: false,
+            isLocalUse: true
           } as User,
           errCode: null
         };
@@ -39,9 +41,11 @@ export const useUser = (initialData?: {
       initialData: initialData || {
         user: {
           id: "anonymous",
-          username: "Anonymous User",
-          email: null,
-          created_at: new Date().toISOString()
+          fullname: "Anonymous User",
+          avatarUrl: "",
+          name: "Anonymous User",
+          isPro: false,
+          isLocalUse: true
         } as User,
         errCode: null
       },

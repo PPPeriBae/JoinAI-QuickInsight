@@ -26,20 +26,24 @@ import { useTheme } from "@/components/contexts/theme-context";
 export const UserMenu = ({ className }: { className?: string }) => {
   const { logout, user } = useUser();
   const { theme, toggleTheme } = useTheme();
+<<<<<<< Updated upstream
+=======
+  
+>>>>>>> Stashed changes
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" className={`${className}`}>
           <Avatar className="size-8 mr-1">
-            <AvatarImage src="" alt={user?.username} />
+            <AvatarImage src={user?.avatarUrl} alt="@shadcn" />
             <AvatarFallback className="text-sm">
-              {user?.username?.charAt(0).toUpperCase() ?? "U"}
+              {user?.fullname?.charAt(0).toUpperCase() ?? "E"}
             </AvatarFallback>
           </Avatar>
-          <span className="max-lg:hidden">{user?.username}</span>
+          <span className="max-lg:hidden">{user?.fullname}</span>
           <span className="lg:hidden">
-            {user?.username?.slice(0, 10)}
-            {(user?.username?.length ?? 0) > 10 ? "..." : ""}
+            {user?.fullname.slice(0, 10)}
+            {(user?.fullname?.length ?? 0) > 10 ? "..." : ""}
           </span>
         </Button>
       </DropdownMenuTrigger>

@@ -34,12 +34,9 @@ export function useProjects(): UseProjectsReturn {
   };
 
   // 初始化时获取项目列表
+  // v4.0.0: 无需认证检查，直接获取项目列表
   useEffect(() => {
-    if (apiClient.isAuthenticated()) {
-      fetchProjects();
-    } else {
-      setLoading(false);
-    }
+    fetchProjects();
   }, []);
 
   // 创建项目
