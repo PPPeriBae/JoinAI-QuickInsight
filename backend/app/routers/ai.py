@@ -41,11 +41,11 @@ async def ask_ai(request: AIGenerateRequest):
         logger.info(f"[ASK-AI][POST] prompt: {request.prompt[:100]}...")
         logger.info(f"[ASK-AI][POST] using model: {request.model}")
 
-        async def generate():
+        async def generate_stream():
             complete_response = ""
 
             try:
-                openai_stream = await openai.chat.completions.create(
+                openai_stream = await client.chat.completions.create(
                     model=request.model,
                     messages=[
                         {
