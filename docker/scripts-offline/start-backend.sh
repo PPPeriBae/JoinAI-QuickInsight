@@ -27,7 +27,7 @@ log_error() {
     echo -e "${RED}[BACKEND]${NC} $1"
 }
 
-log_info "🐍 准备后端环境（离线模式）..."
+log_info "🐍 准备后端环境（动态安装模式）..."
 
 # 检查后端代码挂载
 if [ ! -f "/app/backend/requirements.txt" ]; then
@@ -39,14 +39,51 @@ fi
 
 log_success "后端代码挂载检查通过"
 
-# 检查预装的Python虚拟环境
+# 检查Python虚拟环境
 if [ ! -d "/app/venv" ]; then
-    log_error "预装的Python虚拟环境未找到"
-    log_info "请确保使用正确的离线镜像构建"
-    exit 1
+    log_error "Python虚拟环境未找到，正在创建..."
+    python3.11 -m venv /app/venv
+    if [ $? -eq 0 ]; then
+        log_success "Python虚拟环境创建完成"
+    else
+        log_error "Python虚拟环境创建失败"
+        exit 1
+    fi
 fi
 
-log_success "预装Python环境检查通过"
+log_success "Python环境检查通过"
+
+# 动态安装后端依赖
+log_info "开始检查和安装后端依赖..."
+source /app/venv/bin/activate
+
+# 检查是否需要安装依赖
+REQUIREMENTS_FILE="/app/backend/requirements.txt"
+INSTALLED_PACKAGES=$(/app/venv/bin/pip list --format=freeze)
+
+# 简单检查关键包是否存在
+if echo "$INSTALLED_PACKAGES" | grep -q "fastapi" && echo "$INSTALLED_PACKAGES" | grep -q "uvicorn"; then
+    log_info "关键依赖已存在，检查版本一致性..."
+
+    # 尝试安装以确保版本一致
+    /app/venv/bin/pip install -r "$REQUIREMENTS_FILE" --quiet
+    if [ $? -eq 0 ]; then
+        log_success "后端依赖版本检查完成"
+    else
+        log_warning "依赖版本检查失败，重新安装..."
+        /app/venv/bin/pip install -r "$REQUIREMENTS_FILE"
+    fi
+else
+    log_info "安装后端依赖..."
+    /app/venv/bin/pip install -r "$REQUIREMENTS_FILE"
+
+    if [ $? -eq 0 ]; then
+        log_success "后端依赖安装完成"
+    else
+        log_error "后端依赖安装失败"
+        exit 1
+    fi
+fi
 
 # 激活虚拟环境
 log_info "激活Python虚拟环境..."

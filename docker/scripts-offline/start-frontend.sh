@@ -1,6 +1,6 @@
 #!/bin/bash
-# JoinAI Vibe Coding v5.0 - 前端启动脚本（离线版本）
-# 使用预装依赖启动Next.js前端服务
+# JoinAI Vibe Coding v5.0 - 前端启动脚本（动态安装版本）
+# 动态安装依赖并启动Next.js前端服务
 
 set -e
 
@@ -27,7 +27,7 @@ log_error() {
     echo -e "${RED}[FRONTEND]${NC} $1"
 }
 
-log_info "📦 准备前端环境（离线模式）..."
+log_info "📦 准备前端环境（动态安装模式）..."
 
 # 检查代码挂载
 if [ ! -f "/app/package.json" ]; then
@@ -39,22 +39,63 @@ fi
 
 log_success "前端代码挂载检查通过"
 
-# 检查预装依赖是否存在（在镜像的备份位置）
-PREINSTALLED_MODULES="/usr/local/share/joinai/node_modules"
-if [ ! -d "/app/node_modules" ]; then
-    if [ -d "${PREINSTALLED_MODULES}" ]; then
-        log_info "从预装位置复制node_modules..."
-        cp -r "${PREINSTALLED_MODULES}" /app/node_modules
-        log_success "node_modules复制完成"
-    else
-        log_error "预装的前端依赖未找到"
-        log_info "检查预装位置: ${PREINSTALLED_MODULES}"
-        log_info "当前/app目录内容:"
-        ls -la /app/ || true
-        exit 1
-    fi
+# 进入工作目录
+cd /app
+
+# 检查package.json和package-lock.json
+if [ ! -f "package-lock.json" ]; then
+    log_warning "package-lock.json不存在，将使用npm install"
+    INSTALL_CMD="npm install --no-audit --no-fund"
 else
-    log_info "node_modules已存在，跳过复制"
+    log_info "使用package-lock.json进行精确安装"
+    INSTALL_CMD="npm ci --no-audit --no-fund"
+fi
+
+# 动态安装前端依赖
+log_info "开始检查和安装前端依赖..."
+
+# 检查关键依赖是否存在
+SKIP_INSTALL=false
+if [ -d "node_modules" ]; then
+    log_info "检测到现有node_modules，检查完整性..."
+    if [ -d "node_modules/next" ] && [ -d "node_modules/typescript" ] && [ -d "node_modules/react" ]; then
+        log_info "关键依赖完整，跳过安装"
+        SKIP_INSTALL=true
+    else
+        log_warning "node_modules不完整，重新安装..."
+        rm -rf node_modules
+    fi
+fi
+
+# 执行依赖安装
+if [ "$SKIP_INSTALL" != "true" ]; then
+    log_info "执行命令: $INSTALL_CMD"
+
+    # 设置npm配置以提高安装成功率
+    npm config set fund false
+    npm config set audit false
+
+    $INSTALL_CMD
+
+    if [ $? -eq 0 ]; then
+        log_success "前端依赖安装完成"
+    else
+        log_error "前端依赖安装失败，尝试清理缓存后重试..."
+        npm cache clean --force
+        rm -rf node_modules package-lock.json
+
+        log_info "重新执行: npm install --no-audit --no-fund"
+        npm install --no-audit --no-fund
+
+        if [ $? -eq 0 ]; then
+            log_success "前端依赖重新安装完成"
+        else
+            log_error "前端依赖安装失败，请检查package.json"
+            log_info "当前目录内容:"
+            ls -la
+            exit 1
+        fi
+    fi
 fi
 
 log_success "前端依赖准备完成"

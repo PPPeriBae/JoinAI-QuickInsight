@@ -126,7 +126,7 @@ start_frontend() {
     docker stop ${FRONTEND_CONTAINER} 2>/dev/null || true
     docker rm ${FRONTEND_CONTAINER} 2>/dev/null || true
     
-    # 启动前端容器
+    # 启动前端容器（优化挂载配置）
     docker run -d \
         --name ${FRONTEND_CONTAINER} \
         --network ${NETWORK_NAME} \
@@ -138,9 +138,7 @@ start_frontend() {
         -e NEXT_PUBLIC_API_BASE_URL=http://localhost:8000 \
         -e NEXT_TELEMETRY_DISABLED=1 \
         -v $(pwd):/app \
-        -v /app/backend \
-        -v /app/node_modules \
-        -v /app/.next \
+        -v joinai-frontend-cache:/app/.next \
         --restart unless-stopped \
         ${IMAGE_NAME}:${IMAGE_TAG}
     

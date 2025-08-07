@@ -59,29 +59,15 @@ RUN id -u mongodb >/dev/null 2>&1 || (groupadd -r mongodb && useradd -r -g mongo
 RUN chown -R mongodb:mongodb /data/db
 
 # ================================
-# 前端依赖预安装阶段
+# 环境准备阶段（不包含具体代码）
 # ================================
 
-# 复制前端package.json和package-lock.json
-COPY package.json package-lock.json /app/frontend/
-
-# 安装前端依赖（包括开发依赖，因为构建需要TypeScript等工具）
-RUN cd /app/frontend && npm ci --no-audit --no-fund
-
-# 备份预装的依赖到不会被挂载覆盖的位置
-RUN mkdir -p /usr/local/share/joinai && cp -r /app/frontend/node_modules /usr/local/share/joinai/
-
-# ================================
-# 后端依赖预安装阶段  
-# ================================
-
-# 复制后端requirements.txt
-COPY backend/requirements.txt /app/backend/
-
-# 创建Python虚拟环境并安装依赖
+# 创建Python虚拟环境（不安装具体依赖，运行时动态安装）
 RUN python3.11 -m venv /app/venv \
-    && /app/venv/bin/pip install --upgrade pip \
-    && /app/venv/bin/pip install -r /app/backend/requirements.txt
+    && /app/venv/bin/pip install --upgrade pip
+
+# 预创建必要的缓存目录，提高运行时安装速度
+RUN mkdir -p /root/.npm /root/.cache/pip
 
 # ================================
 # 配置文件和脚本复制
