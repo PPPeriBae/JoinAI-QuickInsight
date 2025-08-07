@@ -15,21 +15,10 @@ from app.prompts import (
 )
 from app.utils import apply_replacements, get_provider_config
 from openai import AsyncOpenAI
+from .juzhi_llm_api import create_openai_client
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
-
-
-def create_openai_client(model_value: str = "deepseek-chat") -> AsyncOpenAI:
-    """创建OpenAI客户端"""
-    config = get_provider_config(model_value)
-    logger.info(f"[ASK-AI] Using provider: {config['name']}, baseUrl: {config['base_url']}, model: {model_value}")
-
-    return AsyncOpenAI(
-        api_key=config["api_key"],
-        base_url=config["base_url"],
-    )
-
 
 
 @router.post("/ask-ai")
@@ -61,17 +50,22 @@ async def post_ask_ai(request: AIGenerateRequest):
                         {
                             "role": "user",
                             "content": (
-                                f"Here is my current design as a markdown:\n\n{request.redesignMarkdown}\n\nNow, please create a new design based on this markdown."
+                                f"以下是我目前的 Markdown 设计稿:\n\n{request.redesignMarkdown}\n\n请基于此创建一个新的设计。"
                                 if request.redesignMarkdown
-                                else f"Here is my current HTML code:\n\n```html\n{request.html}\n```\n\nNow, please create a new design based on this HTML."
+                                else f"以下是我目前的 HTML 代码：\n\n```html\n{request.html}\n```\n\n请基于此创建一个新的设计。"
                                 if request.html
-                                else request.prompt
-                            ),
+                                else ""
+                            ) + (
+                                f"\n\n我对新的 HTML 的需求如下：\n{request.prompt}"
+                                if request.prompt
+                                else ""
+                            )
                         },
                     ],
                     stream=True,
                     max_tokens=16384,  # 设置为16K，充分利用DeepSeek V3的token限制
                 )
+                
 
                 async for chunk in openai_stream:
                     content = chunk.choices[0].delta.content or ""

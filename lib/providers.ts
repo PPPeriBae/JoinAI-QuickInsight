@@ -19,15 +19,28 @@ export const PROVIDERS = {
 
 export const MODELS: Model[] = [
   {
-    value: "deepseek-chat",
+    value: "DeepSeek-V3",
     label: "DeepSeek V3",
-    providers: ["deepseek"],
-    autoProvider: "deepseek",
+    providers: ["local"],
+    autoProvider: "local",
   },
   {
-    value: "Qwen3-235B-A22B", //process.env.CUSTOM_MODEL_NAME,
-    label: "Qwen3-235B-A22B",
-    providers: ["localQwen"],
-    autoProvider: "localQwen",
+    value: "DeepSeek-R1",
+    label: "DeepSeek R1",
+    providers: ["local"],
+    autoProvider: "local",
   },
+  {
+    value: "qwen3_coder",
+    label: "Qwen3 Coder",
+    providers: ["local"],
+    autoProvider: "local",
+  },
+  {
+    value: "Qwen3-235B_sort1",
+    label: "Qwen3 235B",
+    providers: ["local"],
+    autoProvider: "local",
+  },
+
 ];

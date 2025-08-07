@@ -2,12 +2,16 @@ import base64
 import hashlib
 import hmac
 import json
+import logging
 import time
 from datetime import datetime, timezone
 from urllib.parse import urlparse
 import requests
 from openai import AsyncOpenAI
 import uuid
+import os
+
+logger = logging.getLogger(__name__)
 
 def getUUID():
     return "".join(str(uuid.uuid4()).split("-"))
@@ -87,22 +91,39 @@ def get_provider_config(model_value: str = "deepseek-chat") -> dict:
     
     # 模型配置映射
     models = {
-        "Deepseek-V3": {
+        "DeepSeek-V3": {
             "name": "DeepSeek V3",
-            "provider": "deepseek",
-            "base_url": os.getenv("DEEPSEEK_V3_BASE_URL", ""),
-            "api_key": os.getenv("DEEPSEEK_V3_API_KEY", ""),
-            "api_secret": os.getenv("DEEPSEEK_V3_API_SECRET", ""),
-            "model_id": os.getenv("DEEPSEEK_V3_MODEL_ID", ""),
+            "provider": "local",
+            "base_url": "http://172.16.251.142:9060/openapi/flames/api/v1/openai/chat",# os.getenv("DEEPSEEK_V3_BASE_URL", ""),
+            "api_key": "BD907C40E98C417EACF1",
+            "api_secret": "57AEDFBEBBE94F679BDD0243A638BB67",
+            "model_id": "c1eab462-b433-4dcf-87eb-83fea974743b",
+        },
+        "DeepSeek-R1": {
+            "name": "DeepSeek R1",
+            "provider": "local",
+            "base_url": "http://172.16.251.142:9060/openapi/flames/api/v1/openai/chat",
+            "api_key": "BD907C40E98C417EACF1",
+            "api_secret": "57AEDFBEBBE94F679BDD0243A638BB67",
+            "model_id":"eafbff3b-b65d-4909-bab9-59f3dee1102e",
         },
         "qwen3_coder": {
             "name": "Qwen3 Coder",
-            "provider": "qwen",
-            "base_url": os.getenv("QWEN3_CODER_BASE_URL", ""),
-            "api_key": os.getenv("QWEN3_CODER_API_KEY", ""),
-            "api_secret": os.getenv("QWEN3_CODER_API_SECRET", ""),
-            "model_id": os.getenv("QWEN3_CODER_MODEL_ID", ""),
+            "provider": "local",
+            "base_url": "http://172.16.251.142:9060/openapi/flames/api/v1/openai/chat",
+            "api_key": "545813E08FD8419E87AC",
+            "api_secret": "17702C85E1AD4124A96365ED43DC5501",
+            "model_id":"95fbc1f8-fc4a-44ec-a591-3a2149de8942",
         },
+        "Qwen3-235B_sort1": {
+            "name": "Qwen3 235B",
+            "provider": "local",
+            "base_url": "http://172.16.251.142:9060/openapi/flames/api/v1/openai/chat",
+            "api_key": "545813E08FD8419E87AC",
+            "api_secret": "17702C85E1AD4124A96365ED43DC5501",
+            "model_id":"fbd95b0d-a225-4228-955b-abb58140091b",
+        },
+
     }
     
     config = models.get(model_value)
@@ -130,24 +151,12 @@ def create_openai_client(model_value: str = "Deepseek-V3") -> AsyncOpenAI:
 
 
 if __name__ == "__main__":
-    # 网关:http://nginx-juzhi.ai-org-dev:9062
-    # openai请求地址:/openapi/flames/api/v1/openai/chat
-    # request_url = "http://nginx-juzhi.ai-org-dev:9062/openapi/flames/api/v1/openai/chat" #磐智
-    request_url = "http://172.16.251.142:9060/openapi/flames/api/v1/openai/chat" # 本地
-    api_key = "BD907C40E98C417EACF1"
-    api_secret = "57AEDFBEBBE94F679BDD0243A638BB67"
-    model_id = "c1eab462-b433-4dcf-87eb-83fea974743b"
-    model_source = "public"
-    trace_id = getUUID()
 
-    client = get_client(
-        request_url=request_url,
-        api_key=api_key,
-        api_secret=api_secret,
-        model_id=model_id,
-        model_source=model_source,
-        trace_id=trace_id
-    )
+    a = os.getenv("DEEPSEEK_V3_BASE_URL", "")
+    print(a)
+
+    model_value = "DeepSeek-V3"
+    client = create_openai_client(model_value)
 
     response = client.chat.completions.create(
         model="DeepSeek-V3",
@@ -158,11 +167,3 @@ if __name__ == "__main__":
     )
     print(response)
 
-    response = client.chat.completions.create(
-        model="DeepSeek-V3",
-        messages=[
-            {"role": "user", "content": "讲个笑话"},
-            ],
-        stream=False
-    )
-    print(response)
