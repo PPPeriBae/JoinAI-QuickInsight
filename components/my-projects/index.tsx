@@ -4,21 +4,19 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { useUser } from "@/hooks/useUser";
-import { Project } from "@/types";
+import { useProjects } from "@/hooks/useProjects";
+import { Project } from "@/lib/api-client";
 import { redirect } from "next/navigation";
 import { ProjectCard } from "./project-card";
 import { LoadProject } from "./load-project";
 
-export function MyProjects({
-  projects: initialProjects,
-}: {
-  projects: Project[];
-}) {
+export function MyProjects() {
   const { user } = useUser();
+  const { projects, refreshProjects } = useProjects();
+
   if (!user) {
     redirect("/");
   }
-  const [projects, setProjects] = useState<Project[]>(initialProjects || []);
   return (
     <>
       <section className="max-w-[86rem] py-12 px-4 mx-auto">
@@ -34,8 +32,8 @@ export function MyProjects({
           </div>
           <LoadProject
             fullXsBtn
-            onSuccess={(project: Project) => {
-              setProjects((prev) => [...prev, project]);
+            onSuccess={(project) => {
+              refreshProjects();
             }}
           />
         </header>
@@ -47,8 +45,11 @@ export function MyProjects({
             <Plus className="size-5 mr-1.5" />
             Create Project
           </Link>
-          {projects.map((project: Project) => (
-            <ProjectCard key={project._id} project={project} />
+          {projects.map((project) => (
+            <div key={project.id} className="bg-neutral-900 rounded-xl h-44 flex items-center justify-center flex-col px-3 border border-neutral-800">
+              <h3 className="text-white font-medium">{project.name}</h3>
+              <p className="text-neutral-400 text-sm mt-1">{project.description}</p>
+            </div>
           ))}
         </div>
       </section>

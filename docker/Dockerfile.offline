@@ -1,5 +1,5 @@
-# JoinAI Vibe Coding v5.0 - 统一基础镜像
-# 包含前后端所有运行时环境和依赖
+# JoinAI Vibe Coding v5.0 - 离线部署专用镜像
+# 预装所有前后端依赖，适用于离线生产环境
 FROM ubuntu:22.04
 
 # 设置环境变量
@@ -12,16 +12,24 @@ ENV TZ=Asia/Shanghai
 # 设置时区
 RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
 
-# 安装系统依赖
+# 安装系统依赖（分步安装以提高成功率）
 RUN apt-get update && apt-get install -y \
     curl \
     wget \
     gnupg \
     supervisor \
+    && rm -rf /var/lib/apt/lists/*
+
+# 安装Python相关依赖
+RUN apt-get update && apt-get install -y \
     python3.11 \
     python3-pip \
     python3.11-venv \
     python3.11-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# 安装构建工具
+RUN apt-get update && apt-get install -y \
     build-essential \
     software-properties-common \
     && rm -rf /var/lib/apt/lists/*
@@ -42,7 +50,7 @@ RUN wget -qO - https://www.mongodb.org/static/pgp/server-${MONGODB_VERSION}.asc 
 WORKDIR /app
 
 # 创建必要的目录
-RUN mkdir -p /data/db /app/logs /app/config /app/scripts
+RUN mkdir -p /data/db /app/logs /app/config /app/scripts /app/frontend /app/backend
 
 # 创建mongodb用户和组（如果不存在）
 RUN id -u mongodb >/dev/null 2>&1 || (groupadd -r mongodb && useradd -r -g mongodb mongodb)
@@ -50,22 +58,50 @@ RUN id -u mongodb >/dev/null 2>&1 || (groupadd -r mongodb && useradd -r -g mongo
 # 设置目录权限
 RUN chown -R mongodb:mongodb /data/db
 
-# 复制配置文件和脚本（这些文件将在后续步骤中创建）
+# ================================
+# 环境准备阶段（不包含具体代码）
+# ================================
+
+# 创建Python虚拟环境（不安装具体依赖，运行时动态安装）
+RUN python3.11 -m venv /app/venv \
+    && /app/venv/bin/pip install --upgrade pip
+
+# 预创建必要的缓存目录，提高运行时安装速度
+RUN mkdir -p /root/.npm /root/.cache/pip
+
+# ================================
+# 配置文件和脚本复制
+# ================================
+
+# 复制优化后的启动脚本
+COPY docker/scripts-offline/ /app/scripts/
 COPY docker/supervisor/ /etc/supervisor/conf.d/
-COPY docker/scripts/ /app/scripts/
+
 # 同时复制到系统目录，避免被挂载覆盖
 RUN mkdir -p /usr/local/bin/joinai
-COPY docker/scripts/ /usr/local/bin/joinai/
+COPY docker/scripts-offline/ /usr/local/bin/joinai/
 
 # 设置脚本执行权限
 RUN chmod +x /app/scripts/*.sh && chmod +x /usr/local/bin/joinai/*.sh
+
+# ================================
+# 环境配置
+# ================================
+
+# 设置Node.js环境变量
+ENV NODE_ENV=production
+ENV NEXT_TELEMETRY_DISABLED=1
+
+# 设置Python环境变量
+ENV PYTHONPATH="/app/backend"
+ENV PATH="/app/venv/bin:$PATH"
 
 # 暴露端口
 EXPOSE 3010 8000 27017
 
 # 健康检查
 HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
-    CMD curl -f http://localhost:8000/health || curl -f http://localhost:3010 || exit 1
+    CMD curl -f http://localhost:8000/health || curl -f http://localhost:3010/api/health || exit 1
 
-# 默认启动命令（通过环境变量控制）
+# 默认启动命令
 CMD ["/usr/local/bin/joinai/start.sh"]

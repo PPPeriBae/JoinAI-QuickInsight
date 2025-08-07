@@ -171,7 +171,7 @@ class IntegrationTester:
         }
         
         try:
-            response = self.session.post(f"{BASE_URL}/api/ai/generate", json=ai_data)
+            response = self.session.post(f"{BASE_URL}/api/ai/ask-ai", json=ai_data)
             
             # 由于没有真实的AI API密钥，我们期望得到错误响应
             # 但这证明端点是可访问的

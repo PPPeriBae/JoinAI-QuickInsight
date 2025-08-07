@@ -1,5 +1,5 @@
 #!/bin/bash
-# JoinAI Vibe Coding v5.0 - 主启动脚本
+# JoinAI Vibe Coding v5.0 - 主启动脚本（离线版本）
 # 根据环境变量决定启动前端还是后端服务
 
 set -e
@@ -28,28 +28,37 @@ log_error() {
 }
 
 # 显示启动信息
-log_info "JoinAI Vibe Coding v5.0 - 统一容器启动"
+log_info "JoinAI Vibe Coding v5.0 - 离线部署统一容器启动"
 log_info "当前时间: $(date)"
 log_info "服务模式: ${SERVICE_MODE:-未设置}"
+log_info "部署模式: 离线生产环境"
 
 # 检查必要的环境变量
 if [ -z "${SERVICE_MODE}" ]; then
     log_error "未指定SERVICE_MODE环境变量"
     log_info "请设置 SERVICE_MODE=frontend 或 SERVICE_MODE=backend"
     log_info "示例："
-    log_info "  docker run -e SERVICE_MODE=frontend joinai-unified:latest"
-    log_info "  docker run -e SERVICE_MODE=backend joinai-unified:latest"
+    log_info "  docker run -e SERVICE_MODE=frontend joinai-offline:latest"
+    log_info "  docker run -e SERVICE_MODE=backend joinai-offline:latest"
     exit 1
 fi
+
+# 显示系统信息
+log_info "🖥️  系统信息："
+log_info "   - 操作系统: $(uname -s)"
+log_info "   - 内核版本: $(uname -r)"
+log_info "   - Node.js版本: $(node --version)"
+log_info "   - Python版本: $(python3.11 --version)"
+log_info "   - MongoDB版本: $(mongod --version | head -1)"
 
 # 根据服务模式启动相应服务
 case "${SERVICE_MODE}" in
     "frontend")
-        log_info "🚀 启动前端服务模式..."
+        log_info "🚀 启动前端服务模式（离线）..."
         exec /usr/local/bin/joinai/start-frontend.sh
         ;;
     "backend")
-        log_info "🚀 启动后端服务模式..."
+        log_info "🚀 启动后端服务模式（离线）..."
         exec /usr/local/bin/joinai/start-backend.sh
         ;;
     *)

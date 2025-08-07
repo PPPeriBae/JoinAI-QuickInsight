@@ -5,6 +5,7 @@ import { useUser } from "@/hooks/useUser";
 import { usePathname, useRouter } from "next/navigation";
 import { useMount } from "react-use";
 import { UserContext } from "@/components/contexts/user-context";
+import { ThemeProvider } from "@/components/contexts/theme-context";
 import { User } from "@/types";
 import { toast } from "sonner";
 import { useBroadcastChannel } from "@/lib/useBroadcastChannel";
@@ -28,7 +29,7 @@ export default function AppContext({
     if (!initialData?.user && !user) {
       if ([401, 403].includes(errCode as number)) {
         logout();
-      } else if (pathname.includes("/spaces")) {
+      } else if (pathname && pathname.includes("/spaces")) {
         if (errCode) {
           toast.error("An error occured while trying to log in");
         }
@@ -41,7 +42,7 @@ export default function AppContext({
   const events: any = {};
 
   useBroadcastChannel("auth", (message) => {
-    if (pathname.includes("/auth/callback")) return;
+    if (pathname && pathname.includes("/auth/callback")) return;
 
     if (!message.code) return;
     if (message.type === "user-oauth" && message?.code && !events.code) {
@@ -50,8 +51,10 @@ export default function AppContext({
   });
 
   return (
-    <UserContext value={{ user, loading, logout } as any}>
-      {children}
-    </UserContext>
+    <ThemeProvider>
+      <UserContext value={{ user, loading, logout } as any}>
+        {children}
+      </UserContext>
+    </ThemeProvider>
   );
 }

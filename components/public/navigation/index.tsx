@@ -9,7 +9,7 @@ import classNames from "classnames";
 import { Button } from "@/components/ui/button";
 import Logo from "@/assets/logo.png";
 import { useUser } from "@/hooks/useUser";
-
+import { UserMenu } from "@/components/user-menu";
 
 const navigationLinks = [
   {
@@ -94,7 +94,7 @@ export default function Navigation() {
             width={64}
             height={64}
           />
-          <p className="font-sans text-white text-xl font-bold">DeepSite</p>
+          <p className="font-sans text-foreground text-xl font-bold">DeepSite</p>
         </Link>
         <ul className="items-center justify-center gap-6 hidden">
           {navigationLinks.map((link) => (
@@ -113,7 +113,7 @@ export default function Navigation() {
               <Link
                 href={link.href}
                 className={classNames(
-                  "text-neutral-500 hover:text-primary transition-colors",
+                  "text-muted-foreground hover:text-primary transition-colors",
                   {
                     "text-primary": hash === link.href,
                   }
@@ -135,16 +135,20 @@ export default function Navigation() {
               }
             )}
           >
-            <div className="size-1 bg-white rounded-full" />
+            <div className="size-1 bg-foreground rounded-full" />
           </div>
         </ul>
         <div className="flex items-center justify-end gap-2">
-          {/* v4.0.0: 无需认证，直接显示创建按钮 */}
-          <Button size={"sm"} asChild>
-            <Link href="/projects/new">
-              创建项目
-            </Link>
-          </Button>
+          {user ? (
+            <UserMenu className="!pl-3 !pr-4 !py-2 !h-auto !rounded-lg" />
+          ) : (
+            <>
+              <Button variant="link" size={"sm"} onClick={openLoginWindow}>
+                Log In
+              </Button>
+              <Button size={"sm"}>Sign Up</Button>
+            </>
+          )}
         </div>
       </nav>
     </div>

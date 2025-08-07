@@ -65,17 +65,17 @@ export function History({
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="sm" className="max-lg:hidden">
-          <HistoryIcon className="size-4 text-neutral-300" />
+        <Button variant="ghost" size="sm" className="max-lg:hidden dark:text-neutral-300 text-card-foreground">
+          <HistoryIcon className="size-4 text-neutral-300 dark:text-neutral-300" />
           {history?.length} 检查点 
           {/* {history.length !== 1 ? "s" : ""} */}
         </Button>
       </PopoverTrigger>
       <PopoverContent
-        className="!rounded-2xl !p-0 overflow-hidden !bg-neutral-900"
+        className="!rounded-2xl !p-0 overflow-hidden !bg-popover"
         align="start"
       >
-        <header className="text-sm px-4 py-3 border-b gap-2 bg-neutral-950 border-neutral-800 font-semibold text-neutral-200">
+        <header className="text-sm px-4 py-3 border-b gap-2 bg-card border-border font-semibold text-card-foreground">
           历史回溯
         </header>
         <main className="px-4 space-y-3">
@@ -83,11 +83,11 @@ export function History({
             {history?.map((item, index) => (
               <li
                 key={index}
-                className="text-gray-300 text-xs py-2 border-b border-gray-800 last:border-0 flex items-center justify-between gap-2"
+                className="text-popover-foreground text-xs py-2 border-b border-border last:border-0 flex items-center justify-between gap-2"
               >
                 <div className="">
                   <span className="line-clamp-1">{item.prompt}</span>
-                  <span className="text-gray-500 text-[10px]">
+                  <span className="text-muted-foreground text-[10px]">
                     {new Date(item.createdAt).toLocaleDateString("en-US", {
                       month: "2-digit",
                       day: "2-digit",

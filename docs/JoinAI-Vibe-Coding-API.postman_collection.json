@@ -240,9 +240,9 @@
               "raw": "{\n  \"prompt\": \"创建一个简单的HTML页面，包含标题和段落\",\n  \"project_type\": \"ui\"\n}"
             },
             "url": {
-              "raw": "{{base_url}}/api/ai/generate",
+              "raw": "{{base_url}}/api/ai/ask-ai",
               "host": ["{{base_url}}"],
-              "path": ["api", "ai", "generate"]
+              "path": ["api", "ai", "ask-ai"]
             }
           }
         }

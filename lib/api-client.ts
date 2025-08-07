@@ -141,7 +141,7 @@ class APIClient {
 
   // AI生成 - 流式响应
   async generateAI(request: AIGenerateRequest): Promise<ReadableStream> {
-    const response = await fetch(`${API_BASE_URL}/api/ai/generate`, {
+    const response = await fetch(`${API_BASE_URL}/api/ai/ask-ai`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

@@ -1,13 +1,7 @@
-import { redirect } from "next/navigation";
+"use client";
 
 import { MyProjects } from "@/components/my-projects";
-import { getProjects } from "@/app/actions/projects";
 
-export default async function ProjectsPage() {
-  const { ok, projects } = await getProjects();
-  if (!ok) {
-    redirect("/");
-  }
-
-  return <MyProjects projects={projects} />;
+export default function ProjectsPage() {
+  return <MyProjects />;
 }

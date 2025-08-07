@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     # Qwen配置
     qwen_coder_base_url: str = "https://dashscope.aliyuncs.com/compatible-mode/v1"
     qwen_coder_api_key: str = "your-qwen-api-key-here"
+
+    # 离线模式配置
+    offline_mode: bool = False  # 禁用离线模式，使用真实AI API
     
     # 服务器配置
     host: str = "0.0.0.0"

@@ -369,7 +369,7 @@ curl -X PUT http://localhost:8000/api/ai/ask-ai \
 **JavaScript示例**:
 ```javascript
 async function generateCode(prompt, sessionId) {
-  const response = await fetch('/api/ai/generate', {
+  const response = await fetch('/api/ai/ask-ai', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -622,7 +622,7 @@ class JoinAIClient {
 
   // AI生成方法（流式）
   async generateAI(prompt, projectType = 'ui') {
-    const response = await fetch(`${this.baseURL}/api/ai/generate`, {
+    const response = await fetch(`${this.baseURL}/api/ai/ask-ai`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

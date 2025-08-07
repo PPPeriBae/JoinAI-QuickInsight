@@ -1,22 +1,18 @@
 import { Model } from "../types";
 
+// 客户端安全的provider信息（不包含API密钥和服务端配置）
 export const PROVIDERS = {
   deepseek: {
     name: "DeepSeek V3",
     max_tokens: 8192,
-    id: "deepseek",
-    baseUrl: "https://api.deepseek.com/v1",
-    apiKey: "sk-9651725c49d64c189ff2c95affbd6820", 
   },
-  localQwen: {
-    name: "Qwen3-235B",
-    max_tokens: 128_000,
-    id: "localQwen",
-    baseUrl: "http://10.232.18.208:8008/v1", 
-    apiKey: "EMPTY",
+  qwen_coder: {
+    name: "Qwen3 Coder", 
+    max_tokens: 8192,
   },
 };
 
+// 前端模型选择配置
 export const MODELS: Model[] = [
   {
     value: "DeepSeek-V3",

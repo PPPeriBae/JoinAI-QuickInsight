@@ -5,8 +5,6 @@ import classNames from "classnames";
 import { toast } from "sonner";
 import { TbReload, TbEdit, TbEye, TbPointer, TbKeyboard, TbBold, TbItalic, TbUnderline, TbColorSwatch } from "react-icons/tb";
 
-import { cn } from "@/lib/utils";
-import { GridPattern } from "@/components/magic-ui/grid-pattern";
 import { htmlTagToText } from "@/lib/html-tag-to-text";
 
 export const Preview = ({
@@ -386,7 +384,7 @@ export const Preview = ({
     <div
       ref={ref}
       className={classNames(
-        "w-full border-l border-gray-900 h-full relative z-0 flex items-center justify-center",
+        "w-full border-l border-border h-full relative z-0 flex items-center justify-center",
         {
           "lg:p-4": currentTab !== "preview" && mode === "ui",
           "max-lg:h-0": currentTab === "chat",
@@ -401,16 +399,7 @@ export const Preview = ({
         }
       }}
     >
-      {mode === "ui" && (
-        <GridPattern
-          x={-1}
-          y={-1}
-          strokeDasharray={"4 2"}
-          className={cn(
-            "[mask-image:radial-gradient(900px_circle_at_center,white,transparent)]"
-          )}
-        />
-      )}
+
       
       {/* UI模式的元素选择指示器 */}
       {mode === "ui" && !isAiWorking && hoveredElement && selectedElementForUI && (
@@ -443,7 +432,7 @@ export const Preview = ({
       
       {/* PPT模式的快捷键提示 */}
       {mode === "ppt" && showShortcuts && isEditMode && (
-        <div className="absolute bottom-16 lg:bottom-20 right-3 lg:right-5 bg-gray-800 text-white text-xs px-3 py-2 rounded-md z-20 max-w-xs">
+        <div className="absolute bottom-16 lg:bottom-20 right-3 lg:right-5 bg-popover text-popover-foreground text-xs px-3 py-2 rounded-md z-20 max-w-xs">
           <div className="font-semibold mb-2">快捷键:</div>
           <div className="grid grid-cols-1 gap-1">
             <div>Ctrl+B: 加粗</div>
@@ -459,13 +448,13 @@ export const Preview = ({
         ref={iframeRef}
         title="output"
         className={classNames(
-          "w-full select-none transition-all duration-200 bg-black h-full",
+          "w-full select-none transition-all duration-200 bg-background h-full",
           {
             "pointer-events-none": isResizing || isAiWorking,
             "cursor-text": mode === "ppt" && isEditMode && !isResizing && !isAiWorking,
-            "lg:max-w-md lg:mx-auto lg:!rounded-[42px] lg:border-[8px] lg:border-neutral-700 lg:shadow-2xl lg:h-[80dvh] lg:max-h-[996px]":
+            "lg:max-w-md lg:mx-auto lg:!rounded-[42px] lg:border-[8px] lg:border-border lg:shadow-2xl lg:h-[80dvh] lg:max-h-[996px]":
               device === "mobile" && mode === "ui",
-            "lg:border-[8px] lg:border-neutral-700 lg:shadow-2xl lg:rounded-[24px]":
+            "lg:border-[8px] lg:border-border lg:shadow-2xl lg:rounded-[24px]":
               currentTab !== "preview" && device === "desktop" && mode === "ui",
           }
         )}
@@ -481,10 +470,10 @@ export const Preview = ({
         <div className="absolute bottom-3 lg:bottom-5 right-3 lg:right-5 flex gap-2 z-20">
           <button
             className={classNames(
-              "shadow-md text-white text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border transition-all duration-100 cursor-pointer",
+              "shadow-md text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border transition-all duration-100 cursor-pointer",
               {
-                "bg-blue-600 border-blue-500 hover:bg-blue-700": isEditMode,
-                "bg-gray-950 border-gray-900 hover:brightness-150": !isEditMode,
+                "bg-blue-600 border-blue-500 hover:bg-blue-700 text-white": isEditMode,
+                "bg-card border-border hover:brightness-150 text-card-foreground": !isEditMode,
               }
             )}
             onClick={toggleEditMode}
@@ -495,7 +484,7 @@ export const Preview = ({
           
           {isEditMode && (
             <button
-              className="bg-gray-800 shadow-md text-white text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border border-gray-700 hover:bg-gray-700 transition-all duration-100 cursor-pointer"
+              className="bg-secondary shadow-md text-secondary-foreground text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border border-border hover:bg-secondary/80 transition-all duration-100 cursor-pointer"
               onClick={() => setShowShortcuts(!showShortcuts)}
               title="显示快捷键"
             >
@@ -505,7 +494,7 @@ export const Preview = ({
           )}
           
           <button
-            className="bg-gray-950 shadow-md text-white text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border border-gray-900 hover:brightness-150 transition-all duration-100 cursor-pointer"
+            className="bg-card shadow-md text-card-foreground text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border border-border hover:brightness-150 transition-all duration-100 cursor-pointer"
             onClick={handleRefreshIframe}
           >
             <TbReload />

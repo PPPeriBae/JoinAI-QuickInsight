@@ -103,8 +103,9 @@ class AIGenerateRequest(BaseModel):
     prompt: str
     redesignMarkdown: Optional[str] = None
     html: Optional[str] = None
-    mode: str = "website"  # "website" 或 "ppt"
+    mode: str = "ui"  # "ui" 或 "ppt"
     model: str = "deepseek-chat"
+    conversation_history: Optional[list] = None
 
 
 class AIEditRequest(BaseModel):
@@ -113,7 +114,7 @@ class AIEditRequest(BaseModel):
     html: str
     previousPrompt: Optional[str] = None
     selectedElementHtml: Optional[str] = None
-    mode: str = "website"  # "website" 或 "ppt"
+    mode: str = "ui"  # "ui" 或 "ppt"
     model: str = "deepseek-chat"
 
 
