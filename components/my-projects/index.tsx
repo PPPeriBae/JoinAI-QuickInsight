@@ -4,21 +4,19 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { useUser } from "@/hooks/useUser";
+import { useProjects } from "@/hooks/useProjects";
 import { Project } from "@/types";
 import { redirect } from "next/navigation";
 import { ProjectCard } from "./project-card";
 import { LoadProject } from "./load-project";
 
-export function MyProjects({
-  projects: initialProjects,
-}: {
-  projects: Project[];
-}) {
+export function MyProjects() {
   const { user } = useUser();
+  const { projects, setProjects } = useProjects();
+
   if (!user) {
     redirect("/");
   }
-  const [projects, setProjects] = useState<Project[]>(initialProjects || []);
   return (
     <>
       <section className="max-w-[86rem] py-12 px-4 mx-auto">
