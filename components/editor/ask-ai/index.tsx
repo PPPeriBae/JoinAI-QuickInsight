@@ -462,7 +462,7 @@ export function AskAI({
         </div>
         <div className="flex items-center justify-between gap-2 px-4 pb-3">
           <div className="flex-1 flex items-center justify-start gap-1.5">
-            <ReImagine onRedesign={(md) => callAi(md)} />
+            {/* <ReImagine onRedesign={(md) => callAi(md)} /> */}
             {/* {!isSameHtml && ( */}
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -509,6 +509,7 @@ export function AskAI({
               size="iconXs"
               disabled={isAiWorking || !prompt.trim()}
               onClick={() => callAi()}
+              className="bg-black text-white hover:bg-black/50 dark:bg-white dark:text-black dark:hover:bg-white/90"
             >
               <ArrowUp className="size-4" />
             </Button>
