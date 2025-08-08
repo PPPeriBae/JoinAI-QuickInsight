@@ -42,16 +42,13 @@ log_success "前端代码挂载检查通过"
 # 进入工作目录
 cd /app
 
-# 确保 TARGETARCH 环境变量存在，默认 amd64
-TARGETARCH=${TARGETARCH:-amd64}
-
-# 检查 package-lock.json 并设置安装命令，带架构参数
+# 检查package.json和package-lock.json
 if [ ! -f "package-lock.json" ]; then
     log_warning "package-lock.json不存在，将使用npm install"
-    INSTALL_CMD="npm install --no-audit --no-fund --arch=${TARGETARCH} --platform=linux --include=optional"
+    INSTALL_CMD="npm install --no-audit --no-fund"
 else
     log_info "使用package-lock.json进行精确安装"
-    INSTALL_CMD="npm ci --no-audit --no-fund --arch=${TARGETARCH} --platform=linux --include=optional"
+    INSTALL_CMD="npm ci --no-audit --no-fund"
 fi
 
 # 动态安装前端依赖

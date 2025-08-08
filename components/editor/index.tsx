@@ -60,7 +60,7 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
       return;
     }
     if (
-      window.confirm("确定要重置页面吗？")
+      window.confirm("切换模式后将重置页面，确定继续吗？")
     ) {
       setHtml(defaultHTML);
       removeHtmlStorage();
@@ -72,24 +72,10 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
 
   // 包装mode切换，切换时重置
   const handleModeChange = (newMode: "ui" | "ppt") => {
-    window.alert("PPT 助手加速上线中，敬请期待")
-    // PPT 助手：待上线
-    // if (mode !== newMode) {
-    //   if (isAiWorking) {
-    //     toast.warning("正在等待 AI 生成完成");
-    //     return;
-    //   }
-    //   if (
-    //     window.confirm("切换模式将重置页面，确定继续吗？")
-    //   ) {
-    //     setHtml(defaultHTML);
-    //     removeHtmlStorage();
-    //     editorRef.current?.revealLine(
-    //       editorRef.current?.getModel()?.getLineCount() ?? 0
-    //     );
-    //     setMode(newMode);
-    //   }
-    // }
+    if (mode !== newMode) {
+      handleReset();
+      setMode(newMode);
+    }
   };
 
   /**

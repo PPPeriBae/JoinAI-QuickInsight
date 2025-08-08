@@ -6,7 +6,6 @@ import logging
 import time
 from datetime import datetime, timezone
 from urllib.parse import urlparse
-import requests
 from openai import AsyncOpenAI
 import uuid
 import os
@@ -130,7 +129,7 @@ def get_provider_config(model_value: str = "deepseek-chat") -> dict:
     if not config:
         # 使用默认配置
         print(f"Model {model_value} not found, using default deepseek")
-        config = models["Deepseek-V3"]
+        config = models["DeepSeek-V3"]
     
     return config
 
@@ -150,20 +149,35 @@ def create_openai_client(model_value: str = "Deepseek-V3") -> AsyncOpenAI:
     return client
 
 
+async def test_client():
+    """测试客户端连接"""
+    try:
+        model_value = "DeepSeek-V3"
+        client = create_openai_client(model_value)
+
+        print("正在测试API连接...")
+        response = await client.chat.completions.create(
+            model="DeepSeek-V3",
+            messages=[
+                {"role": "user", "content": "你好"},
+            ],
+            stream=False
+        )
+
+        print("✅ API调用成功!")
+        print(f"响应内容: {response}")
+        return response
+
+    except Exception as e:
+        print(f"❌ API调用失败: {str(e)}")
+        return None
+
 if __name__ == "__main__":
+    import asyncio
 
     a = os.getenv("DEEPSEEK_V3_BASE_URL", "")
-    print(a)
+    print(f"环境变量 DEEPSEEK_V3_BASE_URL: {a}")
 
-    model_value = "DeepSeek-V3"
-    client = create_openai_client(model_value)
-
-    response = client.chat.completions.create(
-        model="DeepSeek-V3",
-        messages=[
-            {"role": "user", "content": "你好"},
-            ],
-        stream=False
-    )
-    print(response)
+    # 运行异步测试
+    asyncio.run(test_client())
 
