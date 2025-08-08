@@ -4,11 +4,15 @@ import { Model } from "../types";
 export const PROVIDERS = {
   deepseek: {
     name: "DeepSeek V3",
-    max_tokens: 8192,
+    max_tokens: 16384,
   },
   qwen_coder: {
     name: "Qwen3 Coder", 
-    max_tokens: 8192,
+    max_tokens: 16384,
+  },
+  qwen3_235B: {
+    name: "Qwen3 235B", 
+    max_tokens: 16384,
   },
 };
 
@@ -26,12 +30,12 @@ export const MODELS: Model[] = [
   //   providers: ["local"],
   //   autoProvider: "local",
   // },
-  // {
-  //   value: "qwen3_coder",
-  //   label: "Qwen3 Coder",
-  //   providers: ["local"],
-  //   autoProvider: "local",
-  // },
+  {
+    value: "qwen3_coder",
+    label: "Qwen3 Coder",
+    providers: ["local"],
+    autoProvider: "local",
+  },
   {
     value: "Qwen3-235B_sort1",
     label: "Qwen3 235B",

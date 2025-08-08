@@ -128,7 +128,7 @@ async def edit_ai(request: AIEditRequest):
 
 原始代码：
 ```
-{request.content}
+{request.html}
 ```
 
 请提供编辑后的完整代码，保持原有的结构和风格。
@@ -146,35 +146,48 @@ async def edit_ai(request: AIEditRequest):
             messages=messages,
             stream=True,
             temperature=0.3,
-            max_tokens=4000
+            max_tokens=16384
         )
 
-        async def generate_stream():
-            try:
-                async for chunk in response:
-                    if chunk.choices[0].delta.content:
-                        content = chunk.choices[0].delta.content
-                        yield f"data: {json.dumps({'content': content})}\n\n"
+        full_content = ""
+        
+        # 读取流式数据
+        async for part in response:
+            chunk = part.choices[0].delta.content
+            if chunk:
+                full_content += chunk
 
-                yield f"data: {json.dumps({'done': True})}\n\n"
-
-            except Exception as e:
-                logger.error(f"[ASK-AI] Edit stream error: {str(e)}")
-                yield f"data: {json.dumps({'error': str(e)})}\n\n"
-
-        return StreamingResponse(
-            generate_stream(),
-            media_type="text/event-stream",
-            headers={
-                "Cache-Control": "no-cache",
-                "Connection": "keep-alive",
-                "Access-Control-Allow-Origin": "*",
+        if not full_content:
+            raise HTTPException(
+                status_code=400,
+                detail={"ok": False, "message": "No content returned from the model"}
+            )
+        
+        # 解析替换内容
+        updated_html, updated_lines = apply_replacements(full_content, request.html)
+        
+        return {
+            "ok": True,
+            "html": updated_html,
+            "updatedLines": updated_lines,
+        }
+        
+    except Exception as error:
+        if "exceeded your monthly included credits" in str(error) or "insufficient quota" in str(error):
+            raise HTTPException(
+                status_code=402,
+                detail={
+                    "ok": False,
+                    "openProModal": True,
+                    "message": str(error),
+                }
+            )
+        raise HTTPException(
+            status_code=500,
+            detail={
+                "ok": False,
+                "openSelectProvider": True,
+                "message": str(error) or "An error occurred while processing your request.",
             }
         )
-
-    except Exception as e:
-        logger.error(f"[ASK-AI] Edit error: {str(e)}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"AI编辑失败: {str(e)}"
-        )
+        

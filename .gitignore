@@ -64,6 +64,8 @@ scripts/verify-*.sh
 scripts/fix-*.sh
 scripts/network-*.sh
 _archived/
+test/
+scripts/
 backend/venv/
 backend/app/__pycache__/
 backend/app/routers/__pycache__/

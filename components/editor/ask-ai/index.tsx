@@ -470,7 +470,13 @@ export function AskAI({
                     size="xs"
                     variant={isEditableModeEnabled ? "default" : "outline"}
                     onClick={() => {
-                      setIsEditableModeEnabled?.(!isEditableModeEnabled);
+                      const newEditableMode = !isEditableModeEnabled;
+                      setIsEditableModeEnabled?.(newEditableMode);
+
+                      //新增逻辑：开启编辑模式时，自动勾选局部修改模式
+                      if (newEditableMode) {
+                        setIsFollowUp(true);
+                      }
                     }}
                     className={classNames("h-[28px]", {
                       "!text-muted-foreground hover:!text-foreground !border-border !hover:!border-ring":
@@ -531,14 +537,23 @@ export function AskAI({
                 id="diff-patch-checkbox"
                 className="bg-white dark:bg-input/30 border border-gray-400 dark:border-input data-[state=checked]:bg-black dark:data-[state=checked]:bg-primary data-[state=checked]:border-black dark:data-[state=checked]:border-primary data-[state=checked]:text-white dark:data-[state=checked]:text-primary-foreground hover:border-gray-500 dark:hover:border-input focus-visible:border-black dark:focus-visible:border-ring"
                 checked={isFollowUp}
+                disabled={isEditableModeEnabled} //新增：编辑模式开启时禁用手动操作
                 onCheckedChange={(e) => {
-                  if (e === true && !isSameHtml && selectedModel?.isThinker) {
+                  //新增逻辑：只有在编辑模式关闭时才允许手动操作
+                  if (!isEditableModeEnabled) {
+                    if (e === true && !isSameHtml && selectedModel?.isThinker) {
                     setModel(MODELS[0].value);
                   }
                   setIsFollowUp(e === true);
+                  }
                 }}
               />
               局部修改模式
+              {isEditableModeEnabled && (
+                <span className="text-xs text-muted-foreground">
+                  (编辑模式开启时自动启用)
+                </span>
+              )}
             </label>
             <FollowUpTooltip />
           </div>
