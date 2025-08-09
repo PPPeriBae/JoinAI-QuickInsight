@@ -101,7 +101,7 @@ start_backend() {
     docker run -d \
         --name ${BACKEND_CONTAINER} \
         --network ${NETWORK_NAME} \
-        -p 8000:8000 \
+        -p 8079:8000 \
         -p 27017:27017 \
         -e SERVICE_MODE=backend \
         -e MONGODB_URI=mongodb://localhost:27017/joinai-vibe-coding \
@@ -134,8 +134,8 @@ start_frontend() {
         -e SERVICE_MODE=frontend \
         -e NODE_ENV=production \
         -e PORT=3010 \
-        -e NEXT_PUBLIC_API_URL=http://localhost:8000 \
-        -e NEXT_PUBLIC_API_BASE_URL=http://localhost:8000 \
+        -e NEXT_PUBLIC_API_URL=http://localhost:8079 \
+        -e NEXT_PUBLIC_API_BASE_URL=http://localhost:8079 \
         -e NEXT_TELEMETRY_DISABLED=1 \
         -v $(pwd):/app \
         -v joinai-frontend-cache:/app/.next \
@@ -160,8 +160,8 @@ start_services() {
     log_success "🎉 所有服务启动完成！"
     log_info "📋 服务信息："
     log_info "   - 前端地址: http://localhost:3010"
-    log_info "   - 后端API: http://localhost:8000"
-    log_info "   - API文档: http://localhost:8000/docs"
+    log_info "   - 后端API: http://localhost:8079"
+    log_info "   - API文档: http://localhost:8079/docs"
     log_info "   - MongoDB: localhost:27017"
 }
 
