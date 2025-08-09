@@ -68,34 +68,12 @@ if [ -d "node_modules" ]; then
 fi
 
 # 执行依赖安装
-if [ "$SKIP_INSTALL" != "true" ]; then
-    log_info "执行命令: $INSTALL_CMD"
-
-    # 设置npm配置以提高安装成功率
-    npm config set fund false
-    npm config set audit false
-
-    $INSTALL_CMD
-
-    if [ $? -eq 0 ]; then
-        log_success "前端依赖安装完成"
-    else
-        log_error "前端依赖安装失败，尝试清理缓存后重试..."
-        npm cache clean --force
-        rm -rf node_modules package-lock.json
-
-        log_info "重新执行: npm install --no-audit --no-fund"
-        npm install --no-audit --no-fund
-
-        if [ $? -eq 0 ]; then
-            log_success "前端依赖重新安装完成"
-        else
-            log_error "前端依赖安装失败，请检查package.json"
-            log_info "当前目录内容:"
-            ls -la
-            exit 1
-        fi
-    fi
+# 检查预安装的依赖
+if [ -d "node_modules/next" ] && [ -d "node_modules/typescript" ] && [ -d "node_modules/react" ]; then
+    log_success "使用预安装的前端依赖"
+else
+    log_error "预安装的依赖缺失，请重新构建镜像"
+    exit 1
 fi
 
 log_success "前端依赖准备完成"

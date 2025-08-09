@@ -61,28 +61,12 @@ source /app/venv/bin/activate
 REQUIREMENTS_FILE="/app/backend/requirements.txt"
 INSTALLED_PACKAGES=$(/app/venv/bin/pip list --format=freeze)
 
-# 简单检查关键包是否存在
-if echo "$INSTALLED_PACKAGES" | grep -q "fastapi" && echo "$INSTALLED_PACKAGES" | grep -q "uvicorn"; then
-    log_info "关键依赖已存在，检查版本一致性..."
-
-    # 尝试安装以确保版本一致
-    /app/venv/bin/pip install -r "$REQUIREMENTS_FILE" --quiet
-    if [ $? -eq 0 ]; then
-        log_success "后端依赖版本检查完成"
-    else
-        log_warning "依赖版本检查失败，重新安装..."
-        /app/venv/bin/pip install -r "$REQUIREMENTS_FILE"
-    fi
+# 检查预安装的Python依赖
+if /app/venv/bin/python -c "import fastapi, uvicorn, motor, pymongo" 2>/dev/null; then
+    log_success "使用预安装的Python依赖"
 else
-    log_info "安装后端依赖..."
-    /app/venv/bin/pip install -r "$REQUIREMENTS_FILE"
-
-    if [ $? -eq 0 ]; then
-        log_success "后端依赖安装完成"
-    else
-        log_error "后端依赖安装失败"
-        exit 1
-    fi
+    log_error "预安装的Python依赖缺失，请重新构建镜像"
+    exit 1
 fi
 
 # 激活虚拟环境
