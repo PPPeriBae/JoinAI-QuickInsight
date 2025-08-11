@@ -90,10 +90,10 @@ chown -R mongodb:mongodb /data/db /app/logs
 chmod 755 /data/db
 
 # 设置环境变量
-export MONGODB_URI=${MONGODB_URI:-mongodb://localhost:27017/joinai-vibe-coding}
+export MONGODB_URI=${MONGODB_URI:-mongodb://localhost:${MONGODB_PORT:-27017}/joinai-vibe-coding}
 export SESSION_EXPIRE_DAYS=${SESSION_EXPIRE_DAYS:-7}
-export HOST=${HOST:-0.0.0.0}
-export PORT=${PORT:-8000}
+export HOST=${HOST:-${BACKEND_HOST:-0.0.0.0}}
+export PORT=${PORT:-${BACKEND_PORT:-8079}}
 export DEBUG=${DEBUG:-true}
 export PYTHONPATH="/app/backend"
 

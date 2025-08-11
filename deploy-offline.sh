@@ -4,6 +4,18 @@
 
 set -e
 
+# 加载环境变量
+if [ -f .env ]; then
+    export $(grep -v '^#' .env | xargs)
+    echo "✅ 已加载 .env 配置文件"
+else
+    echo "⚠️  未找到 .env 文件，使用默认配置"
+    # 设置默认值
+    export BACKEND_PORT=8079
+    export FRONTEND_PORT=3010
+    export MONGODB_PORT=27017
+fi
+
 # 颜色输出函数
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -29,7 +41,7 @@ log_error() {
 
 # 配置变量
 IMAGE_NAME="joinai-offline"
-IMAGE_TAG="latest"
+IMAGE_TAG="arm64-v3"
 FRONTEND_CONTAINER="joinai-v5-frontend-offline"
 BACKEND_CONTAINER="joinai-v5-backend-offline"
 NETWORK_NAME="joinai-v5-network-offline"
@@ -101,17 +113,17 @@ start_backend() {
     docker run -d \
         --name ${BACKEND_CONTAINER} \
         --network ${NETWORK_NAME} \
-        -p 8079:8000 \
-        -p 27017:27017 \
+        -p ${BACKEND_PORT}:${BACKEND_PORT} \
+        -p ${MONGODB_PORT}:${MONGODB_PORT} \
         -e SERVICE_MODE=backend \
-        -e MONGODB_URI=mongodb://localhost:27017/joinai-vibe-coding \
-        -e HOST=0.0.0.0 \
-        -e PORT=8000 \
-        -e DEBUG=true \
+        -e MONGODB_URI=${MONGODB_URI:-mongodb://localhost:${MONGODB_PORT}/joinai-vibe-coding} \
+        -e HOST=${BACKEND_HOST:-0.0.0.0} \
+        -e PORT=${BACKEND_PORT} \
+        -e DEBUG=${DEBUG:-true} \
         --env-file .env \
         -v $(pwd)/backend:/app/backend \
-        -v joinai-mongodb-data:/data/db \
-        -v joinai-backend-logs:/app/logs \
+        -v $(pwd)/data/db:/data/db \
+        -v $(pwd)/data/logs:/app/logs \
         --restart unless-stopped \
         ${IMAGE_NAME}:${IMAGE_TAG}
     
@@ -127,17 +139,53 @@ start_frontend() {
     docker rm ${FRONTEND_CONTAINER} 2>/dev/null || true
     
     # 启动前端容器（优化挂载配置）
+    # docker run -d \
+    #     --name ${FRONTEND_CONTAINER} \
+    #     --network ${NETWORK_NAME} \
+    #     -p 3010:3010 \
+    #     -e SERVICE_MODE=frontend \
+    #     -e NODE_ENV=production \
+    #     -e PORT=3010 \
+    #     -e NEXT_PUBLIC_API_URL=http://localhost:8079 \
+    #     -e NEXT_PUBLIC_API_BASE_URL=http://localhost:8079 \
+    #     -e NEXT_TELEMETRY_DISABLED=1 \
+    #     -v $(pwd):/app \
+    #     # -v $(pwd)/components:/app/components \
+    #     # -v $(pwd)/hooks:/app/hooks \
+    #     # -v $(pwd)/types:/app/types \
+    #     # -v $(pwd)/middleware.ts:/app/middleware.ts \
+    #     # -v $(pwd)/pages:/app/pages \
+    #     # -v $(pwd)/assets:/app/assets \
+    #     # -v $(pwd)/lib:/app/lib \
+    #     # -v $(pwd)/app:/app/app \
+    #     # -v $(pwd)/public:/app/public \
+    #     # -v $(pwd)/styles:/app/styles \
+    #     # -v $(pwd)/next.config.ts:/app/next.config.ts \
+    #     # -v $(pwd)/package.json:/app/package.json \
+    #     # -v $(pwd)/package-lock.json:/app/package-lock.json \
+    #     # -v $(pwd)/tailwind.config.ts:/app/tailwind.config.ts \
+    #     # -v $(pwd)/tsconfig.json:/app/tsconfig.json \
+    #     # -v $(pwd)/postcss.config.js:/app/postcss.config.js \
+    #     # -v $(pwd)/app/globals.css:/app/app/globals.css \
+    #     # -v $(pwd)/postcss.config.js:/app/postcss.config.js \
+    #     # -v $(pwd)/eslint.config.js:/app/eslint.config.js \
+    #     -v /app/node_modules \
+    #     -v joinai-frontend-cache:/app/.next \
+    #     --restart unless-stopped \
+    #     ${IMAGE_NAME}:${IMAGE_TAG}
+
     docker run -d \
         --name ${FRONTEND_CONTAINER} \
         --network ${NETWORK_NAME} \
-        -p 3010:3010 \
+        -p ${FRONTEND_PORT}:${FRONTEND_PORT} \
         -e SERVICE_MODE=frontend \
-        -e NODE_ENV=production \
-        -e PORT=3010 \
-        -e NEXT_PUBLIC_API_URL=http://localhost:8079 \
-        -e NEXT_PUBLIC_API_BASE_URL=http://localhost:8079 \
-        -e NEXT_TELEMETRY_DISABLED=1 \
+        -e NODE_ENV=${NODE_ENV:-production} \
+        -e PORT=${FRONTEND_PORT} \
+        -e NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-http://localhost:${BACKEND_PORT}} \
+        -e NEXT_PUBLIC_API_BASE_URL=${NEXT_PUBLIC_API_BASE_URL:-http://localhost:${BACKEND_PORT}} \
+        -e NEXT_TELEMETRY_DISABLED=${NEXT_TELEMETRY_DISABLED:-1} \
         -v $(pwd):/app \
+        -v /app/node_modules \
         -v joinai-frontend-cache:/app/.next \
         --restart unless-stopped \
         ${IMAGE_NAME}:${IMAGE_TAG}
@@ -159,10 +207,10 @@ start_services() {
     
     log_success "🎉 所有服务启动完成！"
     log_info "📋 服务信息："
-    log_info "   - 前端地址: http://localhost:3010"
-    log_info "   - 后端API: http://localhost:8079"
-    log_info "   - API文档: http://localhost:8079/docs"
-    log_info "   - MongoDB: localhost:27017"
+    log_info "   - 前端地址: http://localhost:${FRONTEND_PORT}"
+    log_info "   - 后端API: http://localhost:${BACKEND_PORT}"
+    log_info "   - API文档: http://localhost:${BACKEND_PORT}/docs"
+    log_info "   - MongoDB: localhost:${MONGODB_PORT}"
 }
 
 # 停止所有服务

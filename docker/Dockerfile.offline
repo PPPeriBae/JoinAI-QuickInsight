@@ -1,6 +1,6 @@
 # JoinAI Vibe Coding v5.0 - 离线部署专用镜像
 # 预装所有前后端依赖，适用于离线生产环境
-FROM ubuntu:22.04
+FROM ubuntu:22.04-arm64
 
 # 设置环境变量
 ENV DEBIAN_FRONTEND=noninteractive
@@ -32,6 +32,8 @@ RUN apt-get update && apt-get install -y \
 RUN apt-get update && apt-get install -y \
     build-essential \
     software-properties-common \
+    libvips-dev \
+    pkg-config \
     && rm -rf /var/lib/apt/lists/*
 
 # 安装Node.js
@@ -70,9 +72,24 @@ RUN python3.11 -m venv /app/venv \
 # 预安装依赖（离线环境支持）
 # ================================
 
+# 在npm安装之前添加
+# ENV SHARP_IGNORE_GLOBAL_LIBVIPS=1
+# ENV npm_config_sharp_binary_host="https://npmmirror.com/mirrors/sharp"
+# ENV npm_config_sharp_libvips_binary_host="https://npmmirror.com/mirrors/sharp-libvips"
+# # 在npm安装之前添加（第75行之后）
+# # 安装Chrome浏览器
+# RUN wget -q -O - https://dl.google.com/linux/linux_signing_key.pub | apt-key add - \
+#     && echo "deb [arch=amd64] http://dl.google.com/linux/chrome/deb/ stable main" > /etc/apt/sources.list.d/google-chrome.list \
+#     && apt-get update \
+#     && apt-get install -y google-chrome-stable \
+#     && rm -rf /var/lib/apt/lists/*
+
+# # 设置Puppeteer使用系统Chrome
+# ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/google-chrome
+
 # 预安装前端依赖
 COPY package.json package-lock.json /app/
-RUN cd /app && npm ci --no-audit --no-fund --only=production \
+RUN cd /app && npm ci --no-audit --no-fund \
     && npm cache clean --force \
     && rm package.json package-lock.json
 
@@ -113,7 +130,7 @@ ENV PYTHONPATH="/app/backend"
 ENV PATH="/app/venv/bin:$PATH"
 
 # 暴露端口
-EXPOSE 3010 8000 27017
+EXPOSE 3010 8079 27017
 
 # 健康检查
 HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \

@@ -49,7 +49,7 @@ app.add_middleware(ErrorHandlingMiddleware)
 app.add_middleware(LoggingMiddleware)
 
 
-@app.get("/")
+@app.get("/agentV2/general-agent/vibe-coding/backend")
 async def root():
     """根路径"""
     return {
@@ -59,7 +59,7 @@ async def root():
     }
 
 
-@app.get("/health")
+@app.get("/agentV2/general-agent/vibe-coding/backend/health")
 async def health_check():
     """健康检查"""
     return {
@@ -72,9 +72,10 @@ async def health_check():
 from app.routers import projects, ai, admin
 
 # 注册路由
-app.include_router(projects.router, prefix="/api/projects", tags=["项目"])
-app.include_router(ai.router, prefix="/api/ai", tags=["AI生成"])
-app.include_router(admin.router, prefix="/api/admin", tags=["管理员"])
+# 修改后
+app.include_router(projects.router, prefix="/agentV2/general-agent/vibe-coding/backend/api/projects", tags=["项目"])
+app.include_router(ai.router, prefix="/agentV2/general-agent/vibe-coding/backend/api/ai", tags=["AI生成"])
+app.include_router(admin.router, prefix="/agentV2/general-agent/vibe-coding/backend/api/admin", tags=["管理员"])
 
 
 if __name__ == "__main__":

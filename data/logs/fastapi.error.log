@@ -1,0 +1,214 @@
+INFO:     Will watch for changes in these directories: ['/app/backend']
+INFO:     Uvicorn running on http://0.0.0.0:8079 (Press CTRL+C to quit)
+INFO:     Started reloader process [29] using WatchFiles
+INFO:     Started server process [38]
+INFO:     Waiting for application startup.
+INFO:app.scheduler:数据清理调度器已启动
+INFO:     Application startup complete.
+INFO:app.middleware:Request: OPTIONS http://localhost:8079/api/ai/ask-ai
+INFO:app.middleware:Response: 200 - 0.010s
+INFO:app.middleware:Request: POST http://localhost:8079/api/ai/ask-ai
+INFO:app.routers.ai:[ASK-AI] Received request: prompt='帮我写个登录界面', mode='ui'
+INFO:app.routers.juzhi_llm_api:[ASK-AI] Using provider: Qwen3 Coder, baseUrl: http://172.16.251.142:9060/openapi/flames/api/v1/openai/chat, model: qwen3_coder, api_key: 545813E08FD8419E87AC, api_secret: 17702C85E1AD4124A96365ED43DC5501, model_id: 95fbc1f8-fc4a-44ec-a591-3a2149de8942
+INFO:app.routers.ai:[ASK-AI][POST] mode: ui
+INFO:app.routers.ai:[ASK-AI][POST] prompt: 帮我写个登录界面...
+INFO:app.routers.ai:[ASK-AI][POST] using model: qwen3_coder
+INFO:app.middleware:Response: 200 - 0.127s
+INFO:httpx:HTTP Request: POST http://172.16.251.142:9060/openapi/flames/api/v1/openai/chat/chat/completions "HTTP/1.1 200 OK"
+WARNING:  WatchFiles detected changes in 'app/main.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:app.scheduler:数据清理调度器已停止
+INFO:     Application shutdown complete.
+INFO:     Finished server process [38]
+WARNING:  WatchFiles detected changes in 'app/main.py'. Reloading...
+INFO:     Started server process [319]
+INFO:     Waiting for application startup.
+INFO:app.scheduler:数据清理调度器已启动
+INFO:     Application startup complete.
+WARNING:  WatchFiles detected changes in 'app/main.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:app.scheduler:数据清理调度器已停止
+INFO:     Application shutdown complete.
+INFO:     Finished server process [319]
+WARNING:  WatchFiles detected changes in 'app/main.py'. Reloading...
+INFO:     Started server process [346]
+INFO:     Waiting for application startup.
+INFO:app.scheduler:数据清理调度器已启动
+INFO:     Application startup complete.
+WARNING:  WatchFiles detected changes in 'app/main.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:app.scheduler:数据清理调度器已停止
+INFO:     Application shutdown complete.
+INFO:     Finished server process [346]
+WARNING:  WatchFiles detected changes in 'app/main.py'. Reloading...
+INFO:     Started server process [365]
+INFO:     Waiting for application startup.
+INFO:app.scheduler:数据清理调度器已启动
+INFO:     Application startup complete.
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:app.scheduler:数据清理调度器已停止
+INFO:     Will watch for changes in these directories: ['/app/backend']
+INFO:     Uvicorn running on http://0.0.0.0:8079 (Press CTRL+C to quit)
+INFO:     Started reloader process [29] using WatchFiles
+INFO:     Started server process [38]
+INFO:     Waiting for application startup.
+INFO:app.scheduler:数据清理调度器已启动
+INFO:     Application startup complete.
+INFO:app.middleware:Request: OPTIONS http://localhost:8079/agentV2/general-agent/vibe-coding/backend/api/ai/ask-ai
+INFO:app.middleware:Response: 200 - 0.008s
+INFO:app.middleware:Request: POST http://localhost:8079/agentV2/general-agent/vibe-coding/backend/api/ai/ask-ai
+INFO:app.routers.ai:[ASK-AI] Received request: prompt='帮我写个登录界面', mode='ui'
+INFO:app.routers.juzhi_llm_api:[ASK-AI] Using provider: DeepSeek V3, baseUrl: http://172.16.251.142:9060/openapi/flames/api/v1/openai/chat, model: DeepSeek-V3, api_key: BD907C40E98C417EACF1, api_secret: 57AEDFBEBBE94F679BDD0243A638BB67, model_id: c1eab462-b433-4dcf-87eb-83fea974743b
+INFO:app.routers.ai:[ASK-AI][POST] mode: ui
+INFO:app.routers.ai:[ASK-AI][POST] prompt: 帮我写个登录界面...
+INFO:app.routers.ai:[ASK-AI][POST] using model: DeepSeek-V3
+INFO:app.middleware:Response: 200 - 0.118s
+INFO:httpx:HTTP Request: POST http://172.16.251.142:9060/openapi/flames/api/v1/openai/chat/chat/completions "HTTP/1.1 200 OK"
+WARNING:  WatchFiles detected changes in 'app/prompts.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:app.scheduler:数据清理调度器已停止
+INFO:     Application shutdown complete.
+INFO:     Finished server process [38]
+WARNING:  WatchFiles detected changes in 'app/prompts.py'. Reloading...
+INFO:     Started server process [183]
+INFO:     Waiting for application startup.
+INFO:app.scheduler:数据清理调度器已启动
+INFO:     Application startup complete.
+WARNING:  WatchFiles detected changes in 'app/prompts.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:app.scheduler:数据清理调度器已停止
+INFO:     Application shutdown complete.
+INFO:     Finished server process [183]
+INFO:     Started server process [192]
+INFO:     Waiting for application startup.
+INFO:app.scheduler:数据清理调度器已启动
+INFO:     Application startup complete.
+WARNING:  WatchFiles detected changes in 'app/prompts.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:app.scheduler:数据清理调度器已停止
+INFO:     Application shutdown complete.
+INFO:     Finished server process [192]
+INFO:     Started server process [209]
+INFO:     Waiting for application startup.
+INFO:app.scheduler:数据清理调度器已启动
+INFO:     Application startup complete.
+WARNING:  WatchFiles detected changes in 'app/prompts.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:app.scheduler:数据清理调度器已停止
+INFO:     Application shutdown complete.
+INFO:     Finished server process [209]
+INFO:     Started server process [218]
+INFO:     Waiting for application startup.
+INFO:app.scheduler:数据清理调度器已启动
+INFO:     Application startup complete.
+WARNING:  WatchFiles detected changes in 'app/prompts.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:app.scheduler:数据清理调度器已停止
+INFO:     Application shutdown complete.
+INFO:     Finished server process [218]
+INFO:     Started server process [227]
+INFO:     Waiting for application startup.
+INFO:app.scheduler:数据清理调度器已启动
+INFO:     Application startup complete.
+WARNING:  WatchFiles detected changes in 'app/prompts.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:app.scheduler:数据清理调度器已停止
+INFO:     Application shutdown complete.
+INFO:     Finished server process [227]
+WARNING:  WatchFiles detected changes in 'app/prompts.py'. Reloading...
+INFO:     Started server process [245]
+INFO:     Waiting for application startup.
+INFO:app.scheduler:数据清理调度器已启动
+INFO:     Application startup complete.
+WARNING:  WatchFiles detected changes in 'app/prompts.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:app.scheduler:数据清理调度器已停止
+INFO:     Application shutdown complete.
+INFO:     Finished server process [245]
+INFO:     Started server process [262]
+INFO:     Waiting for application startup.
+INFO:app.scheduler:数据清理调度器已启动
+INFO:     Application startup complete.
+WARNING:  WatchFiles detected changes in 'app/prompts.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:app.scheduler:数据清理调度器已停止
+INFO:     Application shutdown complete.
+INFO:     Finished server process [262]
+INFO:     Started server process [271]
+INFO:     Waiting for application startup.
+INFO:app.scheduler:数据清理调度器已启动
+INFO:     Application startup complete.
+WARNING:  WatchFiles detected changes in 'app/prompts.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:app.scheduler:数据清理调度器已停止
+INFO:     Application shutdown complete.
+INFO:     Finished server process [271]
+INFO:     Started server process [280]
+INFO:     Waiting for application startup.
+INFO:app.scheduler:数据清理调度器已启动
+INFO:     Application startup complete.
+WARNING:  WatchFiles detected changes in 'app/prompts.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:app.scheduler:数据清理调度器已停止
+INFO:     Application shutdown complete.
+INFO:     Finished server process [280]
+WARNING:  WatchFiles detected changes in 'app/prompts.py'. Reloading...
+INFO:     Started server process [299]
+INFO:     Waiting for application startup.
+INFO:app.scheduler:数据清理调度器已启动
+INFO:     Application startup complete.
+WARNING:  WatchFiles detected changes in 'app/prompts.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:app.scheduler:数据清理调度器已停止
+INFO:     Application shutdown complete.
+INFO:     Finished server process [299]
+WARNING:  WatchFiles detected changes in 'app/prompts.py'. Reloading...
+INFO:     Started server process [310]
+INFO:     Waiting for application startup.
+INFO:app.scheduler:数据清理调度器已启动
+INFO:     Application startup complete.
+WARNING:  WatchFiles detected changes in 'app/prompts.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:app.scheduler:数据清理调度器已停止
+INFO:     Application shutdown complete.
+INFO:     Finished server process [310]
+WARNING:  WatchFiles detected changes in 'app/prompts.py'. Reloading...
+WARNING:  WatchFiles detected changes in 'app/prompts.py'. Reloading...
+INFO:     Started server process [331]
+INFO:     Waiting for application startup.
+INFO:app.scheduler:数据清理调度器已启动
+INFO:     Application startup complete.
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:app.scheduler:数据清理调度器已停止
+INFO:     Will watch for changes in these directories: ['/app/backend']
+INFO:     Uvicorn running on http://0.0.0.0:8079 (Press CTRL+C to quit)
+INFO:     Started reloader process [28] using WatchFiles
+INFO:     Started server process [37]
+INFO:     Waiting for application startup.
+INFO:app.scheduler:数据清理调度器已启动
+INFO:     Application startup complete.
+INFO:app.middleware:Request: POST http://localhost:8079/agentV2/general-agent/vibe-coding/backend/api/ai/ask-ai
+INFO:app.routers.ai:[ASK-AI] Received request: prompt='帮我写个登录界面', mode='ui'
+INFO:app.routers.juzhi_llm_api:[ASK-AI] Using provider: DeepSeek V3, baseUrl: http://172.16.251.142:9060/openapi/flames/api/v1/openai/chat, model: DeepSeek-V3, api_key: BD907C40E98C417EACF1, api_secret: 57AEDFBEBBE94F679BDD0243A638BB67, model_id: c1eab462-b433-4dcf-87eb-83fea974743b
+INFO:app.routers.ai:[ASK-AI][POST] mode: ui
+INFO:app.routers.ai:[ASK-AI][POST] prompt: 帮我写个登录界面...
+INFO:app.routers.ai:[ASK-AI][POST] using model: DeepSeek-V3
+INFO:app.middleware:Response: 200 - 0.106s
+INFO:httpx:HTTP Request: POST http://172.16.251.142:9060/openapi/flames/api/v1/openai/chat/chat/completions "HTTP/1.1 200 OK"

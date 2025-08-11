@@ -149,7 +149,7 @@ export function AskAI({
         const selectedElementHtml = selectedElement
           ? selectedElement.outerHTML
           : "";
-        const request = await fetch("http://localhost:8000/api/ai/ask-ai", {
+        const request = await fetch("http://localhost:8079/agentV2/general-agent/vibe-coding/backend/api/ai/ask-ai", {
           method: "PUT",
           body: JSON.stringify({
             prompt,
@@ -199,7 +199,7 @@ export function AskAI({
           mode: mode,
           model,
         };
-        const request = await fetch("http://localhost:8000/api/ai/ask-ai", {
+        const request = await fetch("http://localhost:8079/agentV2/general-agent/vibe-coding/backend/api/ai/ask-ai", {
           method: "POST",
           body: JSON.stringify(requestBody),
           headers: {
