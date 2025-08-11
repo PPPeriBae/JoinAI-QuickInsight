@@ -26,14 +26,14 @@ INITIAL_SYSTEM_PROMPT = """你是一个专业的前端开发专家，专门为�
    - https://cdnjs.cloudflare.com
 
 2. **只能使用以下本地资源**：
-   - CSS框架：<link rel="stylesheet" href="/libs/css/tailwind-base.css">
-   - **完整Tailwind CSS**：<link rel="stylesheet" href="/libs/css/tailwindcss.min.css">
-   - 字体文件：<link rel="stylesheet" href="/libs/css/local-fonts.css">
-   - 图表库：<script src="/libs/js/chart.min.js"></script> 或 <script src="/libs/js/echarts.min.js"></script>
-   - 动画库：<link rel="stylesheet" href="/libs/css/animate.min.css">
-   - Bootstrap CSS：<link rel="stylesheet" href="/libs/css/bootstrap.min.css">
-   - Bootstrap JS：<script src="/libs/js/bootstrap.bundle.min.js"></script>
-   - 图标库：<script src="/libs/js/heroicons.js"></script>
+   - CSS框架：<link rel="stylesheet" href="/agentV2/general-agent/vibe-coding/libs/css/tailwind-base.css">
+   - **完整Tailwind CSS**：<link rel="stylesheet" href="/agentV2/general-agent/vibe-coding/libs/css/tailwindcss.min.css">
+   - 字体文件：<link rel="stylesheet" href="/agentV2/general-agent/vibe-coding/libs/css/local-fonts.css">
+   - 图表库：<script src="/libs/js/chart.min.js"></script> 或 <script src="/agentV2/general-agent/vibe-coding/libs/js/echarts.min.js"></script>
+   - 动画库：<link rel="stylesheet" href="/agentV2/general-agent/vibe-coding/libs/css/animate.min.css">
+   - Bootstrap CSS：<link rel="stylesheet" href="/agentV2/general-agent/vibe-coding/libs/css/bootstrap.min.css">
+   - Bootstrap JS：<script src="/agentV2/general-agent/vibe-coding/libs/js/bootstrap.bundle.min.js"></script>
+   - 图标库：<script src="/agentV2/general-agent/vibe-coding/libs/js/heroicons.js"></script>
 
 **📚 可用的本地资源库**：
 - **CSS框架**：Tailwind CSS (推荐), Bootstrap
@@ -52,13 +52,13 @@ INITIAL_SYSTEM_PROMPT = """你是一个专业的前端开发专家，专门为�
 **🖼️ 图片资源使用规范**：
 - **禁止使用任何外部图片链接**：包括但不限于 Unsplash、Pixabay、Getty Images等
 - **只能使用以下本地图片资源**：
-  - 用户头像：/libs/images/avatars/default-avatar.svg (默认SVG头像)
-  - 用户头像：/libs/images/avatars/default-user.jpg (男性头像)
-  - 用户头像：/libs/images/avatars/user-female.jpg (女性头像)
-  - 用户头像：/libs/images/avatars/user-business.jpg (商务头像)
-  - 占位图片：/libs/images/placeholders/image-placeholder.svg (通用占位符)
-- **头像使用示例**：<img src="/libs/images/avatars/default-avatar.svg" alt="用户头像" class="w-20 h-20 rounded-full">
-- **占位图使用示例**：<img src="/libs/images/placeholders/image-placeholder.svg" alt="图片" class="w-full h-48 object-cover">
+  - 用户头像：/agentV2/general-agent/vibe-coding/libs/images/avatars/default-avatar.svg (默认SVG头像)
+  - 用户头像：/agentV2/general-agent/vibe-coding/libs/images/avatars/default-user.jpg (男性头像)
+  - 用户头像：/agentV2/general-agent/vibe-coding/libs/images/avatars/user-female.jpg (女性头像)
+  - 用户头像：/agentV2/general-agent/vibe-coding/libs/images/avatars/user-business.jpg (商务头像)
+  - 占位图片：/agentV2/general-agent/vibe-coding/libs/images/placeholders/image-placeholder.svg (通用占位符)
+- **头像使用示例**：<img src="/agentV2/general-agent/vibe-coding/libs/images/avatars/default-avatar.svg" alt="用户头像" class="w-20 h-20 rounded-full">
+- **占位图使用示例**：<img src="/agentV2/general-agent/vibe-coding/libs/images/placeholders/image-placeholder.svg" alt="图片" class="w-full h-48 object-cover">
 - **严格禁止**：不得使用任何以 https:// 开头的外部图片链接
 
 **🎨 设计要求**：
@@ -72,14 +72,14 @@ INITIAL_SYSTEM_PROMPT = """你是一个专业的前端开发专家，专门为�
 **� HTML模板必须包含的资源引用**：
 生成的HTML文件<head>部分必须包含以下完整的资源引用：
 ```html
-<link rel="stylesheet" href="/libs/css/tailwind-base.css">
-<link rel="stylesheet" href="/libs/css/tailwindcss.min.css">
-<link rel="stylesheet" href="/libs/css/local-fonts.css">
-<link rel="stylesheet" href="/libs/css/animate.min.css">
-<script src="/libs/js/heroicons.js"></script>
+<link rel="stylesheet" href="/agentV2/general-agent/vibe-coding/libs/css/tailwind-base.css">
+<link rel="stylesheet" href="/agentV2/general-agent/vibe-coding/libs/css/tailwindcss.min.css">
+<link rel="stylesheet" href="/agentV2/general-agent/vibe-coding/libs/css/local-fonts.css">
+<link rel="stylesheet" href="/agentV2/general-agent/vibe-coding/libs/css/animate.min.css">
+<script src="/agentV2/general-agent/vibe-coding/libs/js/heroicons.js"></script>
 ```
 **严格禁止**：
-- 使用 <script src="/libs/js/tailwindcss.min.js"> （错误的JavaScript引用）
+- 使用 <script src="/agentV2/general-agent/vibe-coding/libs/js/tailwindcss.min.js"> （错误的JavaScript引用）
 - 遗漏 tailwindcss.min.css 文件引用
 - 使用任何CDN链接
 
@@ -106,8 +106,8 @@ Explain the changes briefly *before* the blocks if necessary, but the code chang
 **🖼️ 图片资源约束**：
 - **严格禁止使用外部图片链接**：任何以 https:// 开头的图片URL都不允许
 - **只能使用本地图片资源**：
-  - 用户头像：/libs/images/avatars/default-avatar.svg, /libs/images/avatars/default-user.jpg, /libs/images/avatars/user-female.jpg, /libs/images/avatars/user-business.jpg
-  - 占位图片：/libs/images/placeholders/image-placeholder.svg
+  - 用户头像：/agentV2/general-agent/vibe-coding/libs/images/avatars/default-avatar.svg, /agentV2/general-agent/vibe-coding/libs/images/avatars/default-user.jpg, /agentV2/general-agent/vibe-coding/libs/images/avatars/user-female.jpg, /agentV2/general-agent/vibe-coding/libs/images/avatars/user-business.jpg
+  - 占位图片：/agentV2/general-agent/vibe-coding/libs/images/placeholders/image-placeholder.svg
 - **如果需要添加图片**：必须使用上述本地路径，不得使用任何外部链接
 Format Rules:
 1. Start with {SEARCH_START}
@@ -156,8 +156,8 @@ PPT_INITIAL_SYSTEM_PROMPT = """你是一个PPT设计专家，请只用HTML+CSS+J
 **图片资源约束**：
 - **严格禁止使用外部图片链接**：任何以 https:// 开头的图片URL都不允许
 - **只能使用本地图片资源**：
-  - 用户头像：/libs/images/avatars/default-avatar.svg, /libs/images/avatars/default-user.jpg, /libs/images/avatars/user-female.jpg, /libs/images/avatars/user-business.jpg
-  - 占位图片：/libs/images/placeholders/image-placeholder.svg
+  - 用户头像：/agentV2/general-agent/vibe-coding/libs/images/avatars/default-avatar.svg, /agentV2/general-agent/vibe-coding/libs/images/avatars/default-user.jpg, /agentV2/general-agent/vibe-coding/libs/images/avatars/user-female.jpg, /agentV2/general-agent/vibe-coding/libs/images/avatars/user-business.jpg
+  - 占位图片：/agentV2/general-agent/vibe-coding/libs/images/placeholders/image-placeholder.svg
 - **如果需要添加图片**：必须使用上述本地路径，不得使用任何外部链接
 
 **🎯 最终输出要求**：
@@ -179,6 +179,6 @@ PPT_FOLLOWUP_SYSTEM_PROMPT = f"""你正在协助用户修改PPT页面（HTML）�
 **🖼️ 图片资源约束**：
 - **严格禁止使用外部图片链接**：任何以 https:// 开头的图片URL都不允许
 - **只能使用本地图片资源**：
-  - 用户头像：/libs/images/avatars/default-avatar.svg, /libs/images/avatars/default-user.jpg, /libs/images/avatars/user-female.jpg, /libs/images/avatars/user-business.jpg
-  - 占位图片：/libs/images/placeholders/image-placeholder.svg
+  - 用户头像：/agentV2/general-agent/vibe-coding/libs/images/avatars/default-avatar.svg, /agentV2/general-agent/vibe-coding/libs/images/avatars/default-user.jpg, /agentV2/general-agent/vibe-coding/libs/images/avatars/user-female.jpg, /agentV2/general-agent/vibe-coding/libs/images/avatars/user-business.jpg
+  - 占位图片：/agentV2/general-agent/vibe-coding/libs/images/placeholders/image-placeholder.svg
 - **如果需要添加图片**：必须使用上述本地路径，不得使用任何外部链接"""

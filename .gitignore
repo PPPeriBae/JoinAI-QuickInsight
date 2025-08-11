@@ -69,3 +69,6 @@ scripts/
 backend/venv/
 backend/app/__pycache__/
 backend/app/routers/__pycache__/
+
+# 数据库和日志文件
+data/

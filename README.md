@@ -32,7 +32,7 @@ cd joinai-vibe-coding
 
 # 3. 访问服务
 # 前端：http://localhost:3010
-# 后端API：http://localhost:8000
+# 后端API：http://localhost:8079
 ```
 
 #### 📋 **详细操作说明**
@@ -49,7 +49,7 @@ cd joinai-vibe-coding
 ```bash
 ./deploy-offline.sh start
 ```
-- 启动前端服务（端口3010）和后端服务（端口8000）
+- 启动前端服务（端口3010）和后端服务（端口8079）
 - 自动创建Docker网络和数据卷
 - 支持代码热更新（通过volume挂载）
 
@@ -74,8 +74,8 @@ cd joinai-vibe-coding
 #### 🔧 **配置说明**
 
 **环境变量配置：**
-- 前端环境变量在 `deploy-offline.sh` 中配置
-- 后端环境变量在 `backend/.env` 中配置
+- 统一配置文件：项目根目录的 `.env` 文件
+- 端口配置：通过环境变量 `BACKEND_PORT`、`FRONTEND_PORT` 等设置
 - 支持自定义API密钥和模型配置
 
 **数据持久化：**
@@ -114,7 +114,7 @@ pip install -r requirements.txt
 python start.py
 ```
 
-默认端口：8000
+默认端口：8079
 
 
 ## 代码结构
@@ -269,7 +269,7 @@ joinai-vibe-coding/
    ```bash
    # 检查端口占用
    lsof -i :3010
-   lsof -i :8000
+   lsof -i :8079
 
    # 停止服务后重新启动
    ./deploy-offline.sh stop

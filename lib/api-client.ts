@@ -5,8 +5,8 @@
 import axios, { AxiosInstance, AxiosResponse } from 'axios';
 
 // API基础URL - 支持前后端分离部署
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000';
-
+// 优先使用环境变量，如果都未设置则使用默认的8079端口
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8079/agentV2/general-agent/vibe-coding/backend';
 // 会话管理
 const getSessionId = (): string => {
   if (typeof window === 'undefined') return '';

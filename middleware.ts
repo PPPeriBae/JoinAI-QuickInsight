@@ -7,6 +7,7 @@ export async function middleware(request: NextRequest) {
   return NextResponse.next({ headers });
 }
 
+// 修改matcher以包含新的路径前缀
 export const config = {
-  matcher: ["/((?!api|_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/agentV2/general-agent/vibe-coding/((?!api|_next/static|_next/image|favicon.ico).*)"],
 };

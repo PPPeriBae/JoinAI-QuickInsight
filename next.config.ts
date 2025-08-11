@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  basePath: '/agentV2/general-agent/vibe-coding',
+  assetPrefix: '/agentV2/general-agent/vibe-coding',
   /* config options here */
   eslint: {
     ignoreDuringBuilds: true,
