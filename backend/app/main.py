@@ -1,3 +1,19 @@
+import logging
+import sys
+
+# 配置日志输出到stdout，确保Docker能捕获
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+    handlers=[
+        logging.StreamHandler(sys.stdout)
+    ]
+)
+
+# 设置所有相关模块的日志级别
+logging.getLogger("app.routers.ai").setLevel(logging.INFO)
+logging.getLogger("uvicorn").setLevel(logging.INFO)
+
 """
 FastAPI主应用
 """

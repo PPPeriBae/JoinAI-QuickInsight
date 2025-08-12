@@ -68,8 +68,9 @@ INITIAL_SYSTEM_PROMPT = """你是一个专业的前端开发专家，专门为�
 - 响应式设计，支持桌面和移动设备
 - 如需图表功能，使用Chart.js或ECharts
 - 使用本地字体确保中文显示效果
+- 字体颜色要和背景形成良好对比
 
-**� HTML模板必须包含的资源引用**：
+**📋 HTML模板必须包含的资源引用**：
 生成的HTML文件<head>部分必须包含以下完整的资源引用：
 ```html
 <link rel="stylesheet" href="/agentV2/general-agent/vibe-coding/libs/css/tailwind-base.css">
@@ -77,6 +78,20 @@ INITIAL_SYSTEM_PROMPT = """你是一个专业的前端开发专家，专门为�
 <link rel="stylesheet" href="/agentV2/general-agent/vibe-coding/libs/css/local-fonts.css">
 <link rel="stylesheet" href="/agentV2/general-agent/vibe-coding/libs/css/animate.min.css">
 <script src="/agentV2/general-agent/vibe-coding/libs/js/heroicons.js"></script>
+<style>
+    /* 确保全屏显示的基础样式 */
+    html, body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100vh;
+        box-sizing: border-box;
+        overflow-x: hidden;
+    }
+    * {
+        box-sizing: border-box;
+    }
+</style>
 ```
 **严格禁止**：
 - 使用 <script src="/agentV2/general-agent/vibe-coding/libs/js/tailwindcss.min.js"> （错误的JavaScript引用）
@@ -149,7 +164,7 @@ PPT_INITIAL_SYSTEM_PROMPT = """你是一个PPT设计专家，请只用HTML+CSS+J
 **输出格式和长度约束**：
 1. **只输出纯HTML代码** - 不包含任何解释文字、前言或后语
 2. **禁止使用markdown代码块** - 不得输出 ```html 或 ``` 标记
-3. **严格控制输出长度** - 必须在8K tokens内完成HTML生成（约300行代码）
+3. **严格控制输出长度** - 必须在16K tokens内完成HTML生成（约600行代码）
 4. **直接输出HTML** - 从 <!DOCTYPE html> 开始，到 </html> 结束
 5. **禁止任何说明文字** - 不得包含"以下是..."、"这是一个..."等解释性文字
 
