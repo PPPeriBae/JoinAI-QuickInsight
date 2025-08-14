@@ -89,11 +89,11 @@ export function Header({
                 ? "bg-indigo-400 text-white dark:bg-neutral-700 dark:text-white shadow-sm"
                 : "bg-transparent text-white dark:text-muted-foreground hover:bg-indigo-700/20 dark:hover:bg-neutral-700/50 hover:text-white dark:hover:text-foreground"
             )}
-            // onClick={() => onModeChange("ppt")} //上线PPT助手功能后开启此按钮。
-            onClick={(e) => {
-              e.preventDefault();
-              alert("PPT助手功能正在紧张开发中，敬请期待！");
-            }}
+            onClick={() => onModeChange("ppt")} //上线PPT助手功能后开启此按钮。
+            // onClick={(e) => {
+            //   e.preventDefault();
+            //   alert("PPT助手功能正在紧张开发中，敬请期待！");
+            // }}
           >
             PPT助手
           </Button>

@@ -45,16 +45,37 @@ export const Preview = ({
   const isManualRefresh = useRef(false);
   const prevHtml = useRef(html);
 
-  // 滚动到底部函数 (PPT模式)
+  // 通用滚动到底部函数（PPT/UI）
   const scrollToBottom = () => {
-    if (iframeRef?.current) {
-      const iframeDoc = iframeRef.current.contentDocument || iframeRef.current.contentWindow?.document;
-      if (iframeDoc) {
-        requestAnimationFrame(() => {
-          iframeDoc.documentElement.scrollTop = iframeDoc.documentElement.scrollHeight;
-        });
+    if (!iframeRef?.current) return;
+    const iframe = iframeRef.current;
+    const iframeWindow = iframe.contentWindow;
+    const iframeDoc = iframe.contentDocument || iframeWindow?.document;
+    if (!iframeDoc) return;
+
+    const performScroll = () => {
+      const docEl = iframeDoc.documentElement as HTMLElement | null;
+      const bodyEl = iframeDoc.body as HTMLElement | null;
+      const targetHeight = Math.max(
+        docEl?.scrollHeight || 0,
+        bodyEl?.scrollHeight || 0
+      );
+      try { iframeWindow?.scrollTo({ top: targetHeight, behavior: "auto" }); } catch {}
+      if (docEl) docEl.scrollTop = targetHeight;
+      if (bodyEl) (bodyEl as any).scrollTop = targetHeight;
+    };
+
+    // 多次尝试，兼容图片/字体等异步导致的布局延后
+    let attempts = 0;
+    const maxAttempts = 5;
+    const tryScroll = () => {
+      attempts += 1;
+      performScroll();
+      if (attempts < maxAttempts) {
+        requestAnimationFrame(tryScroll);
       }
-    }
+    };
+    requestAnimationFrame(tryScroll);
   };
 
   // 手动刷新 iframe (PPT模式)
@@ -341,9 +362,9 @@ export const Preview = ({
     }
   }, [isEditMode, mode]);
 
-  // PPT模式的滚动控制
+  // 滚动控制（PPT/UI）：AI 生成过程中内容变更时跟随到底部
   useEffect(() => {
-    if (mode === "ppt" && !isManualRefresh.current) {
+    if (!isManualRefresh.current) {
       if (prevHtml.current !== html && isAiWorking) {
         setTimeout(() => {
           scrollToBottom();
@@ -362,20 +383,123 @@ export const Preview = ({
   // iframe加载处理
   const handleIframeLoad = () => {
     if (iframeRef?.current?.contentWindow?.document?.body) {
+      const iframeWindow = iframeRef.current.contentWindow as Window;
+      const iframeDocument = iframeWindow.document;
       if (mode === "ppt") {
         setupEditMode();
-        iframeRef.current.contentWindow.document.body.scrollIntoView({
+        iframeDocument.body.scrollIntoView({
           block: "end",
           inline: "nearest", 
           behavior: "smooth",
         });
       } else {
-        // UI模式保持原有逻辑
-        iframeRef.current.contentWindow.document.body.scrollIntoView({
-        block: isAiWorking ? "end" : "start",
-        inline: "nearest",
-        behavior: isAiWorking ? "instant" : "smooth",
-        });
+        // UI 模式：与 PPT 模式保持一致的滚动策略
+        if (isAiWorking) {
+          scrollToBottom();
+        } else {
+          // 到顶部
+          requestAnimationFrame(() => {
+            const docEl = iframeDocument.documentElement;
+            docEl.scrollTop = 0;
+          });
+        }
+      }
+
+      // 拦截所有 <a> 跳转，仅替换 iframe 内右侧 preview 的页面内容为“返回”按钮页
+      try {
+        // 若之前已绑定，先移除旧监听，避免重复绑定
+        const prevHandler = (iframeWindow as any).__linkClickInterceptor as ((e: MouseEvent) => void) | undefined;
+        if (prevHandler) {
+          iframeDocument.removeEventListener("click", prevHandler, true);
+        }
+
+        const handleLinkClick = (e: MouseEvent) => {
+          const target = e.target as Element | null;
+          if (!target) return;
+          const anchor = (target as HTMLElement).closest("a[href]") as HTMLAnchorElement | null;
+          if (!anchor) return;
+
+          // 拦截所有 a 标签的默认跳转
+          e.preventDefault();
+          e.stopPropagation();
+
+          // 备份当前页面 body 内容与滚动位置
+          const previousBodyHTML = iframeDocument.body.innerHTML;
+          (iframeWindow as any).__previewBackupBodyHTML = previousBodyHTML;
+          const scrollY = Math.max(
+            iframeWindow.scrollY || 0,
+            iframeDocument.documentElement.scrollTop || 0,
+            (iframeDocument.body && (iframeDocument.body as any).scrollTop) || 0
+          );
+          (iframeWindow as any).__previewBackupScrollTop = scrollY;
+
+          // 将页面替换为仅含“返回”按钮的简易界面（不创建全局遮罩，不影响外部 UI）
+          iframeDocument.body.innerHTML = "";
+
+          const container = iframeDocument.createElement("div");
+          container.style.minHeight = "100vh";
+          container.style.display = "flex";
+          container.style.alignItems = "center";
+          container.style.justifyContent = "center";
+          container.style.background = "#f9fafb";
+          container.style.padding = "24px";
+
+          // 居中卡片
+          const card = iframeDocument.createElement("div");
+          card.style.width = "50%";
+          card.style.maxWidth = "720px";
+          card.style.minWidth = "320px";
+          card.style.background = "#ffffff";
+          card.style.border = "1px solid #e5e7eb";
+          card.style.borderRadius = "12px";
+          card.style.boxShadow = "0 8px 24px rgba(0,0,0,0.08)";
+          card.style.padding = "24px";
+          card.style.display = "flex";
+          card.style.flexDirection = "column";
+          card.style.gap = "16px";
+
+          // 提示文案
+          const message = iframeDocument.createElement("div");
+          message.textContent = "主页面已生成完毕。目前系统暂不支持嵌套页面生成功能，如需实现页面跳转，请通过编辑超链接方式手动设置。";
+          message.style.fontSize = "16px";
+          message.style.lineHeight = "24px";
+          message.style.color = "#111827";
+          message.style.fontWeight = "600";
+
+          // 底部操作区
+          const actions = iframeDocument.createElement("div");
+          actions.style.display = "flex";
+          actions.style.justifyContent = "flex-end";
+          actions.style.marginTop = "8px";
+
+          const backButton = iframeDocument.createElement("button");
+          backButton.textContent = "返回";
+          backButton.style.padding = "10px 16px";
+          backButton.style.fontSize = "14px";
+          backButton.style.border = "1px solid #e5e7eb";
+          backButton.style.borderRadius = "8px";
+          backButton.style.background = "#111827";
+          backButton.style.color = "#ffffff";
+          backButton.style.cursor = "pointer";
+          backButton.style.boxShadow = "0 2px 6px rgba(0,0,0,0.15)";
+          backButton.addEventListener("click", () => {
+            const restoreHTML = (iframeWindow as any).__previewBackupBodyHTML || "";
+            iframeDocument.body.innerHTML = restoreHTML;
+            const y = (iframeWindow as any).__previewBackupScrollTop || 0;
+            try { iframeWindow.scrollTo(0, y); } catch {}
+          });
+
+          actions.appendChild(backButton);
+          card.appendChild(message);
+          card.appendChild(actions);
+          container.appendChild(card);
+          iframeDocument.body.appendChild(container);
+        };
+
+        iframeDocument.addEventListener("click", handleLinkClick, true);
+        (iframeWindow as any).__linkClickInterceptor = handleLinkClick;
+      } catch (err) {
+        // 安静失败，避免影响其他逻辑
       }
     }
   };

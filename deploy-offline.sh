@@ -41,7 +41,7 @@ log_error() {
 
 # 配置变量
 IMAGE_NAME="joinai-offline"
-IMAGE_TAG="arm64-v3"
+IMAGE_TAG="amd64-v3"
 FRONTEND_CONTAINER="joinai-v5-frontend-offline"
 BACKEND_CONTAINER="joinai-v5-backend-offline"
 NETWORK_NAME="joinai-v5-network-offline"
