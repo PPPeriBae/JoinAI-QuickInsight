@@ -142,6 +142,7 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
       const iframe = iframeRef.current;
       const content = iframe.srcdoc;
       iframe.srcdoc = "";
+      console.log
       setTimeout(() => {
         iframe.srcdoc = content;
       }, 10);

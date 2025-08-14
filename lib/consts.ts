@@ -453,18 +453,18 @@ export const defaultHTML = `<!DOCTYPE html>
         <div class="carousel-wrapper">
             <div class="carousel">
                 <div class="carousel-item fade-in delay-1">
-                    <img src="/agentV2/general-agent/vibe-coding/ui.png" alt="UI 设计示例">
+                    <img src="/agentV2/general-agent/vibe-coding/ui.png" alt="UI 设计助手">
                     <div class="image-label">UI 设计助手</div>
                 </div>
                 
                 <div class="carousel-item fade-in delay-2">
-                    <img src="/agentV2/general-agent/vibe-coding/ppt.png" alt="PPT 设计示例">
+                    <img src="/agentV2/general-agent/vibe-coding/ppt.png" alt="PPT 制作助手">
                     <div class="image-label">PPT 制作助手</div>
                 </div>
                 
                 <div class="carousel-item fade-in delay-3">
-                    <img src="/agentV2/general-agent/vibe-coding/chart.png" alt="数据可视化示例">
-                    <div class="image-label">数据可视化助手</div>
+                    <img src="/agentV2/general-agent/vibe-coding/report.jpg" alt="报告生成助手">
+                    <div class="image-label">报告生成助手</div>
                 </div>
             </div>
         </div>
