@@ -7,6 +7,9 @@ import axios, { AxiosInstance, AxiosResponse } from 'axios';
 // API基础URL - 支持前后端分离部署
 // 优先使用环境变量，如果未设置则使用默认的相对路径
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || '/agentV2/general-agent/vibe-coding/backend';
+
+// 前端basePath - 用于前端内部路由和资源
+const FRONTEND_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH || '/agentV2/general-agent/vibe-coding';
 // 会话管理
 const getSessionId = (): string => {
   if (typeof window === 'undefined') return '';
@@ -177,10 +180,16 @@ class APIClient {
     return response;
   }
 
-  // 健康检查
+  // 健康检查 - 调用前端API路由
   async healthCheck(): Promise<{ status: string; version: string }> {
-    const response = await this.client.get('/health');
-    return response.data;
+    // 使用预定义的前端basePath常量
+    const healthUrl = `${FRONTEND_BASE_PATH}/api/health`;
+
+    const response = await fetch(healthUrl);
+    if (!response.ok) {
+      throw new Error(`Health check failed: ${response.status}`);
+    }
+    return response.json();
   }
 }
 

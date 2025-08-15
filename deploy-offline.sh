@@ -4,17 +4,7 @@
 
 set -e
 
-# 加载环境变量
-if [ -f .env ]; then
-    export $(grep -v '^#' .env | xargs)
-    echo "✅ 已加载 .env 配置文件"
-else
-    echo "⚠️  未找到 .env 文件，使用默认配置"
-    # 设置默认值
-    export BACKEND_PORT=8079
-    export FRONTEND_PORT=3010
-    export MONGODB_PORT=27017
-fi
+# 环境变量将由具体的启动函数负责加载
 
 # 颜色输出函数
 RED='\033[0;31m'
@@ -41,7 +31,7 @@ log_error() {
 
 # 配置变量
 IMAGE_NAME="joinai-offline"
-IMAGE_TAG="amd64-v3"
+IMAGE_TAG="arm64-v3"
 FRONTEND_CONTAINER="joinai-v5-frontend-offline"
 BACKEND_CONTAINER="joinai-v5-backend-offline"
 NETWORK_NAME="joinai-v5-network-offline"
@@ -53,7 +43,9 @@ show_help() {
     echo "用法: $0 [命令]"
     echo ""
     echo "命令:"
-    echo "  start     - 启动前后端服务"
+    echo "  start     - 启动前后端服务（使用.env配置）"
+    echo "  dev       - 启动开发模式（基于.env + 热重载覆盖）"
+    echo "  prod      - 启动生产模式（基于.env + 生产配置覆盖）"
     echo "  stop      - 停止所有服务"
     echo "  restart   - 重启所有服务"
     echo "  status    - 查看服务状态"
@@ -63,9 +55,16 @@ show_help() {
     echo "  help      - 显示此帮助信息"
     echo ""
     echo "示例:"
-    echo "  $0 start    # 启动服务"
+    echo "  $0 start    # 启动服务（完全使用.env配置）"
+    echo "  $0 dev      # 开发模式（.env + NODE_ENV=development）"
+    echo "  $0 prod     # 生产模式（.env + NODE_ENV=production）"
     echo "  $0 logs     # 查看日志"
     echo "  $0 stop     # 停止服务"
+    echo ""
+    echo "配置说明:"
+    echo "  - start: 完全使用.env文件中的配置"
+    echo "  - dev:   加载.env配置，然后覆盖NODE_ENV=development, DEBUG=true"
+    echo "  - prod:  加载.env配置，然后覆盖NODE_ENV=production, DEBUG=false"
 }
 
 # 检查Docker是否可用
@@ -191,24 +190,93 @@ start_frontend() {
     log_success "前端服务启动完成"
 }
 
-# 启动所有服务
+# 启动所有服务（不加载.env，由调用方负责）
 start_services() {
     log_info "🚀 启动JoinAI Vibe Coding v5.0 离线部署..."
-    
+
     check_docker
     check_image
     create_network
-    
+
     start_backend
     sleep 10  # 等待后端启动
     start_frontend
-    
+
     log_success "🎉 所有服务启动完成！"
     log_info "📋 服务信息："
     log_info "   - 前端地址: http://localhost:${FRONTEND_PORT}"
     log_info "   - 后端API: http://localhost:${BACKEND_PORT}"
     log_info "   - API文档: http://localhost:${BACKEND_PORT}/docs"
     log_info "   - MongoDB: localhost:${MONGODB_PORT}"
+
+    # 显示当前模式
+    if [ "${NODE_ENV}" = "development" ]; then
+        log_success "🔥 开发模式已启用 - 支持热重载"
+        log_info "💡 修改代码后将自动更新，无需重启容器"
+    else
+        log_info "🏭 生产模式运行中"
+    fi
+}
+
+# 启动服务（使用.env配置）
+start_services_with_env() {
+    log_info "🚀 启动JoinAI Vibe Coding v5.0 离线部署..."
+
+    # 加载.env配置
+    if [ -f .env ]; then
+        export $(grep -v '^#' .env | xargs)
+        log_info "✅ 已加载 .env 配置文件"
+    else
+        log_warning "⚠️  未找到 .env 文件，使用默认配置"
+        # 设置默认值
+        export BACKEND_PORT=8079
+        export FRONTEND_PORT=3010
+        export MONGODB_PORT=27017
+    fi
+
+    start_services
+}
+
+# 启动开发模式
+start_dev_mode() {
+    log_info "🔥 启动开发模式（热重载）..."
+
+    # 先加载.env配置，然后覆盖开发模式相关变量
+    if [ -f .env ]; then
+        export $(grep -v '^#' .env | xargs)
+        log_info "✅ 已加载 .env 配置文件"
+    fi
+
+    # 覆盖开发模式相关环境变量
+    export NODE_ENV=development
+    export DEBUG=true
+
+    log_info "🔧 开发模式配置覆盖："
+    log_info "   - NODE_ENV=development"
+    log_info "   - DEBUG=true"
+
+    start_services
+}
+
+# 启动生产模式
+start_prod_mode() {
+    log_info "🏭 启动生产模式..."
+
+    # 先加载.env配置，然后覆盖生产模式相关变量
+    if [ -f .env ]; then
+        export $(grep -v '^#' .env | xargs)
+        log_info "✅ 已加载 .env 配置文件"
+    fi
+
+    # 覆盖生产模式相关环境变量
+    export NODE_ENV=production
+    export DEBUG=false
+
+    log_info "🔧 生产模式配置覆盖："
+    log_info "   - NODE_ENV=production"
+    log_info "   - DEBUG=false"
+
+    start_services
 }
 
 # 停止所有服务
@@ -226,7 +294,7 @@ restart_services() {
     log_info "🔄 重启所有服务..."
     stop_services
     sleep 5
-    start_services
+    start_services_with_env
 }
 
 # 查看服务状态
@@ -334,7 +402,13 @@ build_image() {
 # 主逻辑
 case "${1:-help}" in
     "start")
-        start_services
+        start_services_with_env
+        ;;
+    "dev")
+        start_dev_mode
+        ;;
+    "prod")
+        start_prod_mode
         ;;
     "stop")
         stop_services

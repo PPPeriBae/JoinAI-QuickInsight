@@ -136,7 +136,7 @@ export const Preview = ({
     requestAnimationFrame(tryScroll);
   };
 
-  // 手动刷新 iframe (PPT模式)
+  // 手动刷新 iframe (支持UI和PPT模式)
   const handleRefreshIframe = () => {
     isManualRefresh.current = true;
     if (iframeRef?.current) {
@@ -146,26 +146,64 @@ export const Preview = ({
       } catch (e) {
         lastScrollTop.current = 0;
       }
-      const content = iframe.srcdoc;
-      iframe.srcdoc = "";
-      setTimeout(() => {
-        iframe.srcdoc = content;
-        if (iframeRef.current) {
+
+      if (mode === "ui") {
+        // UI模式：重新创建blob URL并刷新
+        if (html) {
+          const processedHtml = processHtmlForIframe(html);
+          const blob = new Blob([processedHtml], { type: 'text/html' });
+          const newUrl = URL.createObjectURL(blob);
+
+          // 清理旧的blob URL
+          if (blobUrl) {
+            URL.revokeObjectURL(blobUrl);
+          }
+
+          // 设置新的blob URL
+          setBlobUrl(newUrl);
+
+          // 等待React更新完成后恢复滚动位置
           setTimeout(() => {
-            try {
-              if (iframeRef.current?.contentWindow) {
-                iframeRef.current.contentWindow.scrollTo(0, lastScrollTop.current);
-              }
-              if (iframeRef.current?.contentDocument?.documentElement) {
-                iframeRef.current.contentDocument.documentElement.scrollTop = lastScrollTop.current;
-              }
-            } catch (e) {
-              // ignore
+            if (iframeRef.current) {
+              setTimeout(() => {
+                try {
+                  if (iframeRef.current?.contentWindow) {
+                    iframeRef.current.contentWindow.scrollTo(0, lastScrollTop.current);
+                  }
+                  if (iframeRef.current?.contentDocument?.documentElement) {
+                    iframeRef.current.contentDocument.documentElement.scrollTop = lastScrollTop.current;
+                  }
+                } catch (e) {
+                  // ignore
+                }
+                isManualRefresh.current = false;
+              }, 100); // UI模式需要更长的等待时间
             }
-            isManualRefresh.current = false;
           }, 10);
         }
-      }, 10);
+      } else {
+        // PPT模式：使用原有的srcDoc刷新逻辑
+        const content = iframe.srcdoc;
+        iframe.srcdoc = "";
+        setTimeout(() => {
+          iframe.srcdoc = content;
+          if (iframeRef.current) {
+            setTimeout(() => {
+              try {
+                if (iframeRef.current?.contentWindow) {
+                  iframeRef.current.contentWindow.scrollTo(0, lastScrollTop.current);
+                }
+                if (iframeRef.current?.contentDocument?.documentElement) {
+                  iframeRef.current.contentDocument.documentElement.scrollTop = lastScrollTop.current;
+                }
+              } catch (e) {
+                // ignore
+              }
+              isManualRefresh.current = false;
+            }, 10);
+          }
+        }, 10);
+      }
     }
   };
 

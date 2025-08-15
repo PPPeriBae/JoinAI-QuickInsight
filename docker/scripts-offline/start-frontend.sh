@@ -82,12 +82,14 @@ log_success "前端依赖准备完成"
 export NODE_ENV=${NODE_ENV:-production}
 export PORT=${PORT:-${FRONTEND_PORT:-3010}}
 export NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-/agentV2/general-agent/vibe-coding/backend}
+export NEXT_PUBLIC_BASE_PATH=${NEXT_PUBLIC_BASE_PATH:-/agentV2/general-agent/vibe-coding}
 export NEXT_TELEMETRY_DISABLED=${NEXT_TELEMETRY_DISABLED:-1}
 
 # 显示配置信息
 log_info "🌐 前端服务配置："
 log_info "   - 端口: ${PORT}"
 log_info "   - API地址: ${NEXT_PUBLIC_API_URL}"
+log_info "   - BasePath: ${NEXT_PUBLIC_BASE_PATH}"
 log_info "   - 环境: ${NODE_ENV}"
 log_info "   - 工作目录: $(pwd)"
 
@@ -115,7 +117,7 @@ cd /app
 export PATH="/app/node_modules/.bin:$PATH"
 
 if [ "${NODE_ENV}" = "production" ]; then
-    log_info "生产模式：构建并启动..."
+    log_info "🏭 生产模式：构建并启动..."
     # 总是执行构建，确保有最新的构建文件
     log_info "执行生产构建..."
     npx next build
@@ -123,6 +125,8 @@ if [ "${NODE_ENV}" = "production" ]; then
     log_success "启动生产服务器..."
     npx next start -p ${PORT}
 else
-    log_info "开发模式：启动开发服务器（支持热重载）..."
+    log_info "🔥 开发模式：启动开发服务器（支持热重载）..."
+    log_success "热重载已启用 - 修改代码将自动更新"
+    log_info "访问地址: http://localhost:${PORT}"
     npx next dev -p ${PORT}
 fi

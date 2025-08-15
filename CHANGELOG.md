@@ -6,6 +6,100 @@
 
 ---
 
+## [5.0.23] - 2025-08-15 - 修复静态资源路径问题 🔧
+
+### 🔧 路径修复
+- **字体文件路径**: 修复CSS中字体文件的绝对路径，添加正确的basePath前缀
+- **健康检查API**: 修复前端健康检查API路径，使用环境变量配置的basePath
+- **静态资源访问**: 解决开发模式下字体和API资源404错误
+- **环境变量优化**: 新增NEXT_PUBLIC_BASE_PATH环境变量，提供更灵活的路径配置
+
+### 🎯 具体修复
+- **Inter字体**: `/fonts/inter-latin.woff2` → `/agentV2/general-agent/vibe-coding/fonts/inter-latin.woff2`
+- **PT Sans字体**: `/fonts/PTSans-*.ttf` → `/agentV2/general-agent/vibe-coding/fonts/PTSans-*.ttf`
+- **Noto Sans SC字体**: `/fonts/NotoSansSC-*.ttf` → `/agentV2/general-agent/vibe-coding/fonts/NotoSansSC-*.ttf`
+- **健康检查API**: `/health` → `${NEXT_PUBLIC_BASE_PATH}/api/health`
+
+### 📁 影响文件
+- `public/libs/css/local-fonts.css` - 修复所有字体文件路径
+- `lib/api-client.ts` - 修复健康检查API路径，使用环境变量配置
+- `.env` - 新增NEXT_PUBLIC_BASE_PATH环境变量
+- `docker/scripts-offline/start-frontend.sh` - 添加NEXT_PUBLIC_BASE_PATH环境变量导出
+
+### 💡 技术说明
+- CSS文件中的url()引用不会被Next.js的basePath自动处理，需要手动添加前缀
+- 前端健康检查应该调用Next.js API路由，而不是后端API
+- Docker容器启动时需要正确导出NEXT_PUBLIC_BASE_PATH环境变量
+
+---
+
+## [5.0.22] - 2025-08-15 - 修复AI错误处理逻辑 🐛
+
+### 🐛 错误处理修复
+- **错误状态管理**: 添加hasError标志，防止错误后仍显示"生成完成"
+- **错误透传优化**: 确保大模型异常信息正确透传到前端显示
+- **成功提示控制**: 只有真正成功时才显示"生成完成"提示
+- **用户体验改善**: 避免错误信息被成功提示覆盖
+
+### 🔧 技术改进
+- **流式响应错误处理**: 在SSE数据流中正确标记错误状态
+- **JSON响应错误处理**: 在非流式响应中正确标记错误状态
+- **外层异常捕获**: 在catch块中正确标记错误状态
+- **状态一致性**: 确保错误状态在整个请求生命周期中保持一致
+
+### 📁 影响文件
+- `components/editor/ask-ai/index.tsx` - 完善错误状态管理和成功提示控制
+
+---
+
+## [5.0.21] - 2025-08-15 - 开发模式热重载支持 🔥
+
+### 🔥 热重载功能
+- **前端热重载**: 开发模式下支持代码修改自动更新，无需重启容器
+- **后端热重载**: 开发模式下使用uvicorn --reload，代码变更自动重启服务
+- **智能模式切换**: 根据NODE_ENV自动选择开发或生产模式启动方式
+- **环境变量优化**: 默认启用开发模式，便于本地开发调试
+
+### 🚀 部署脚本增强
+- **新增命令**: `./deploy-offline.sh dev` - 启动开发模式（基于.env + 热重载覆盖）
+- **新增命令**: `./deploy-offline.sh prod` - 启动生产模式（基于.env + 生产配置覆盖）
+- **配置继承**: dev/prod命令继承.env配置，只覆盖模式相关变量
+- **模式提示**: 启动时显示当前运行模式和配置覆盖情况
+- **环境隔离**: 三种启动方式支持不同的配置策略
+
+### 🔧 技术实现
+- **前端**: Next.js开发服务器 (`next dev`) 支持热重载
+- **后端**: uvicorn reload模式监听代码变更
+- **数据库**: MongoDB独立启动，支持两种模式
+- **容器挂载**: 代码目录正确挂载，支持实时同步
+
+### 📁 影响文件
+- `.env` - 默认启用开发模式配置
+- `docker/scripts-offline/start-backend.sh` - 增加开发模式热重载支持
+- `docker/scripts-offline/start-frontend.sh` - 优化开发模式提示
+- `deploy-offline.sh` - 新增dev/prod命令和模式管理
+
+---
+
+## [5.0.20] - 2025-08-15 - 修复UI模式刷新白屏问题 🐛
+
+### 🐛 Bug修复
+- **iframe刷新机制**: 修复UI模式下点击刷新按钮导致iframe变白的问题
+- **双重内容机制**: 解决UI模式使用blob URL与PPT模式使用srcDoc的刷新逻辑冲突
+- **滚动位置保持**: 优化刷新后滚动位置的恢复机制
+
+### 🔧 技术改进
+- **UI模式刷新**: 重新创建blob URL并更新iframe src属性
+- **PPT模式刷新**: 保持原有的srcDoc刷新逻辑
+- **模式识别**: 根据不同模式采用对应的刷新策略
+- **内存管理**: 正确清理旧的blob URL，避免内存泄漏
+
+### 📁 影响文件
+- `components/editor/preview/index.tsx` - 增强handleRefreshIframe函数，支持UI和PPT双模式
+- `components/editor/index.tsx` - 优化主编辑器的刷新逻辑
+
+---
+
 ## [5.0.19] - 2025-08-15 - 原始项目同步更新 🔄
 
 ### 🔄 同步更新

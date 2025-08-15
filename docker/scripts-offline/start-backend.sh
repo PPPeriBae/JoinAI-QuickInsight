@@ -129,9 +129,44 @@ async def health_check():
     }
 EOF
 
-log_info "📋 启动Supervisor管理的后端服务..."
-log_info "   - MongoDB: localhost:27017"
-log_info "   - FastAPI: ${HOST}:${PORT}"
+# 根据环境模式选择启动方式
+if [ "${NODE_ENV}" = "development" ] || [ "${DEBUG}" = "true" ]; then
+    log_info "🔥 启动开发模式后端服务（支持热重载）..."
+    log_info "   - MongoDB: localhost:27017"
+    log_info "   - FastAPI: ${HOST}:${PORT} (热重载模式)"
 
-# 启动supervisor管理的服务
-exec /usr/bin/supervisord -c /etc/supervisor/conf.d/backend.conf
+    # 启动MongoDB（后台运行）
+    log_info "启动MongoDB数据库..."
+    sudo -u mongodb mongod --dbpath /data/db --logpath /app/logs/mongodb.log --fork --bind_ip_all --port ${MONGODB_PORT:-27017}
+
+    # 等待MongoDB启动
+    sleep 5
+
+    # 检查MongoDB是否启动成功
+    if pgrep mongod > /dev/null; then
+        log_success "MongoDB启动成功"
+    else
+        log_error "MongoDB启动失败"
+        exit 1
+    fi
+
+    # 进入后端目录
+    cd /app/backend
+
+    # 启动FastAPI开发服务器（支持热重载）
+    log_info "启动FastAPI开发服务器..."
+    exec uvicorn app.main:app \
+        --host ${HOST} \
+        --port ${PORT} \
+        --reload \
+        --reload-dir /app/backend \
+        --log-level info \
+        --access-log
+else
+    log_info "📋 启动生产模式后端服务（Supervisor管理）..."
+    log_info "   - MongoDB: localhost:27017"
+    log_info "   - FastAPI: ${HOST}:${PORT}"
+
+    # 启动supervisor管理的服务
+    exec /usr/bin/supervisord -c /etc/supervisor/conf.d/backend.conf
+fi

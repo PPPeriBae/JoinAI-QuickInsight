@@ -139,6 +139,7 @@ export function AskAI({
     let contentResponse = "";
     let thinkResponse = "";
     let lastRenderTime = 0;
+    let hasError = false; // 添加错误状态标志
 
     const abortController = new AbortController();
     setController(abortController);
@@ -162,6 +163,7 @@ export function AskAI({
         if (request) {
           const res = await request.json();
           if (!request.ok) {
+            hasError = true; // 标记错误状态
             if (res.openLogin) {
               toast.error("认证失败，请重试");
             } else if (res.openSelectProvider) {
@@ -178,7 +180,10 @@ export function AskAI({
           // 清理返回的HTML
           const cleanedHtml = cleanAIResponse(res.html);
           setHtml(cleanedHtml);
-          toast.success("生成完成");
+          // 只有没有错误时才显示成功提示
+          if (!hasError) {
+            toast.success("生成完成");
+          }
           setPreviousPrompt(prompt);
           setPrompt("");
           setisAiWorking(false);
@@ -216,6 +221,7 @@ export function AskAI({
                   // 统一错误透传处理（SSE）
                   if (data?.error || data?.ok === false || data?.message) {
                     const msg = data?.message || (typeof data?.error === 'string' ? data.error : '服务异常');
+                    hasError = true; // 标记错误状态
                     toast.error(msg);
                     setisAiWorking(false);
                     try { reader.cancel(); } catch {}
@@ -249,6 +255,7 @@ export function AskAI({
                 contentResponse.trim().endsWith("}");
               const jsonResponse = isJson ? JSON.parse(contentResponse) : null;
               if (jsonResponse && !jsonResponse.ok) {
+                hasError = true; // 标记错误状态
                 if (jsonResponse.openLogin) {
                   // 无需登录，直接显示错误信息
                   toast.error("认证失败，请重试");
@@ -264,7 +271,10 @@ export function AskAI({
                 return;
               }
 
-              toast.success("生成完成");
+              // 只有没有错误时才显示成功提示
+              if (!hasError) {
+                toast.success("生成完成");
+              }
               setPreviousPrompt(prompt);
               setPrompt("");
               setisAiWorking(false);
@@ -303,6 +313,7 @@ export function AskAI({
                   // 统一错误透传处理（SSE）
                   if (data?.error || data?.ok === false || data?.message) {
                     const msg = data?.message || (typeof data?.error === 'string' ? data.error : '服务异常');
+                    hasError = true; // 标记错误状态
                     toast.error(msg);
                     setisAiWorking(false);
                     try { reader.cancel(); } catch {}
@@ -373,6 +384,7 @@ export function AskAI({
         }
       }
     } catch (error: any) {
+      hasError = true; // 标记错误状态
       setisAiWorking(false);
       toast.error(error.message);
       if (error.openLogin) {
@@ -390,6 +402,7 @@ export function AskAI({
       setThink("");
       setOpenThink(false);
       setIsThinking(false);
+      // 用户主动停止，不显示错误或成功提示
     }
   };
 

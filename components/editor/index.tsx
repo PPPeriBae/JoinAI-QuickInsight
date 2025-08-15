@@ -140,12 +140,24 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
   const handleRefreshIframe = () => {
     if (iframeRef?.current) {
       const iframe = iframeRef.current;
-      const content = iframe.srcdoc;
-      iframe.srcdoc = "";
-      console.log
-      setTimeout(() => {
-        iframe.srcdoc = content;
-      }, 10);
+
+      if (mode === "ui") {
+        // UI模式：触发Preview组件的刷新逻辑
+        // 通过修改一个状态来强制重新渲染iframe
+        const currentTime = Date.now();
+        setHtml(prev => prev + `<!-- refresh-${currentTime} -->`);
+        // 立即移除添加的注释，保持HTML内容不变
+        setTimeout(() => {
+          setHtml(prev => prev.replace(/<!-- refresh-\d+ -->$/, ''));
+        }, 10);
+      } else {
+        // PPT模式：使用原有的srcDoc刷新逻辑
+        const content = iframe.srcdoc;
+        iframe.srcdoc = "";
+        setTimeout(() => {
+          iframe.srcdoc = content;
+        }, 10);
+      }
     }
   };
 
