@@ -6,6 +6,61 @@
 
 ---
 
+## [5.0.19] - 2025-08-15 - 原始项目同步更新 🔄
+
+### 🔄 同步更新
+- **提示词防护**: 同步原项目新增的SAFE_PROMPT提示词防护策略，增强AI安全性
+- **主题优化**: 默认主题改为浅色模式，提升用户体验
+- **功能增强**: 编辑器新增自动滚动到底部功能
+- **Bug修复**: 修复预览组件中的超链接嵌套问题
+- **UI优化**: 首页图表助手替换为报告生成助手
+- **代码清理**: 移除无关的测试文件和文档文件
+
+### 🛠️ 冲突解决
+- **prompts.py**: 保持本地CDN链接描述措辞，与新增防护策略成功合并
+- **部署配置**: 保持本地的AMD64架构配置
+
+### 📁 同步文件
+- `backend/app/prompts.py` - 新增提示词防护策略
+- `components/contexts/theme-context.tsx` - 默认浅色主题
+- `components/editor/index.tsx` - 自动滚动功能
+- `components/editor/preview/index.tsx` - 超链接修复和功能增强
+- `lib/consts.ts` - 常量配置更新
+- `public/report.jpg` - 新增报告助手图片
+
+---
+
+## [5.0.18] - 2025-08-15 - 环境变量配置简化和硬编码修复 🔧
+
+### 🔧 配置优化
+- **环境变量简化**: 移除冗余的 `NEXT_PUBLIC_API_BASE_URL`，统一使用 `NEXT_PUBLIC_API_URL`
+- **硬编码修复**: 移除所有硬编码的API地址，统一使用配置化的API客户端
+- **API客户端增强**: 新增 `editAI` 方法支持PUT请求，完善AbortSignal支持
+- **代码清理**: 更新所有相关配置文件，包括 `.env`、部署脚本和文档
+- **配置一致性**: 统一API地址配置逻辑，减少配置复杂性
+
+### 🚀 功能改进
+- **统一API调用**: `components/editor/ask-ai/index.tsx` 中的硬编码fetch调用已替换为配置化的apiClient调用
+- **环境适配**: `lib/api.ts` 中的axios配置现在支持环境变量配置
+- **类型安全**: 改进API方法的参数类型，支持更灵活的请求结构
+
+### 🐛 Bug修复
+- **流式响应类型**: 修复 `generateAI` 方法返回类型，确保与 `handleAIStream` 兼容
+- **Response对象处理**: 修复 `editAI` 方法的Response对象检查逻辑
+- **AbortSignal支持**: 完善请求取消机制，支持用户中断AI生成
+
+### 📁 影响文件
+- `lib/api-client.ts` - 简化API基础URL配置逻辑，新增editAI方法，修复返回类型
+- `lib/api.ts` - 修复硬编码的baseURL，使用环境变量配置
+- `components/editor/ask-ai/index.tsx` - 替换硬编码fetch为apiClient调用，修复Response处理
+- `hooks/useAI.ts` - 兼容新的API客户端接口
+- `.env` - 移除重复的环境变量
+- `deploy-offline.sh` - 更新部署脚本配置
+- `docker/scripts-offline/start-frontend.sh` - 简化Docker启动脚本
+- 相关文档文件 - 同步更新配置说明
+
+---
+
 ## [5.0.17] - 2025-08-11 - 文档重构和测试脚本优化 📚
 
 ### 📚 文档重构

@@ -1,8 +1,11 @@
 import axios from "axios";
 import MY_TOKEN_KEY from "./get-cookie-name";
 
+// API基础URL - 使用环境变量或默认相对路径
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || '/agentV2/general-agent/vibe-coding/backend';
+
 export const api = axios.create({
-  baseURL: `/agentV2/general-agent/vibe-coding/backend/api`,
+  baseURL: `${API_BASE_URL}/api`,
   headers: {
     cache: "no-store",
   },

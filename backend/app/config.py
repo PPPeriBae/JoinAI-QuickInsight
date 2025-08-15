@@ -36,7 +36,7 @@ class Settings(BaseSettings):
     debug: bool = True
     
     # CORS配置 - 支持前后端分离部署
-    allowed_origins: str = "http://localhost:3010,http://localhost:3000,http://localhost:8080"
+    allowed_origins: str = "http://localhost:3010,http://localhost:3000,http://localhost:8080,/agentV2/general-agent/vibe-coding/backend"
 
     @property
     def cors_origins(self) -> List[str]:

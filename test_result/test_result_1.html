@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>技术博客 | 个人技术分享</title>
+    <link rel="stylesheet" href="/agentV2/general-agent/vibe-coding/libs/css/tailwindcss.min.css">
+    <link rel="stylesheet" href="/agentV2/general-agent/vibe-coding/libs/css/local-fonts.css">
+    <link rel="stylesheet" href="/agentV2/general-agent/vibe-coding/libs/css/animate.min.css">
+    <script src="/agentV2/general-agent/vibe-coding/libs/js/heroicons.js"></script>
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100vh;
+            box-sizing: border-box;
+            overflow-x: hidden;
+        }
+        * {
+            box-sizing: border-box;
+        }
+        .prose {
+            max-width: 65ch;
+        }
+        .prose img {
+            border-radius: 0.5rem;
+        }
+        .code-block {
+            background-color: #1e293b;
+            color: #f8fafc;
+            border-radius: 0.5rem;
+            padding: 1rem;
+            overflow-x: auto;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 font-sans">
+    <header class="bg-white shadow-sm sticky top-0 z-10">
+        <div class="container mx-auto px-4 py-4 flex justify-between items-center">
+            <a href="#" class="text-2xl font-bold text-blue-600 flex items-center">
+                <script>document.write(getIcon('codeBracket', 'w-8 h-8 mr-2'));</script>
+                技术博客
+            </a>
+            <nav class="hidden md:flex space-x-8">
+                <a href="#" class="text-gray-600 hover:text-blue-600">首页</a>
+                <a href="#" class="text-gray-600 hover:text-blue-600">文章</a>
+                <a href="#" class="text-gray-600 hover:text-blue-600">项目</a>
+                <a href="#" class="text-gray-600 hover:text-blue-600">关于</a>
+            </nav>
+            <button class="md:hidden">
+                <script>document.write(getIcon('bars3', 'w-6 h-6'));</script>
+            </button>
+        </div>
+    </header>
+
+    <main class="container mx-auto px-4 py-8">
+        <div class="flex flex-col md:flex-row gap-8">
+            <div class="md:w-3/4">
+                <section class="mb-12">
+                    <h1 class="text-3xl font-bold mb-6">最新文章</h1>
+                    <div class="grid gap-6">
+                        <article class="bg-white rounded-lg shadow-md overflow-hidden hover:shadow-lg transition-shadow">
+                            <img src="/agentV2/general-agent/vibe-coding/libs/images/placeholders/image-placeholder.svg" alt="文章封面" class="w-full h-48 object-cover">
+                            <div class="p-6">
+                                <div class="flex items-center text-sm text-gray-500 mb-2">
+                                    <span class="flex items-center mr-4">
+                                        <script>document.write(getIcon('calendar', 'w-4 h-4 mr-1'));</script>
+                                        2023-10-15
+                                    </span>
+                                    <span class="flex items-center">
+                                        <script>document.write(getIcon('clock', 'w-4 h-4 mr-1'));</script>
+                                        5分钟阅读
+                                    </span>
+                                </div>
+                                <h2 class="text-xl font-bold mb-2">深入理解React Hooks原理</h2>
+                                <p class="text-gray-600 mb-4">本文详细分析了React Hooks的内部实现机制，包括useState、useEffect等核心Hook的工作原理...</p>
+                                <div class="flex justify-between items-center">
+                                    <a href="#" class="text-blue-600 hover:underline">阅读全文</a>
+                                    <span class="bg-blue-100 text-blue-800 text-xs px-2 py-1 rounded">React</span>
+                                </div>
+                            </div>
+                        </article>
+
+                        <article class="bg-white rounded-lg shadow-md overflow-hidden hover:shadow-lg transition-shadow">
+                            <img src="/agentV2/general-agent/vibe-coding/libs/images/placeholders/image-placeholder.svg" alt="文章封面" class="w-full h-48 object-cover">
+                            <div class="p-6">
+                                <div class="flex items-center text-sm text-gray-500 mb-2">
+                                    <span class="flex items-center mr-4">
+                                        <script>document.write(getIcon('calendar', 'w-4 h-4 mr-1'));</script>
+                                        2023-10-10
+                                    </span>
+                                    <span class="flex items-center">
+                                        <script>document.write(getIcon('clock', 'w-4 h-4 mr-1'));</script>
+                                        8分钟阅读
+                                    </span>
+                                </div>
+                                <h2 class="text-xl font-bold mb-2">TypeScript高级类型使用指南</h2>
+                                <p class="text-gray-600 mb-4">探索TypeScript中的高级类型特性，包括条件类型、映射类型、模板字面量类型等...</p>
+                                <div class="flex justify-between items-center">
+                                    <a href="#" class="text-blue-600 hover:underline">阅读全文</a>
+                                    <span class="bg-green-100 text-green-800 text-xs px-2 py-1 rounded">TypeScript</span>
+                                </div>
+                            </div>
+                        </article>
+                    </div>
+                </section>
+
+                <section class="mb-12">
+                    <h2 class="text-2xl font-bold mb-6">精选文章</h2>
+                    <div class="grid md:grid-cols-2 gap-6">
+                        <article class="bg-white rounded-lg shadow-md p-6 hover:shadow-lg transition-shadow">
+                            <h3 class="text-lg font-bold mb-2">Web性能优化实战</h3>
+                            <p class="text-gray-600 mb-4">分享我在实际项目中应用的Web性能优化技巧，包括图片懒加载、代码分割、缓存策略等...</p>
+                            <div class="flex justify-between items-center">
+                                <a href="#" class="text-blue-600 hover:underline">阅读全文</a>
+                                <span class="bg-purple-100 text-purple-800 text-xs px-2 py-1 rounded">性能优化</span>
+                            </div>
+                        </article>
+
+                        <article class="bg-white rounded-lg shadow-md p-6 hover:shadow-lg transition-shadow">
+                            <h3 class="text-lg font-bold mb-2">Node.js微服务架构设计</h3>
+                            <p class="text-gray-600 mb-4">介绍如何使用Node.js构建微服务架构，包括服务发现、负载均衡、容错处理等核心概念...</p>
+                            <div class="flex justify-between items-center">
+                                <a href="#" class="text-blue-600 hover:underline">阅读全文</a>
+                                <span class="bg-yellow-100 text-yellow-800 text-xs px-2 py-1 rounded">Node.js</span>
+                            </div>
+                        </article>
+                    </div>
+                </section>
+            </div>
+
+            <aside class="md:w-1/4">
+                <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+                    <div class="flex flex-col items-center mb-4">
+                        <img src="/agentV2/general-agent/vibe-coding/libs/images/avatars/default-user.jpg" alt="作者头像" class="w-24 h-24 rounded-full mb-3">
+                        <h3 class="text-xl font-bold">技术博主</h3>
+                        <p class="text-gray-600 text-sm">前端开发工程师</p>
+                    </div>
+                    <p class="text-gray-700 mb-4">热爱技术分享，专注于前端开发、Node.js和性能优化。</p>
+                    <div class="flex justify-center space-x-4">
+                        <a href="#" class="text-gray-500 hover:text-blue-600">
+                            <script>document.write(getIcon('github', 'w-6 h-6'));</script>
+                        </a>
+                        <a href="#" class="text-gray-500 hover:text-blue-400">
+                            <script>document.write(getIcon('twitter', 'w-6 h-6'));</script>
+                        </a>
+                        <a href="#" class="text-gray-500 hover:text-red-600">
+                            <script>document.write(getIcon('envelope', 'w-6 h-6'));</script>
+                        </a>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+                    <h3 class="text-lg font-bold mb-4 flex items-center">
+                        <script>document.write(getIcon('tag', 'w-5 h-5 mr-2'));</script>
+                        标签分类
+                    </h3>
+                    <div class="flex flex-wrap gap-2">
+                        <a href="#" class="bg-gray-100 hover:bg-gray-200 text-gray-800 px-3 py-1 rounded-full text-sm">JavaScript</a>
+                        <a href="#" class="bg-gray-100 hover:bg-gray-200 text-gray-800 px-3 py-1 rounded-full text-sm">React</a>
+                        <a href="#" class="bg-gray-100 hover:bg-gray-200 text-gray-800 px-3 py-1 rounded-full text-sm">Vue</a>
+                        <a href="#" class="bg-gray-100 hover:bg-gray-200 text-gray-800 px-3 py-1 rounded-full text-sm">Node.js</a>
+                        <a href="#" class="bg-gray-100 hover:bg-gray-200 text-gray-800 px-3 py-1 rounded-full text-sm">TypeScript</a>
+                        <a href="#" class="bg-gray-100 hover:bg-gray-200 text-gray-800 px-3 py-1 rounded-full text-sm">CSS</a>
+                        <a href="#" class="bg-gray-100 hover:bg-gray-200 text-gray-800 px-3 py-1 rounded-full text-sm">性能优化</a>
+                        <a href="#" class="bg-gray-100 hover:bg-gray-200 text-gray-800 px-3 py-1 rounded-full text-sm">算法</a>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-lg shadow-md p-6">
+                    <h3 class="text-lg font-bold mb-4 flex items-center">
+                        <script>document.write(getIcon('archiveBox', 'w-5 h-5 mr-2'));</script>
+                        归档
+                    </h3>
+                    <ul class="space-y-2">
+                        <li><a href="#" class="text-gray-600 hover:text-blue-600">2023年10月 (5)</a></li>
+                        <li><a href="#" class="text-gray-600 hover:text-blue-600">2023年9月 (8)</a></li>
+                        <li><a href="#" class="text-gray-600 hover:text-blue-600">2023年8月 (6)</a></li>
+                        <li><a href="#" class="text-gray-600 hover:text-blue-600">2023年7月 (4)</a></li>
+                        <li><a href="#" class="text-gray-600 hover:text-blue-600">2023年6月 (7)</a></li>
+                    </ul>
+                </div>
+            </aside>
+        </div>
+    </main>
+
+    <footer class="bg-gray-800 text-white py-8">
+        <div class="container mx-auto px-4">
+            <div class="flex flex-col md:flex-row justify-between">
+                <div class="mb-6 md:mb-0">
+                    <h3 class="text-xl font-bold mb-4">技术博客</h3>
+                    <p class="text-gray-400 max-w-md">分享前端开发、Node.js、性能优化等技术文章，记录学习历程。</p>
+                </div>
+                <div class="grid grid-cols-2 md:grid-cols-3 gap-8">
+                    <div>
+                        <h4 class="text-lg font-semibold mb-4">快速链接</h4>
+                        <ul class="space-y-2">
+                            <li><a href="#" class="text-gray-400 hover:text-white">首页</a></li>
+                            <li><a href="#" class="text-gray-400 hover:text-white">文章</a></li>
+                            <li><a href="#" class="text-gray-400 hover:text-white">项目</a></li>
+                            <li><a href="#" class="text-gray-400 hover:text-white">关于</a></li>
+                        </ul>
+                    </div>
+                    <div>
+                        <h4 class="text-lg font-semibold mb-4">分类</h4>
+                        <ul class="space-y-2">
+                            <li><a href="#" class="text-gray-400 hover:text-white">前端开发</a></li>
+                            <li><a href="#" class="text-gray-400 hover:text-white">后端技术</a></li>
+                            <li><a href="#" class="text-gray-400 hover:text-white">数据库</a></li>
+                            <li><a href="#" class="text-gray-400 hover:text-white">DevOps</a></li>
+                        </ul>
+                    </div>
+                    <div>
+                        <h4 class="text-lg font-semibold mb-4">联系我</h4>
+                        <ul class="space-y-2">
+                            <li class="flex items-center">
+                                <script>document.write(getIcon('envelope', 'w-5 h-5 mr-2 text-gray-400'));</script>
+                                <a href="#" class="text-gray-400 hover:text-white">contact@example.com</a>
+                            </li>
+                            <li class="flex items-center">
+                                <script>document.write(getIcon('github', 'w-5 h-5 mr-2 text-gray-400'));</script>
+                                <a href="#" class="text-gray-400 hover:text-white">GitHub</a>
+                            </li>
+                            <li class="flex items-center">
+                                <script>document.write(getIcon('twitter', 'w-5 h-5 mr-2 text-gray-400'));</script>
+                                <a href="#" class="text-gray-400 hover:text-white">Twitter</a>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            <div class="border-t border-gray-700 mt-8 pt-6 text-center text-gray-400">
+                <p>© 2023 技术博客. 保留所有权利.</p>
+            </div>
+        </div>
+    </footer>
+</body>
+</html>

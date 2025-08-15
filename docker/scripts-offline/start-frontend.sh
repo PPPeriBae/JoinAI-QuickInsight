@@ -81,8 +81,7 @@ log_success "前端依赖准备完成"
 # 设置环境变量
 export NODE_ENV=${NODE_ENV:-production}
 export PORT=${PORT:-${FRONTEND_PORT:-3010}}
-export NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-http://localhost:${BACKEND_PORT:-8079}/agentV2/general-agent/vibe-coding/backend}
-export NEXT_PUBLIC_API_BASE_URL=${NEXT_PUBLIC_API_BASE_URL:-http://localhost:${BACKEND_PORT:-8079}/agentV2/general-agent/vibe-coding/backend}
+export NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-/agentV2/general-agent/vibe-coding/backend}
 export NEXT_TELEMETRY_DISABLED=${NEXT_TELEMETRY_DISABLED:-1}
 
 # 显示配置信息

@@ -147,7 +147,6 @@ start_frontend() {
     #     -e NODE_ENV=production \
     #     -e PORT=3010 \
     #     -e NEXT_PUBLIC_API_URL=http://localhost:8079 \
-    #     -e NEXT_PUBLIC_API_BASE_URL=http://localhost:8079 \
     #     -e NEXT_TELEMETRY_DISABLED=1 \
     #     -v $(pwd):/app \
     #     # -v $(pwd)/components:/app/components \
@@ -182,7 +181,6 @@ start_frontend() {
         -e NODE_ENV=${NODE_ENV:-production} \
         -e PORT=${FRONTEND_PORT} \
         -e NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-http://localhost:${BACKEND_PORT}} \
-        -e NEXT_PUBLIC_API_BASE_URL=${NEXT_PUBLIC_API_BASE_URL:-http://localhost:${BACKEND_PORT}} \
         -e NEXT_TELEMETRY_DISABLED=${NEXT_TELEMETRY_DISABLED:-1} \
         -v $(pwd):/app \
         -v /app/node_modules \

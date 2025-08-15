@@ -12,6 +12,7 @@ import ProModal from "@/components/pro-modal";
 import { Button } from "@/components/ui/button";
 import { MODELS } from "@/lib/providers";
 import { HtmlHistory, Model } from "@/types";
+import { apiClient } from "@/lib/api-client";
 import { Settings } from "@/components/editor/ask-ai/settings";
 
 import { ReImagine } from "@/components/editor/ask-ai/re-imagine";
@@ -149,23 +150,16 @@ export function AskAI({
         const selectedElementHtml = selectedElement
           ? selectedElement.outerHTML
           : "";
-        const request = await fetch("http://localhost:8079/agentV2/general-agent/vibe-coding/backend/api/ai/ask-ai", {
-          method: "PUT",
-          body: JSON.stringify({
-            prompt,
-            html,
-            previousPrompt,
-            selectedElementHtml,
-            mode,
-            model,
-          }),
-          headers: {
-            "Content-Type": "application/json",
-          },
-          signal: abortController.signal,
-        });
+        const request = await apiClient.editAI({
+          prompt,
+          html,
+          previousPrompt,
+          selectedElementHtml,
+          mode,
+          model,
+        }, abortController.signal);
 
-        if (request && request.body) {
+        if (request) {
           const res = await request.json();
           if (!request.ok) {
             if (res.openLogin) {
@@ -199,17 +193,11 @@ export function AskAI({
           mode: mode,
           model,
         };
-        const request = await fetch("http://localhost:8079/agentV2/general-agent/vibe-coding/backend/api/ai/ask-ai", {
-          method: "POST",
-          body: JSON.stringify(requestBody),
-          headers: {
-            "Content-Type": "application/json",
-          },
-          signal: abortController.signal,
-        });
-        if (request && request.body) {
-          const reader = request.body.getReader();
+        const stream = await apiClient.generateAI(requestBody, abortController.signal);
+        if (stream) {
+          const reader = stream.getReader();
           const decoder = new TextDecoder("utf-8");
+          let sseBuffer = "";
           const selectedModel = MODELS.find(
             (m) => m?.value === model
           );
@@ -217,6 +205,45 @@ export function AskAI({
           const read = async () => {
             const { done, value } = await reader.read();
             if (done) {
+              // flush any remaining buffered partial line
+              if (sseBuffer.length > 0) {
+                const flushLines = sseBuffer.split('\n');
+                for (let i = 0; i < flushLines.length; i++) {
+                  const line = flushLines[i];
+                  if (!line.startsWith('data: ')) continue;
+                try {
+                  const data = JSON.parse(line.slice(6));
+                  // 统一错误透传处理（SSE）
+                  if (data?.error || data?.ok === false || data?.message) {
+                    const msg = data?.message || (typeof data?.error === 'string' ? data.error : '服务异常');
+                    toast.error(msg);
+                    setisAiWorking(false);
+                    try { reader.cancel(); } catch {}
+                    abortController.abort();
+                    return;
+                  }
+                    
+                    if (data.content) {
+                      thinkResponse += data.content;
+                      if (selectedModel?.isThinker) {
+                        const thinkMatch = thinkResponse.match(/<think>[\s\S]*/)?.[0];
+                        if (thinkMatch && !thinkResponse?.includes("</think>")) {
+                          if ((contentThink?.length ?? 0) < 3) {
+                            setOpenThink(true);
+                          }
+                          setThink(thinkMatch.replace("<think>", "").trim());
+                          contentThink += data.content;
+                        }
+                      }
+                      contentResponse += data.content;
+                    }
+                    // ignore done here, main flow will handle below
+                  } catch (e) {
+                    // ignore malformed final partials
+                  }
+                }
+                sseBuffer = '';
+              }
               const isJson =
                 contentResponse.trim().startsWith("{") &&
                 contentResponse.trim().endsWith("}");
@@ -260,13 +287,28 @@ export function AskAI({
             }
 
             const chunk = decoder.decode(value, { stream: true });
-
-            // 解析SSE格式的数据
-            const lines = chunk.split('\n');
-            for (const line of lines) {
-              if (line.startsWith('data: ')) {
+            // 将本次chunk先累计到缓冲区
+            sseBuffer += chunk;
+            // 仅处理完整行，保留最后一条未完整的半行到缓冲区
+            const lastNewlineIndex = sseBuffer.lastIndexOf('\n');
+            if (lastNewlineIndex !== -1) {
+              const processPart = sseBuffer.slice(0, lastNewlineIndex);
+              sseBuffer = sseBuffer.slice(lastNewlineIndex + 1);
+              const lines = processPart.split('\n');
+              for (const rawLine of lines) {
+                const line = rawLine; // 保持原样，SSE标准按整行解析
+                if (!line.startsWith('data: ')) continue;
                 try {
                   const data = JSON.parse(line.slice(6));
+                  // 统一错误透传处理（SSE）
+                  if (data?.error || data?.ok === false || data?.message) {
+                    const msg = data?.message || (typeof data?.error === 'string' ? data.error : '服务异常');
+                    toast.error(msg);
+                    setisAiWorking(false);
+                    try { reader.cancel(); } catch {}
+                    abortController.abort();
+                    continue;
+                  }
                   if (data.content) {
                     thinkResponse += data.content;
                     if (selectedModel?.isThinker) {
@@ -277,14 +319,13 @@ export function AskAI({
                         }
                         setThink(thinkMatch.replace("<think>", "").trim());
                         contentThink += data.content;
-                        return read();
+                        continue; // 等待更多内容
                       }
                     }
                     contentResponse += data.content;
                   }
                   if (data.done) {
-                    // 处理完成标志
-                    return read();
+                    // 继续读到 done 分支统一处理
                   }
                 } catch (e) {
                   console.warn('Failed to parse SSE data:', line);
