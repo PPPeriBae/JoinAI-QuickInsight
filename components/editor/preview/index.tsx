@@ -7,6 +7,48 @@ import { TbReload, TbEdit, TbEye, TbPointer, TbKeyboard, TbBold, TbItalic, TbUnd
 
 import { htmlTagToText } from "@/lib/html-tag-to-text";
 
+// 获取基础URL用于iframe中的资源加载
+const getBaseUrl = () => {
+  if (typeof window === 'undefined') return '';
+  const basePath = '/agentV2/general-agent/vibe-coding';
+  return `${window.location.origin}${basePath}/`;
+};
+
+// 处理HTML，注入base标签确保资源路径正确解析
+const processHtmlForIframe = (html: string): string => {
+  const baseUrl = getBaseUrl();
+
+  // 如果是完整的HTML文档
+  if (html.includes('<!DOCTYPE html>')) {
+    // 检查是否已经有base标签
+    if (html.includes('<base ')) {
+      return html;
+    }
+
+    // 在head标签中注入base标签
+    const baseTag = `<base href="${baseUrl}">`;
+    if (html.includes('<head>')) {
+      return html.replace('<head>', `<head>\n    ${baseTag}`);
+    } else if (html.includes('<head ')) {
+      return html.replace(/(<head[^>]*>)/, `$1\n    ${baseTag}`);
+    }
+  }
+
+  // 如果不是完整HTML，包装成完整HTML并添加base标签
+  return `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <base href="${baseUrl}">
+    <title>Preview</title>
+</head>
+<body>
+    ${html}
+</body>
+</html>`;
+};
+
 export const Preview = ({
   html,
   isResizing,
@@ -32,6 +74,22 @@ export const Preview = ({
   mode?: "ui" | "ppt";
   onHtmlChange?: (newHtml: string) => void;
 }) => {
+  // Blob URL for iframe src (alternative to srcDoc)
+  const [blobUrl, setBlobUrl] = useState<string>('');
+
+  // 创建Blob URL用于iframe src（备选方案）
+  useEffect(() => {
+    if (mode === "ui" && html) {
+      const processedHtml = processHtmlForIframe(html);
+      const blob = new Blob([processedHtml], { type: 'text/html' });
+      const url = URL.createObjectURL(blob);
+      setBlobUrl(url);
+
+      return () => {
+        URL.revokeObjectURL(url);
+      };
+    }
+  }, [html, mode]);
   const [hoveredElement, setHoveredElement] = useState<HTMLElement | null>(
     null
   );
@@ -78,7 +136,7 @@ export const Preview = ({
     requestAnimationFrame(tryScroll);
   };
 
-  // 手动刷新 iframe (PPT模式)
+  // 手动刷新 iframe (支持UI和PPT模式)
   const handleRefreshIframe = () => {
     isManualRefresh.current = true;
     if (iframeRef?.current) {
@@ -88,26 +146,64 @@ export const Preview = ({
       } catch (e) {
         lastScrollTop.current = 0;
       }
-      const content = iframe.srcdoc;
-      iframe.srcdoc = "";
-      setTimeout(() => {
-        iframe.srcdoc = content;
-        if (iframeRef.current) {
+
+      if (mode === "ui") {
+        // UI模式：重新创建blob URL并刷新
+        if (html) {
+          const processedHtml = processHtmlForIframe(html);
+          const blob = new Blob([processedHtml], { type: 'text/html' });
+          const newUrl = URL.createObjectURL(blob);
+
+          // 清理旧的blob URL
+          if (blobUrl) {
+            URL.revokeObjectURL(blobUrl);
+          }
+
+          // 设置新的blob URL
+          setBlobUrl(newUrl);
+
+          // 等待React更新完成后恢复滚动位置
           setTimeout(() => {
-            try {
-              if (iframeRef.current?.contentWindow) {
-                iframeRef.current.contentWindow.scrollTo(0, lastScrollTop.current);
-              }
-              if (iframeRef.current?.contentDocument?.documentElement) {
-                iframeRef.current.contentDocument.documentElement.scrollTop = lastScrollTop.current;
-              }
-            } catch (e) {
-              // ignore
+            if (iframeRef.current) {
+              setTimeout(() => {
+                try {
+                  if (iframeRef.current?.contentWindow) {
+                    iframeRef.current.contentWindow.scrollTo(0, lastScrollTop.current);
+                  }
+                  if (iframeRef.current?.contentDocument?.documentElement) {
+                    iframeRef.current.contentDocument.documentElement.scrollTop = lastScrollTop.current;
+                  }
+                } catch (e) {
+                  // ignore
+                }
+                isManualRefresh.current = false;
+              }, 100); // UI模式需要更长的等待时间
             }
-            isManualRefresh.current = false;
           }, 10);
         }
-      }, 10);
+      } else {
+        // PPT模式：使用原有的srcDoc刷新逻辑
+        const content = iframe.srcdoc;
+        iframe.srcdoc = "";
+        setTimeout(() => {
+          iframe.srcdoc = content;
+          if (iframeRef.current) {
+            setTimeout(() => {
+              try {
+                if (iframeRef.current?.contentWindow) {
+                  iframeRef.current.contentWindow.scrollTo(0, lastScrollTop.current);
+                }
+                if (iframeRef.current?.contentDocument?.documentElement) {
+                  iframeRef.current.contentDocument.documentElement.scrollTop = lastScrollTop.current;
+                }
+              } catch (e) {
+                // ignore
+              }
+              isManualRefresh.current = false;
+            }, 10);
+          }
+        }, 10);
+      }
     }
   };
 
@@ -582,9 +678,10 @@ export const Preview = ({
               currentTab !== "preview" && device === "desktop" && mode === "ui",
           }
         )}
-        srcDoc={mode === "ppt" ? 
-          `<!DOCTYPE html>\n<html>\n<head>\n    <meta charset="UTF-8">\n    <meta name="viewport" content="width=device-width, initial-scale=1.0">\n    <style>\n        body { margin: 0; padding: 0; overflow: auto; }\n    </style>\n</head>\n<body>\n    ${html}\n</body>\n</html>` :
-          html
+        src={mode === "ui" && blobUrl ? blobUrl : undefined}
+        srcDoc={mode === "ppt" ?
+          `<!DOCTYPE html>\n<html>\n<head>\n    <meta charset="UTF-8">\n    <meta name="viewport" content="width=device-width, initial-scale=1.0">\n    <base href="${getBaseUrl()}">\n    <style>\n        body { margin: 0; padding: 0; overflow: auto; }\n    </style>\n</head>\n<body>\n    ${html}\n</body>\n</html>` :
+          (blobUrl ? undefined : processHtmlForIframe(html))
         }
         onLoad={handleIframeLoad}
       />

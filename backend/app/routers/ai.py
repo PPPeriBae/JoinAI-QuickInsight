@@ -88,8 +88,9 @@ async def ask_ai(request: AIGenerateRequest):
                 yield f"data: {json.dumps({'done': True})}\n\n"
 
             except Exception as e:
-                logger.error(f"[ASK-AI] Stream error: {str(e)}")
-                yield f"data: {json.dumps({'error': str(e)})}\n\n"
+                # 记录日志并通过SSE向前端透传统一的错误结构
+                logger.error(f"[ASK-AI] 大模型出错: {str(e)}")
+                yield f"data: {json.dumps({'ok': False, 'error': True, 'message': str(e)})}\n\n"
 
         return StreamingResponse(
             generate_stream(),
@@ -102,10 +103,14 @@ async def ask_ai(request: AIGenerateRequest):
         )
 
     except Exception as e:
+        # 统一错误结构并记录日志
         logger.error(f"[ASK-AI] Error: {str(e)}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"AI生成失败: {str(e)}"
+            detail={
+                "ok": False,
+                "message": f"AI生成失败: {str(e)}"
+            }
         )
 
 
@@ -174,21 +179,23 @@ async def edit_ai(request: AIEditRequest):
         }
         
     except Exception as error:
+        # 统一错误结构并记录日志
+        logger.error(f"[ASK-AI][PUT] Error: {str(error)}")
         if "exceeded your monthly included credits" in str(error) or "insufficient quota" in str(error):
             raise HTTPException(
                 status_code=402,
                 detail={
                     "ok": False,
-                    "openProModal": True,
                     "message": str(error),
+                    "openProModal": True,
                 }
             )
         raise HTTPException(
             status_code=500,
             detail={
                 "ok": False,
-                "openSelectProvider": True,
                 "message": str(error) or "An error occurred while processing your request.",
+                "openSelectProvider": True,
             }
         )
         

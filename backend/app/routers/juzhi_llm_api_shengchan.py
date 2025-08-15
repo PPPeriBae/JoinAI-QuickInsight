@@ -38,6 +38,7 @@ def get_signature(host, date, request_line, api_secret):
     print(f"signature:{signature}")
     return signature
 
+# 带鉴权
 def get_client(request_url, api_key, api_secret, model_id, model_source, trace_id):
     # Generate authorization
     http_method = "POST"
@@ -76,7 +77,16 @@ def get_client(request_url, api_key, api_secret, model_id, model_source, trace_i
     client = AsyncOpenAI(api_key=auth_base64, base_url=request_url)
     return client
 
-def get_provider_config(model_value: str = "deepseek-chat") -> dict:
+
+# def get_client_s(request_url, api_key):
+    
+#     # openAI 
+#     print(f"base_url的值: {request_url}")
+#     print(f"api_key的值: {api_key}")
+#     client = AsyncOpenAI(api_key=api_key, base_url=request_url)
+#     return client
+
+def get_provider_config(model_value: str = "DeepSeek-V3") -> dict:
     """
     根据模型名称获取provider配置
     
@@ -88,12 +98,12 @@ def get_provider_config(model_value: str = "deepseek-chat") -> dict:
     """
     import os
     
-    # 模型配置映射
+    # 模型配置映射 讯飞
     models = {
         "DeepSeek-V3": {
             "name": "DeepSeek V3",
             "provider": "local",
-            "base_url": "http://10.246.162.8.30009/openapi/flames/api/v1/openai/chat",# os.getenv("DEEPSEEK_V3_BASE_URL", ""),
+            "base_url": "http://10.252.122.15:30105/openapi/flames/api/v1/openai/chat",# os.getenv("DEEPSEEK_V3_BASE_URL", ""),
             "api_key": "BD907C40E98C417EACF1",
             "api_secret": "57AEDFBEBBE94F679BDD0243A638BB67",
             "model_id": "c1eab462-b433-4dcf-87eb-83fea974743b",
@@ -101,7 +111,7 @@ def get_provider_config(model_value: str = "deepseek-chat") -> dict:
         "DeepSeek-R1": {
             "name": "DeepSeek R1",
             "provider": "local",
-            "base_url": "http://10.246.162.8.30009/openapi/flames/api/v1/openai/chat",
+            "base_url": "http://10.252.122.15:30105/openapi/flames/api/v1/openai/chat",
             "api_key": "BD907C40E98C417EACF1",
             "api_secret": "57AEDFBEBBE94F679BDD0243A638BB67",
             "model_id":"eafbff3b-b65d-4909-bab9-59f3dee1102e",
@@ -109,7 +119,7 @@ def get_provider_config(model_value: str = "deepseek-chat") -> dict:
         "qwen3_coder": {
             "name": "Qwen3 Coder",
             "provider": "local",
-            "base_url": "http://10.246.162.8.30009/openapi/flames/api/v1/openai/chat",
+            "base_url": "http://10.252.122.15:30105/openapi/flames/api/v1/openai/chat",
             "api_key": "545813E08FD8419E87AC",
             "api_secret": "17702C85E1AD4124A96365ED43DC5501",
             "model_id":"95fbc1f8-fc4a-44ec-a591-3a2149de8942",
@@ -117,13 +127,36 @@ def get_provider_config(model_value: str = "deepseek-chat") -> dict:
         "Qwen3-235B_sort1": {
             "name": "Qwen3 235B",
             "provider": "local",
-            "base_url": "http://10.246.162.8.30009/openapi/flames/api/v1/openai/chat",
+            "base_url": "http://10.252.122.15:30105/openapi/flames/api/v1/openai/chat",
             "api_key": "545813E08FD8419E87AC",
             "api_secret": "17702C85E1AD4124A96365ED43DC5501",
             "model_id":"fbd95b0d-a225-4228-955b-abb58140091b",
         },
-
     }
+    
+    # 内部网关
+    # models = {
+    #     "DeepSeek-V3": {
+    #         "name": "DeepSeek V3",
+    #         "base_url": "http://10.246.162.139:4000/v1",
+    #         "api_key": "sk-66UhVisVQKUCg9uoq4Cl8g",
+    #     },
+    #     "DeepSeek-R1": {
+    #         "name": "DeepSeek R1",
+    #         "base_url": "http://10.246.162.139:4000/v1",
+    #         "api_key": "sk-66UhVisVQKUCg9uoq4Cl8g",
+    #     },
+    #     "qwen3_coder": {
+    #         "name": "Qwen3 Coder",
+    #         "base_url": "http://10.246.162.139:4000/v1",
+    #         "api_key": "sk-66UhVisVQKUCg9uoq4Cl8g",
+    #     },
+    #     "Qwen3-235B_sort1": {
+    #         "name": "Qwen3 235B",
+    #         "base_url": "http://10.246.162.139:4000/v1",
+    #         "api_key": "sk-66UhVisVQKUCg9uoq4Cl8g",
+    #     },
+    # }
     
     config = models.get(model_value)
     if not config:
@@ -136,7 +169,7 @@ def get_provider_config(model_value: str = "deepseek-chat") -> dict:
 def create_openai_client(model_value: str = "Deepseek-V3") -> AsyncOpenAI:
     """创建OpenAI客户端"""
     config = get_provider_config(model_value)
-    logger.info(f"[ASK-AI] Using provider: {config['name']}, baseUrl: {config['base_url']}, model: {model_value}, api_key: {config['api_key']}, api_secret: {config['api_secret']}, model_id: {config['model_id']}")
+    logger.info(f"[ASK-AI] Using provider: {config['name']}, baseUrl: {config['base_url']}")
 
     client = get_client(
         request_url=config["base_url"],
@@ -146,6 +179,9 @@ def create_openai_client(model_value: str = "Deepseek-V3") -> AsyncOpenAI:
         model_source="public",
         trace_id=getUUID()
     )
+    
+    # client = AsyncOpenAI(api_key=config["api_key"], base_url=config["base_url"])
+    
     return client
 
 

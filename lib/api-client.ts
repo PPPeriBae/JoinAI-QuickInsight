@@ -5,8 +5,11 @@
 import axios, { AxiosInstance, AxiosResponse } from 'axios';
 
 // API基础URL - 支持前后端分离部署
-// 优先使用环境变量，如果都未设置则使用默认的8079端口
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8079/agentV2/general-agent/vibe-coding/backend';
+// 优先使用环境变量，如果未设置则使用默认的相对路径
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || '/agentV2/general-agent/vibe-coding/backend';
+
+// 前端basePath - 用于前端内部路由和资源
+const FRONTEND_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH || '/agentV2/general-agent/vibe-coding';
 // 会话管理
 const getSessionId = (): string => {
   if (typeof window === 'undefined') return '';
@@ -140,7 +143,7 @@ class APIClient {
   }
 
   // AI生成 - 流式响应
-  async generateAI(request: AIGenerateRequest): Promise<ReadableStream> {
+  async generateAI(request: any, signal?: AbortSignal): Promise<ReadableStream> {
     const response = await fetch(`${API_BASE_URL}/api/ai/ask-ai`, {
       method: 'POST',
       headers: {
@@ -148,6 +151,7 @@ class APIClient {
         'X-Session-ID': this.sessionId,
       },
       body: JSON.stringify(request),
+      signal,
     });
 
     if (!response.ok) {
@@ -161,10 +165,31 @@ class APIClient {
     return response.body;
   }
 
-  // 健康检查
+  // AI编辑 - 流式响应 (PUT方法)
+  async editAI(request: any, signal?: AbortSignal): Promise<Response> {
+    const response = await fetch(`${API_BASE_URL}/api/ai/ask-ai`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Session-ID': this.sessionId,
+      },
+      body: JSON.stringify(request),
+      signal,
+    });
+
+    return response;
+  }
+
+  // 健康检查 - 调用前端API路由
   async healthCheck(): Promise<{ status: string; version: string }> {
-    const response = await this.client.get('/health');
-    return response.data;
+    // 使用预定义的前端basePath常量
+    const healthUrl = `${FRONTEND_BASE_PATH}/api/health`;
+
+    const response = await fetch(healthUrl);
+    if (!response.ok) {
+      throw new Error(`Health check failed: ${response.status}`);
+    }
+    return response.json();
   }
 }
 
