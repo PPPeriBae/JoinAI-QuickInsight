@@ -68,6 +68,7 @@ async def ask_ai(request: AIGenerateRequest):
                         },
                     ],
                     stream=True,
+                    temperature=0.3,
                     max_tokens=16384,  # 设置为16K，充分利用DeepSeek V3的token限制
                 )
                 
