@@ -17,6 +17,7 @@
 
 - [快速开始](#快速开始)
 - [部署方式](#部署方式)
+- [部署脚本详解](#部署脚本详解)
 - [配置说明](#配置说明)
 - [API文档](#api文档)
 - [开发指南](#开发指南)
@@ -35,17 +36,27 @@
 git clone https://github.com/oosk-hu/joinai-vibe-coding.git
 cd joinai-vibe-coding
 
-# 2. 配置环境变量（可选）
-cp .env.example .env
-# 编辑 .env 文件，配置AI API密钥
+# 2. 配置CPU架构（重要！）
+# 编辑 deploy-offline.sh 文件，根据您的机器架构选择：
+# ARM64机器（Apple M1/M2/M3、ARM服务器）：IMAGE_TAG="arm64-v3"
+# AMD64机器（Intel/AMD处理器）：IMAGE_TAG="amd64-v3"
 
-# 3. 启动服务
-./deploy-offline.sh start
+# 3. 配置环境变量
+# 根据部署环境修改 .env 文件，参考 doc/生产环境和本地环境差异.md
+# 本地开发：NEXT_PUBLIC_API_URL=http://localhost:8079/agentV2/general-agent/vibe-coding/backend
+# 生产部署：NEXT_PUBLIC_API_URL=/agentV2/general-agent/vibe-coding/backend
 
-# 4. 验证部署
+# 4. 启动服务
+# 本地开发（推荐）：
+./deploy-offline.sh dev
+
+# 生产部署：
+./deploy-offline.sh prod
+
+# 5. 验证部署
 ./test_server_deployment.sh
 
-# 5. 访问服务
+# 6. 访问服务
 # 前端：http://localhost:3010/agentV2/general-agent/vibe-coding
 # 后端API：http://localhost:8079/agentV2/general-agent/vibe-coding/backend
 ```
@@ -54,16 +65,57 @@ cp .env.example .env
 
 ### Docker离线部署（推荐）
 
+#### 🔧 CPU架构配置
+**重要：首先根据您的机器架构修改 `deploy-offline.sh` 文件：**
+
+```bash
+# 编辑 deploy-offline.sh 文件，找到 IMAGE_TAG 行：
+
+# ARM64机器（Apple M1/M2/M3、ARM服务器）
+IMAGE_TAG="arm64-v3"
+
+# AMD64机器（Intel/AMD处理器）
+IMAGE_TAG="amd64-v3"
+```
+
+#### 🌍 环境配置
+**根据部署环境修改 `.env` 文件（参考 `doc/生产环境和本地环境差异.md`）：**
+
+```bash
+# 本地开发环境
+NEXT_PUBLIC_API_URL=http://localhost:8079/agentV2/general-agent/vibe-coding/backend
+NODE_ENV=development
+DEBUG=true
+
+# 生产部署环境
+NEXT_PUBLIC_API_URL=/agentV2/general-agent/vibe-coding/backend
+NODE_ENV=production
+DEBUG=false
+```
+
+#### 📦 构建和管理
+
 **构建镜像：**
 ```bash
 ./deploy-offline.sh build
 ```
 
+**启动服务：**
+```bash
+# 开发模式（推荐用于本地开发）
+./deploy-offline.sh dev
+# 特性：支持热重载，代码修改自动更新，详细日志
+
+# 生产模式（推荐用于生产部署）
+./deploy-offline.sh prod
+# 特性：优化性能，完整监控，稳定运行
+
+# 使用.env配置启动
+./deploy-offline.sh start
+```
+
 **管理服务：**
 ```bash
-# 启动服务
-./deploy-offline.sh start
-
 # 查看状态
 ./deploy-offline.sh status
 
@@ -78,9 +130,14 @@ cp .env.example .env
 
 # 清理数据
 ./deploy-offline.sh clean
+
+# 显示帮助
+./deploy-offline.sh help
 ```
 
-### 本地开发模式
+### 本地开发模式（不推荐）
+
+如果您不想使用Docker，可以直接运行：
 
 ```bash
 # 前端开发
@@ -93,23 +150,182 @@ pip install -r requirements.txt
 python start.py  # http://localhost:8079
 ```
 
+**注意：推荐使用 `./deploy-offline.sh dev` 进行本地开发，支持热重载且环境一致。**
+
+## 📋 部署脚本详解
+
+### `./deploy-offline.sh` 完整使用指南
+
+#### 🎯 命令概览
+```bash
+./deploy-offline.sh <command>
+
+# 主要命令：
+start     - 启动服务（使用.env配置）
+dev       - 启动开发模式（基于.env + 热重载覆盖）
+prod      - 启动生产模式（基于.env + 生产配置覆盖）
+stop      - 停止所有服务
+restart   - 重启所有服务
+status    - 查看服务状态
+logs      - 查看服务日志
+clean     - 清理所有容器和网络
+build     - 构建多架构离线镜像
+help      - 显示帮助信息
+```
+
+#### 🔧 部署前准备
+
+**1. CPU架构配置（必须）**
+```bash
+# 编辑 deploy-offline.sh 文件，找到第45行左右：
+
+# ARM64机器（Apple M1/M2/M3、ARM服务器）
+IMAGE_TAG="arm64-v3"
+
+# AMD64机器（Intel/AMD处理器）
+IMAGE_TAG="amd64-v3"
+```
+
+**2. 环境变量配置（重要）**
+```bash
+# 根据 doc/生产环境和本地环境差异.md 修改 .env 文件
+
+# 本地开发配置
+NEXT_PUBLIC_API_URL=http://localhost:8079/agentV2/general-agent/vibe-coding/backend
+NODE_ENV=development
+DEBUG=true
+
+# 生产部署配置
+NEXT_PUBLIC_API_URL=/agentV2/general-agent/vibe-coding/backend
+NODE_ENV=production
+DEBUG=false
+```
+
+#### 🚀 使用场景
+
+**本地开发（推荐）**
+```bash
+./deploy-offline.sh dev
+```
+- ✅ 前后端代码热重载
+- ✅ 修改代码自动更新，无需重启容器
+- ✅ 详细的开发日志输出
+- ✅ 快速调试和测试
+
+**生产部署**
+```bash
+./deploy-offline.sh prod
+```
+- ✅ 优化的生产环境配置
+- ✅ 完整的服务监控
+- ✅ 稳定的运行环境
+- ✅ 安全的配置设置
+
+**测试.env配置**
+```bash
+./deploy-offline.sh start
+```
+- ✅ 完全使用.env文件中的配置
+- ✅ 验证配置文件的正确性
+- ✅ 适合测试特定配置
+
+#### 📊 配置继承关系
+
+| 配置项 | start命令 | dev命令 | prod命令 |
+|--------|-----------|---------|----------|
+| **端口配置** | ✅ .env | ✅ .env | ✅ .env |
+| **API地址** | ✅ .env | ✅ .env | ✅ .env |
+| **AI配置** | ✅ .env | ✅ .env | ✅ .env |
+| **NODE_ENV** | ✅ .env | 🔄 development | 🔄 production |
+| **DEBUG** | ✅ .env | 🔄 true | 🔄 false |
+
+#### 🔍 服务管理
+
+**查看状态**
+```bash
+./deploy-offline.sh status
+# 显示：容器状态、端口占用、资源使用
+```
+
+**查看日志**
+```bash
+./deploy-offline.sh logs
+# 显示：前后端实时日志
+```
+
+**重启服务**
+```bash
+./deploy-offline.sh restart
+# 等同于：stop + start
+```
+
+**清理环境**
+```bash
+./deploy-offline.sh clean
+# 清理：容器、网络、数据卷（谨慎使用）
+```
+
 ## ⚙️ 配置说明
 
 ### 环境变量配置
 项目使用统一的 `.env` 文件管理配置：
 
 ```bash
+# ================================
 # 服务端口配置
+# ================================
 BACKEND_PORT=8079
 FRONTEND_PORT=3010
+MONGODB_PORT=27017
 
-# API地址配置
+# ================================
+# API地址配置（重要！）
+# ================================
+# 本地开发环境
 NEXT_PUBLIC_API_URL=http://localhost:8079/agentV2/general-agent/vibe-coding/backend
 
+# 生产部署环境（使用相对路径）
+# NEXT_PUBLIC_API_URL=/agentV2/general-agent/vibe-coding/backend
+
+# 前端basePath配置
+NEXT_PUBLIC_BASE_PATH=/agentV2/general-agent/vibe-coding
+
+# ================================
+# 运行模式配置
+# ================================
+# 开发模式（支持热重载）
+NODE_ENV=development
+DEBUG=true
+
+# 生产模式
+# NODE_ENV=production
+# DEBUG=false
+
+# ================================
 # AI模型配置
+# ================================
 CUSTOM_API_KEY=your-ai-api-key-here
 CUSTOM_MODEL_NAME=deepseek-chat
+
+# ================================
+# 其他配置
+# ================================
+LOG_LEVEL=INFO
+SESSION_EXPIRE_DAYS=7
+NEXT_TELEMETRY_DISABLED=1
+PUPPETEER_SKIP_DOWNLOAD=true
 ```
+
+### 部署环境差异
+
+**详细配置差异请参考：`doc/生产环境和本地环境差异.md`**
+
+| 配置项 | 本地开发 | 生产部署 | 说明 |
+|--------|----------|----------|------|
+| **CPU架构** | 根据机器选择 | 根据服务器选择 | ARM64/AMD64 |
+| **API_URL** | `http://localhost:8079/...` | `/agentV2/...` | 绝对路径vs相对路径 |
+| **NODE_ENV** | `development` | `production` | 开发vs生产模式 |
+| **DEBUG** | `true` | `false` | 调试信息开关 |
 
 ## 📚 API文档
 
@@ -141,15 +357,66 @@ joinai-vibe-coding/
 ```
 
 ### 开发流程
-1. 修改代码后，容器会自动重载
-2. 前端支持热更新
-3. 后端修改需重启容器
+
+#### 🔥 热重载开发（推荐）
+```bash
+# 启动开发模式
+./deploy-offline.sh dev
+
+# 开发体验：
+# ✅ 前端：修改React组件立即生效
+# ✅ 后端：修改Python代码自动重启
+# ✅ 样式：CSS修改实时更新
+# ✅ 配置：环境变量修改需重启容器
+```
+
+#### 🏭 生产部署
+```bash
+# 启动生产模式
+./deploy-offline.sh prod
+
+# 生产特性：
+# ✅ 性能优化：代码压缩和优化
+# ✅ 稳定运行：完整的错误处理
+# ✅ 监控支持：详细的日志记录
+# ✅ 安全配置：生产级别的安全设置
+```
+
+#### 📋 开发建议
+1. **本地开发**：使用 `./deploy-offline.sh dev`
+2. **测试部署**：使用 `./deploy-offline.sh prod` 验证生产配置
+3. **代码修改**：开发模式下无需重启容器
+4. **环境切换**：修改 `.env` 文件后重启容器
 
 ## 🔧 故障排除
 
 ### 常见问题
 
-**端口占用**
+#### ❌ CPU架构不匹配
+```bash
+# 错误：镜像无法运行或性能差
+# 解决：修改 deploy-offline.sh 中的 IMAGE_TAG
+
+# ARM64机器（Apple M1/M2/M3）
+IMAGE_TAG="arm64-v3"
+
+# AMD64机器（Intel/AMD）
+IMAGE_TAG="amd64-v3"
+```
+
+#### ❌ API路径错误
+```bash
+# 错误：前端无法连接后端
+# 解决：检查 .env 文件中的 NEXT_PUBLIC_API_URL
+
+# 本地开发
+NEXT_PUBLIC_API_URL=http://localhost:8079/agentV2/general-agent/vibe-coding/backend
+
+# 生产部署
+NEXT_PUBLIC_API_URL=/agentV2/general-agent/vibe-coding/backend
+```
+
+#### ❌ 端口占用
 ```bash
 # 检查端口占用
 lsof -i :3010
@@ -159,7 +426,7 @@ lsof -i :8079
 ./deploy-offline.sh stop
 ```
 
-**容器问题**
+#### ❌ 容器问题
 ```bash
 # 查看容器状态
 docker ps
@@ -174,10 +441,22 @@ docker logs joinai-v5-backend-offline
 ./deploy-offline.sh start
 ```
 
-**测试部署**
+#### ❌ 热重载不工作
+```bash
+# 确保使用开发模式
+./deploy-offline.sh dev
+
+# 检查环境变量
+echo $NODE_ENV  # 应该是 development
+```
+
+#### ✅ 测试部署
 ```bash
 # 运行完整测试
 ./test_server_deployment.sh
+
+# 手动验证
+curl http://localhost:8079/agentV2/general-agent/vibe-coding/backend/health
 ```
 
 ## 📖 更多信息
