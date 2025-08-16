@@ -72,3 +72,7 @@ backend/app/routers/__pycache__/
 
 # 数据库和日志文件
 data/
+
+# 开发文件
+.cursor/
+output/
