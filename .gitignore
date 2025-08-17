@@ -89,3 +89,5 @@ data/
 # 开发文件
 .cursor/
 output/
+.bash_history
+__pycache__
