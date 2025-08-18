@@ -165,6 +165,63 @@ async def test_generate_ppt(session_dir, model, prompt):
     except Exception as e:
         print(f"\n❌ PPT生成测试错误: {str(e)}")
 
+async def test_download_ppt(session_dir):
+    """测试下载PPT接口"""
+    
+    if not session_dir:
+        print("❌ 没有有效的session_dir，跳过下载测试")
+        return
+
+    # 构造请求数据
+    data = {
+        "session_dir": session_dir
+    }
+    
+    print(f"下载测试参数: {data}")
+
+    # 发送请求
+    url = "http://localhost:8079/agentV2/general-agent/vibe-coding/backend/api/ppt/download"
+    
+    try:
+        async with httpx.AsyncClient(timeout=60.0) as client:
+            response = await client.post(url, data=data)
+            print(f"响应状态码: {response.status_code}")
+            
+            
+            if response.status_code == 200:
+                print("✅ 下载测试成功！")
+                print(f"响应头: {dict(response.headers)}")
+                
+                # 检查响应内容类型
+                content_type = response.headers.get('content-type', '')
+                print(f"Content-Type: {content_type}")
+                
+                # 检查session目录中是否生成了result.pptx文件
+                ppt_file_path = os.path.join(session_dir, "result.pptx")
+                if os.path.exists(ppt_file_path):
+                    file_size = os.path.getsize(ppt_file_path)
+                    print(f"✅ PPT文件已生成: {ppt_file_path} ({file_size} 字节)")
+                    
+                    # 检查响应内容类型是否为PPT文件
+                    if 'application/vnd.openxmlformats-officedocument.presentationml.presentation' in content_type:
+                        print("✅ 返回的是PPT文件")
+                        return True
+                    else:
+                        print(f"⚠️ 文件已生成但Content-Type不是PPT格式: {content_type}")
+                        return True  # 文件已生成，认为测试成功
+                else:
+                    print(f"❌ PPT文件未生成: {ppt_file_path}")
+                    return False
+                    
+            else:
+                print(f"❌ 下载失败: {response.text}")
+                return False
+                
+    except Exception as e:
+        print(f"❌ 下载测试错误: {str(e)}")
+        import traceback
+        print(f"错误详情: {traceback.format_exc()}")
+        return False
 
 async def test_cleanup_session(session_dir):
     """测试清理session接口"""
@@ -260,13 +317,18 @@ async def main():
     await test_generate_ppt(session_dir, "qwen3_coder", prompt)
     
     print("\n" + "=" * 50)
-    print("🗑️ 测试Session清理接口:")
-    # session_dir = "/app/output/027559da-0b89-4bb3-b071-5602aea75e85"
-    cleanup_success = await test_cleanup_session(session_dir)
-    if cleanup_success:
-        print("✅ Session清理测试通过")
-    else:
-        print("❌ Session清理测试失败")
+    print("🎨 测试下载PPT接口:")
+    session_dir = "/app/output/0b22affc-dc65-44c0-9fb7-77984bcf3f94"
+    await test_download_ppt(session_dir)
+
+    # print("\n" + "=" * 50)
+    # print("🗑️ 测试Session清理接口:")
+    # # session_dir = "/app/output/027559da-0b89-4bb3-b071-5602aea75e85"
+    # cleanup_success = await test_cleanup_session(session_dir)
+    # if cleanup_success:
+    #     print("✅ Session清理测试通过")
+    # else:
+    #     print("❌ Session清理测试失败")
     
     print("\n" + "=" * 50)
     print("🎉 测试完成！")

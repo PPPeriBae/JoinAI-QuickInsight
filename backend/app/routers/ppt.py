@@ -13,11 +13,12 @@ from typing import Optional
 from jinja2 import Template
 
 from fastapi import APIRouter, HTTPException, File, UploadFile, Form
-from fastapi.responses import StreamingResponse
+from fastapi.responses import StreamingResponse, FileResponse
 
 from .juzhi_llm_api import create_openai_client
 from .PPT.file_utils import extract_text_and_images
 from .PPT.prompt_utils import get_prompt
+from .PPT.juzhi_html2pptx import html2pptx
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -391,7 +392,7 @@ async def generate_ppt(session_dir: str = Form(...),
 
 
 @router.post("/download")
-def download_ppt(session_dir: str = Form(...)):
+async def download_ppt(session_dir: str = Form(...)):
     """
     下载PPT
     Args:
@@ -403,10 +404,20 @@ def download_ppt(session_dir: str = Form(...)):
         ppt_html_file_path = Path(session_dir) / "result.html"
         if not ppt_html_file_path.exists():
             raise HTTPException(status_code=400, detail="result.html文件不存在")
+        # 调用html2pptx函数
+        with open(ppt_html_file_path, "r", encoding="utf-8") as f:
+            html_content = f.read()
+        # html2pptx是同步函数，在异步环境中需要在线程池中运行
+        import asyncio
+        result = await asyncio.get_event_loop().run_in_executor(
+            None, html2pptx, html_content, Path(session_dir) / "result.pptx"
+        )
+        if result is None:
+            raise HTTPException(status_code=500, detail="PPT转换失败")
+        return FileResponse(Path(session_dir) / "result.pptx")
     except Exception as e:
         logger.error(f"下载PPT失败: {str(e)}")
         raise HTTPException(status_code=500, detail=f"下载PPT失败: {str(e)}")
-    pass
 
 
 @router.delete("/cleanup_session")
