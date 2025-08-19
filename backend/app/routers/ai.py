@@ -17,6 +17,8 @@ from app.prompts import (
 )
 from app.utils import apply_replacements, get_provider_config
 from app.config import settings
+from app.database import get_database
+from app.services.stats_service import StatsService
 from openai import AsyncOpenAI
 from .juzhi_llm_api import create_openai_client
 
@@ -32,6 +34,12 @@ async def ask_ai(request: AIGenerateRequest):
     """
     try:
         logger.info(f"[ASK-AI] Received request: prompt='{request.prompt}', mode='{request.mode}'")
+
+        # 记录API调用统计
+        db = get_database()
+        if db is not None:
+            stats_service = StatsService(db)
+            await stats_service.record_ai_call(request.mode)
 
         # 调用真实AI API
         client = create_openai_client(request.model)
@@ -122,6 +130,12 @@ async def edit_ai(request: AIEditRequest):
     """
     try:
         logger.info(f"[ASK-AI] Edit request: prompt='{request.prompt}', mode='{request.mode}'")
+
+        # 记录API调用统计
+        db = get_database()
+        if db is not None:
+            stats_service = StatsService(db)
+            await stats_service.record_ai_call(request.mode)
 
         # 调用真实AI API进行编辑
         client = create_openai_client(request.model)

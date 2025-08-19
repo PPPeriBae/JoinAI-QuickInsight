@@ -118,4 +118,36 @@ class AIEditRequest(BaseModel):
     model: str = "DeepSeek-V3"
 
 
+# 统计相关模型
+class DailyStats(BaseModel):
+    """每日统计数据模型"""
+    id: PyObjectId = Field(default_factory=PyObjectId, alias="_id")
+    date: str = Field(..., description="日期 YYYY-MM-DD")
+    ui_calls: int = Field(default=0, description="UI模式调用次数")
+    ppt_calls: int = Field(default=0, description="PPT模式调用次数")
+    total_calls: int = Field(default=0, description="当日总调用量")
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
+
+    class Config:
+        populate_by_name = True
+        arbitrary_types_allowed = True
+        json_encoders = {ObjectId: str}
+
+
+class GlobalStats(BaseModel):
+    """全局统计数据模型"""
+    id: PyObjectId = Field(default_factory=PyObjectId, alias="_id")
+    stat_name: str = Field(..., description="统计项名称")
+    ui_total_calls: int = Field(default=0, description="UI模式总调用量")
+    ppt_total_calls: int = Field(default=0, description="PPT模式总调用量")
+    stat_value: int = Field(default=0, description="统计值（总调用量）")
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
+
+    class Config:
+        populate_by_name = True
+        arbitrary_types_allowed = True
+        json_encoders = {ObjectId: str}
+
+
 
