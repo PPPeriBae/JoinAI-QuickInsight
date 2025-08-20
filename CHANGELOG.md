@@ -6,6 +6,54 @@
 
 ---
 
+## [5.1.0] - 2025-08-20 - 数据统计与看板功能 📊
+
+### 📊 新增功能
+- **AI调用量统计**: 支持UI模式和PPT模式独立记录调用次数
+- **数据看板组件**: 实时显示总调用量和近7天趋势图表
+- **版本信息显示**: 新增版本信息组件，便于版本管理
+- **实时数据更新**: 支持数据看板的实时刷新和更新
+
+### 🔧 后端API接口
+- **GET /api/stats/dashboard** - 获取看板统计数据
+- **GET /api/stats/usage-summary** - 获取详细使用统计
+- **POST /api/stats/manual-record** - 手动记录调用数据（测试用）
+
+### 🗄️ 数据库模型
+- **DailyStats模型**: 每日统计数据存储（日期、UI调用量、PPT调用量）
+- **GlobalStats模型**: 全局统计数据存储（总调用量、更新时间）
+- **MongoDB集合**: 新增 `daily_stats` 和 `global_stats` 集合
+
+### 🎨 前端组件
+- **DashboardInfo组件**: 数据看板显示组件，包含调用量统计和趋势图
+- **VersionInfo组件**: 版本信息显示组件
+- **Header组件优化**: 集成新的统计和版本信息组件
+
+### 📁 影响文件
+- `backend/app/routers/stats.py` - 新增统计API路由
+- `backend/app/services/stats_service.py` - 新增统计服务逻辑
+- `backend/app/models.py` - 新增统计数据模型
+- `backend/app/database.py` - 优化数据库连接处理
+- `backend/app/main.py` - 注册stats路由
+- `backend/app/routers/ai.py` - 集成调用统计记录
+- `backend/gen_mock_stats.py` - 模拟数据生成脚本
+- `components/editor/header/dashboard-info.tsx` - 数据看板组件
+- `components/editor/header/version-info.tsx` - 版本信息组件
+- `components/editor/header/index.tsx` - 头部组件集成
+
+### 🧹 优化改进
+- **缓存文件清理**: 移除Python __pycache__ 文件，保持代码库整洁
+- **数据库连接优化**: 完善MongoDB连接处理和错误处理
+- **代码结构优化**: 遵循项目现有架构模式，保持代码一致性
+
+### 💡 技术说明
+- 统计数据按模式（UI/PPT）独立记录，便于分析不同功能的使用情况
+- 支持日统计和总统计，为产品优化提供数据支持
+- 前端组件支持实时数据更新，提升用户体验
+- 数据库设计考虑了扩展性，便于后续功能增强
+
+---
+
 ## [5.0.25] - 2025-08-16 - 完善.gitignore跨平台兼容性 🔧
 
 ### 🍎 macOS兼容性修复
