@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { BarChart3 } from "lucide-react";
+import { BarChart3, RefreshCw } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 // 定义数据类型
@@ -132,12 +132,15 @@ export function DashboardInfo() {
   const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
+  const [isTooltipOpen, setIsTooltipOpen] = useState(false);
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
 
   // 从后端API获取数据
-  const fetchDashboardData = async () => {
+  const fetchDashboardData = async (silentRefresh = false) => {
     try {
-      setLoading(true);
+      if (!silentRefresh) {
+        setLoading(true);
+      }
       setError(null);
 
       // API基础URL - 支持前后端分离部署
@@ -154,18 +157,52 @@ export function DashboardInfo() {
       
       const data: DashboardData = await response.json();
       setDashboardData(data);
+      setLastUpdated(new Date());
     } catch (err) {
       console.error('Failed to fetch dashboard data:', err);
       setError(err instanceof Error ? err.message : '获取数据失败');
     } finally {
-      setLoading(false);
+      if (!silentRefresh) {
+        setLoading(false);
+      }
     }
   };
 
-  // 组件挂载时获取数据
+  // 初始加载和定时刷新
   useEffect(() => {
+    // 立即获取一次数据
     fetchDashboardData();
+
+    // 设置定时器，每30秒刷新一次数据（仅在页面可见时）
+    const interval = setInterval(() => {
+      // 检查页面是否可见，避免不必要的请求
+      if (!document.hidden) {
+        fetchDashboardData(true); // 静默刷新，不显示loading
+      }
+    }, 30000); // 30秒
+
+    // 监听页面可见性变化，当页面重新可见时立即刷新
+    const handleVisibilityChange = () => {
+      if (!document.hidden) {
+        fetchDashboardData(true); // 静默刷新
+      }
+    };
+    
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    // 清理定时器和事件监听器
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
   }, []);
+
+  // 当Tooltip打开时，立即刷新数据
+  useEffect(() => {
+    if (isTooltipOpen) {
+      fetchDashboardData();
+    }
+  }, [isTooltipOpen]);
 
   // 转换API数据为图表格式
   const chartData: ChartDataItem[] = dashboardData?.dailyStats.map(item => ({
@@ -176,7 +213,7 @@ export function DashboardInfo() {
   const totalCalls = dashboardData?.totalCalls.total || 0;
 
   return (
-    <Tooltip>
+    <Tooltip onOpenChange={setIsTooltipOpen}>
       <TooltipTrigger asChild>
         <button className="text-foreground dark:text-muted-foreground hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50 transition-colors p-2 rounded-full">
           <BarChart3 className="h-4 w-4" strokeWidth={2.5} />
@@ -184,7 +221,27 @@ export function DashboardInfo() {
       </TooltipTrigger>
       <TooltipContent side="bottom" className="p-4 w-80 bg-white dark:bg-white text-black border border-gray-200">
         <div className="space-y-3">
-          <div className="font-semibold text-center">数据看板</div>
+          <div className="flex justify-between items-center">
+            <div className="font-semibold">数据看板</div>
+            <button 
+              onClick={fetchDashboardData}
+              disabled={loading}
+              className="p-1 hover:bg-gray-100 rounded-full transition-colors disabled:opacity-50"
+              title="刷新数据"
+            >
+              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+            </button>
+          </div>
+          
+          {lastUpdated && (
+            <div className="flex justify-between items-center text-xs text-gray-500">
+              <span>最后更新：{lastUpdated.toLocaleTimeString()}</span>
+              <span className="flex items-center gap-1">
+                <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+                自动刷新
+              </span>
+            </div>
+          )}
           
           {loading && (
             <div className="text-center text-gray-500">加载中...</div>
