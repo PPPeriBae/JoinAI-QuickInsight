@@ -4,10 +4,15 @@ import Logo from "@/assets/logo.png";
 
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { VersionInfo } from "./version-info";
+import { DashboardInfo } from "./dashboard-info";
 import classNames from "classnames";
 import Image from "next/image";
 import { FiMonitor } from "react-icons/fi";
 import { MdOutlineSmartphone } from "react-icons/md";
+
+
 
 const TABS = [
   {
@@ -90,7 +95,7 @@ export function Header({
                 : "bg-transparent text-white dark:text-muted-foreground hover:bg-indigo-700/20 dark:hover:bg-neutral-700/50 hover:text-white dark:hover:text-foreground"
             )}
             // onClick={() => onModeChange("ppt")} //上线PPT助手功能后开启此按钮。
-            onClick={(e) => {
+            onClick={(e: React.MouseEvent) => {
               e.preventDefault();
               alert("PPT助手功能正在紧张开发中，敬请期待！");
             }}
@@ -123,6 +128,11 @@ export function Header({
         </div>
       </div>
       <div className="flex items-center justify-end gap-3">
+        <TooltipProvider>
+          <VersionInfo />
+          <DashboardInfo />
+        </TooltipProvider>
+
         <ThemeToggle />
         <Button size="sm" variant="outline" className="dark:border-border border-primary-foreground/20" onClick={onRefresh}>
           <RefreshCcw className="size-3.5" />

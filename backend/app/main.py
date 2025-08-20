@@ -85,13 +85,14 @@ async def health_check():
 
 
 # 导入路由
-from app.routers import projects, ai, admin
+from app.routers import projects, ai, admin, stats
 
 # 注册路由
 # 修改后
 app.include_router(projects.router, prefix="/agentV2/general-agent/vibe-coding/backend/api/projects", tags=["项目"])
 app.include_router(ai.router, prefix="/agentV2/general-agent/vibe-coding/backend/api/ai", tags=["AI生成"])
 app.include_router(admin.router, prefix="/agentV2/general-agent/vibe-coding/backend/api/admin", tags=["管理员"])
+app.include_router(stats.router, prefix="/agentV2/general-agent/vibe-coding/backend/api/stats", tags=["统计"])
 
 
 if __name__ == "__main__":
