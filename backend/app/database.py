@@ -20,9 +20,20 @@ db = Database()
 async def connect_to_mongo():
     """连接到MongoDB"""
     print("连接到MongoDB...")
-    db.client = AsyncIOMotorClient(settings.mongodb_uri)
-    db.database = db.client.get_default_database()
-    print("MongoDB连接成功")
+    try:
+        db.client = AsyncIOMotorClient(settings.mongodb_uri)
+        db.database = db.client.get_default_database()
+        
+        # 测试连接
+        await db.client.admin.command('ping')
+        print(f"MongoDB连接成功 - URI: {settings.mongodb_uri}")
+        print(f"数据库名称: {db.database.name}")
+        
+    except Exception as e:
+        print(f"MongoDB连接失败: {str(e)}")
+        db.client = None
+        db.database = None
+        raise
 
 
 async def close_mongo_connection():
@@ -35,4 +46,6 @@ async def close_mongo_connection():
 
 def get_database():
     """获取数据库实例"""
+    if db.database is None:
+        print("警告: 数据库实例为None，可能是连接未建立或连接失败")
     return db.database

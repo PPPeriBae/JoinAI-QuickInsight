@@ -36,10 +36,21 @@ async def ask_ai(request: AIGenerateRequest):
         logger.info(f"[ASK-AI] Received request: prompt='{request.prompt}', mode='{request.mode}'")
 
         # 记录API调用统计
-        db = get_database()
-        if db is not None:
-            stats_service = StatsService(db)
-            await stats_service.record_ai_call(request.mode)
+        try:
+            db = get_database()
+            logger.info(f"[STATS] Database instance: {db is not None}")
+            
+            if db is not None:
+                stats_service = StatsService(db)
+                stats_result = await stats_service.record_ai_call(request.mode)
+                logger.info(f"[STATS] Record result: {stats_result} for mode: {request.mode}")
+                
+                if not stats_result:
+                    logger.warning(f"[STATS] Failed to record stats for mode: {request.mode}")
+            else:
+                logger.error("[STATS] Database is None, cannot record stats")
+        except Exception as stats_error:
+            logger.error(f"[STATS] Exception while recording stats: {str(stats_error)}", exc_info=True)
 
         # 调用真实AI API
         client = create_openai_client(request.model)
@@ -132,10 +143,21 @@ async def edit_ai(request: AIEditRequest):
         logger.info(f"[ASK-AI] Edit request: prompt='{request.prompt}', mode='{request.mode}'")
 
         # 记录API调用统计
-        db = get_database()
-        if db is not None:
-            stats_service = StatsService(db)
-            await stats_service.record_ai_call(request.mode)
+        try:
+            db = get_database()
+            logger.info(f"[STATS] Database instance: {db is not None}")
+            
+            if db is not None:
+                stats_service = StatsService(db)
+                stats_result = await stats_service.record_ai_call(request.mode)
+                logger.info(f"[STATS] Record result: {stats_result} for mode: {request.mode}")
+                
+                if not stats_result:
+                    logger.warning(f"[STATS] Failed to record stats for mode: {request.mode}")
+            else:
+                logger.error("[STATS] Database is None, cannot record stats")
+        except Exception as stats_error:
+            logger.error(f"[STATS] Exception while recording stats: {str(stats_error)}", exc_info=True)
 
         # 调用真实AI API进行编辑
         client = create_openai_client(request.model)
