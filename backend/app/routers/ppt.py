@@ -448,3 +448,36 @@ async def cleanup_session(session_dir: str):
         logger.error(f"[SESSION-CLEANUP] Failed to delete session {session_dir}: {str(e)}")
         raise HTTPException(status_code=500, detail=f"删除会话文件夹失败: {str(e)}")
 
+@router.post("/modify_outline")
+async def modify_outline(session_dir: str = Form(...), outline: str = Form(...)):
+    """
+    修改PPT大纲
+    Args:
+        session_dir: 会话目录
+        outline: 大纲（JSON字符串）
+    Returns:
+        dict: 修改结果
+    """
+    try:
+        outline_file_path = Path(session_dir) / "outline.json"
+        if not outline_file_path.exists():
+            raise HTTPException(status_code=400, detail="outline.json文件不存在")
+
+        # 先校验 outline 是否是合法 JSON
+        try:
+            outline_data = json.loads(outline)
+        except json.JSONDecodeError as e:
+            raise HTTPException(status_code=400, detail=f"无效的JSON格式: {str(e)}")
+
+        # 覆盖写入
+        with open(outline_file_path, "w", encoding="utf-8") as f:
+            json.dump(outline_data, f, ensure_ascii=False, indent=2)
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"修改PPT大纲失败: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"修改PPT大纲失败: {str(e)}")
+
+    logger.info(f"[PPT-MODIFY] 修改outline成功! session_dir={session_dir}")
+    return {"status": "success", "message": "outline修改成功", "outline": outline_data}

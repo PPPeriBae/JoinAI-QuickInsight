@@ -142,7 +142,38 @@ Ran tool
 - `400`: `result.html` 文件不存在
 - `500`: 下载PPT失败
 
-### 5. 清理Session接口
+### 5. 修改大纲接口
+
+**接口地址**: `POST /modify_outline`
+
+**功能说明**: 修改已生成的PPT大纲内容
+
+**请求参数**:  
+- **session_dir** (str, 必填): 会话目录路径
+- **outline** (str, 必填): 新的大纲内容（JSON字符串格式）
+
+**请求方式**: `multipart/form-data`
+
+**响应数据**:  
+```json
+{
+  "status": "success", 
+  "message": "outline修改成功", 
+  "outline": {"title": "演示文稿标题", "sections": [...]}
+}
+```
+
+**功能流程**:  
+1. 验证会话目录中 `outline.json` 文件是否存在
+2. 校验传入的大纲是否为合法的JSON格式
+3. 覆盖写入 `outline.json` 文件
+4. 返回修改结果和更新后的大纲内容
+
+**错误响应**:  
+- `400`: `outline.json` 文件不存在或无效的JSON格式
+- `500`: 修改PPT大纲失败
+
+### 6. 清理Session接口
 
 **接口地址**: `DELETE /cleanup_session`
 
@@ -188,9 +219,10 @@ DELETE /cleanup_session?session_dir=/app/output/abc-123-def
 ### 标准PPT生成流程
 1. **第一步**: 调用**文件上传接口** `/upload` 接口上传文件，获取 `session_dir`
 2. **第二步**: 调用**生成大纲接口** `/generate_outline` 接口基于上传的文件内容生成PPT大纲
-3. **第三步**: 调用**生成PPT接口** `/generate_ppt` 接口生成完整PPT内容
-4. **第四步**: 调用**下载PPT接口** `/download` 接口下载生成的PPT文件
-5. **第五步**: (可选) 调用**清理Session接口** `/cleanup_session` 清理临时文件
+3. **第三步**: (可选) 调用**修改大纲接口** `/modify_outline` 接口修改已生成的PPT大纲
+4. **第四步**: 调用**生成PPT接口** `/generate_ppt` 接口生成完整PPT内容
+5. **第五步**: 调用**下载PPT接口** `/download` 接口下载生成的PPT文件
+6. **第六步**: (可选) 调用**清理Session接口** `/cleanup_session` 清理临时文件
 
 ### Session管理建议
 - **前端页面刷新/关闭时**: 调用 `/cleanup_session` 清理当前session
