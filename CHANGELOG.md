@@ -6,6 +6,25 @@
 
 ---
 
+## [5.3.8] - 2025-08-25 - 统一docker配置目录 🔧
+
+### 🔧 **配置统一**
+- **修复路径引用**: 修正deploy-offline.sh中的docker脚本路径引用
+- **删除重复目录**: 移除项目根目录下的docker/目录
+- **统一配置管理**: 所有docker相关配置现在统一在config/docker/目录
+- **路径修正**: PPT前端启动脚本路径从docker/改为config/docker/
+
+### 🗂️ **目录结构优化**
+- **删除**: `docker/scripts-offline/` - 重复的脚本目录
+- **保留**: `config/docker/` - 统一的docker配置目录
+- **修复**: `deploy-offline.sh` - 使用正确的配置文件路径
+
+### 📁 **影响文件**
+- `deploy-offline.sh` - 修正PPT前端脚本路径引用
+- `docker/` - 完全移除重复的docker目录
+
+---
+
 ## [5.3.7] - 2025-08-25 - 清理测试文件 🧹
 
 ### 🧹 **代码库清理**
