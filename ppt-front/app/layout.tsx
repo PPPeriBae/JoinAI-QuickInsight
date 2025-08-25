@@ -1,0 +1,55 @@
+import type { Metadata } from "next";
+import { cookies } from "next/headers";
+import "./globals.css";
+import { Inter } from "next/font/google";
+import AppContext from "@/components/contexts/app-context";
+import TanstackProvider from "@/components/providers/tanstack-query-provider";
+import { Toaster } from "@/components/ui/sonner";
+import MY_TOKEN_KEY from "@/lib/get-cookie-name";
+import { apiServer } from "@/lib/api";
+
+const inter = Inter({ subsets: ["latin"] });
+
+export const metadata: Metadata = {
+  title: "聚智PPT助手 - AI驱动的PPT生成平台",
+  description: "基于AI的智能PPT生成助手，支持快速创建专业演示文稿",
+  icons: {
+    icon: "/agentV2/general-agent/ppt/favicon.ico",
+  },
+};
+
+async function getMe() {
+  const cookieStore = await cookies();
+  const token = cookieStore.get(MY_TOKEN_KEY())?.value;
+  if (!token) return { user: null, errCode: null };
+  try {
+    const res = await apiServer.get("/me", {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+    return { user: res.data.user, errCode: null };
+  } catch (err: any) {
+    return { user: null, errCode: err.status };
+  }
+}
+
+export default async function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const data = await getMe();
+  return (
+    <html lang="zh-CN">
+      <body className={inter.className}>
+        <TanstackProvider>
+          <AppContext me={data}>
+            {children}
+            <Toaster />
+          </AppContext>
+        </TanstackProvider>
+      </body>
+    </html>
+  );
+}

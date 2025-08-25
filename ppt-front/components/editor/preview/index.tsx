@@ -1,0 +1,804 @@
+"use client";
+import { useUpdateEffect } from "react-use";
+import { useMemo, useState, useRef, useEffect } from "react";
+import classNames from "classnames";
+import { toast } from "sonner";
+import { TbReload, TbEdit, TbEye, TbPointer, TbKeyboard, TbBold, TbItalic, TbUnderline, TbColorSwatch } from "react-icons/tb";
+
+import { htmlTagToText } from "@/lib/html-tag-to-text";
+
+const CSS_CONTENT = `
+body {
+    margin: 0;
+    padding: 0;
+    font-family: "微软雅黑", "Microsoft YaHei", sans-serif;
+    background: white;
+    counter-reset: page;
+}
+
+/* 每页全局样式 */
+.slide {
+    position: relative;
+    width: 1280px;
+    height: 720px;
+    margin: 0 auto 40px auto;
+    background-image: url("/agentV2/general-agent/ppt/slide_background.png");
+    background-size: cover;
+    background-position: center;
+    padding: 40px;
+    box-sizing: border-box;
+    page-break-after: always;
+}
+
+/* 首页和尾页特定样式 */
+.cover-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    margin-top: 160px;
+    margin-bottom: 40px;
+}
+
+/* 首页主标题和尾页结语 */
+.cover-title {
+    font-size: 36pt;
+    font-weight: bold;
+    color:rgb(0, 112, 191);
+    text-align: center;
+    margin-bottom: 60px;
+    line-height: 1.3;
+    text-shadow: 1px 1px 3px rgba(0,0,0,0.1);
+}
+
+/* 首页副标题，如公司、部门、汇报人等 */
+.cover-subtitle {
+    text-align: center;
+    font-size: 18pt;
+    color: rgb(58, 61, 58);
+    margin-bottom: 15px;
+    line-height: 1.5;
+    width: 100%;
+}
+
+/* 首页日期 */
+.cover-date {
+    font-size: 16pt;
+    color: rgb(58, 61, 58);
+    margin-top: 80px;
+    width: 100%;
+    text-align: center;
+}
+
+/* 内页标题 */
+.title {
+    font-size: 28pt;
+    font-weight: bold;
+    color: rgb(0, 112, 191);
+    text-align: left;
+}
+
+/* 内页内容简介 */
+.subtitle {
+    display: block;
+    width: calc(100% + 80px);
+    margin-left: -40px;
+    margin-top: 25px;
+    margin-bottom: 40px;
+    padding: 10px 40px;
+    background-color: rgb(245, 249, 252);
+    color: rgb(0, 112, 191);
+    font-size: 16pt;
+    font-weight: bold;
+    text-align: left;
+    box-sizing: border-box;
+}
+
+/* 内页内容区域 */
+.content {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+    justify-content: space-between;
+}
+
+/* 内页目录样式 */
+.toc {
+    flex: 1;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100%;
+}
+
+.toc-list {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 65%;
+    width: 100%;
+    align-items: center;
+}
+
+.toc-list li {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    width: 50%;
+}
+
+.toc-list .num {
+    color: white;
+    font-size: 28px;
+    font-weight: bold;
+    text-align: center;
+    background-color: rgb(128, 128, 128);
+    width: 100px;
+    padding: 10px 0;
+    border-radius: 4px;
+    margin-right: 20px; 
+}
+
+.toc-list .text {
+    color: white;
+    font-size: 28px;
+    font-weight: bold;
+    text-align: center;
+    background-color: rgb(128, 128, 128);
+    width: 500px;
+    padding: 10px 0;
+    border-radius: 4px;
+}
+
+.toc-list li.current .num,
+.toc-list li.current .text {
+    background-color: rgb(0, 112, 192);
+}
+
+/* 内页文本栏样式 */
+.column {
+    background-color: rgba(255, 255, 255, 0.9);
+    border: 1px solid #ccc;
+    padding: 20px;
+    box-sizing: border-box;
+    position: relative;
+    margin-top: 30px;
+}
+
+/* 文本栏标题 */
+.column-title {
+    background-color: #0070c0;
+    color: white;
+    font-size: 14pt;
+    font-weight: bold;
+    padding: 5px 15px;
+    position: absolute;
+    top: -18px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 70%;
+    text-align: center;
+    box-sizing: border-box;
+    z-index: 10;
+}
+
+/* 横向双栏布局 */
+.hstack-double > .column,
+.hstack-double > .vstack {
+    flex: 1 1 calc(48% - 10px);
+    max-width: calc(48% - 10px);
+}
+
+/* 横向三栏布局 */
+.hstack-triple > .column,
+.hstack-triple > .vstack {
+    flex: 1 1 calc(31% - 7px);
+    max-width: calc(31% - 7px);
+}
+
+/* 横向四栏布局 */
+.hstack-quad > .column,
+.hstack-quad > .vstack {
+    flex: 1 1 calc(23% - 5px);
+    max-width: calc(23% - 5px);
+}
+
+/* 纵向布局 */
+.vstack > .column,
+.vstack > .highlight-box {
+    flex: 1;
+    max-width: 100%;
+    display: flex;
+    flex-direction: column;
+}
+
+/* 表格样式 */
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 20px 0;
+}
+th {
+    font-size: 14pt;
+    background-color: #0070c0;
+    color: white;
+    padding: 12px;
+    text-align: center;
+}
+td {
+    font-size: 12pt;
+    padding: 12px;
+    border-bottom: 1px solid #ddd;
+}
+tr:nth-child(even) {
+    background-color: rgb(245, 249, 252);
+}
+
+/* 文本栏内容小标题 */
+.item-title {
+    font-size: 12pt;
+    font-weight: bold;
+    margin-top: 10px;
+}
+
+/* 文本栏内容正文 */
+.text-gray {
+    color: rgb(58, 61, 58);
+    font-size: 12pt;
+    line-height: 1.5;
+    margin-top: 10px;
+}
+
+/* 关键数据、结论等使用强调样式 */
+.red {
+    color: rgb(192, 0, 0);
+    font-weight: bold;
+}
+
+.highlight-box {
+    font-size: 12pt;
+    color: rgb(58, 61, 58);
+    background: rgb(245, 249, 252);
+    padding: 20px;
+    border-radius: 8px;
+    border: 1px dashed #0070c0;
+    margin: 20px 0;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.image {
+    max-width: 100%; 
+    max-height: 100%; 
+    object-fit: contain;
+    display: block; 
+    margin: 10px auto; 
+}
+
+/* 页码 */
+.page-number { 
+    position: absolute;
+    bottom: 20px;
+    right: 30px;
+    font-size: 10pt;
+    color: rgb(140, 193, 33);
+}
+
+@media print {
+    .slide {
+        page-break-after: always;
+    }
+}
+
+@page {
+    size: 1280px 720px;
+    margin: 0;
+}
+`;
+
+// 获取基础URL用于iframe中的资源加载
+const getBaseUrl = () => {
+  // PPT前端使用不同的basePath
+  const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '/agentV2/general-agent/ppt';
+
+  if (typeof window === 'undefined') {
+    // 服务端：使用环境变量或默认值
+    const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3011';
+    // 从API URL中提取origin部分
+    const origin = baseUrl.replace(/\/agentV2\/.*$/, '') || 'http://localhost:3011';
+    return `${origin}${basePath}/`;
+  }
+
+  // 客户端：使用window.location
+  return `${window.location.origin}${basePath}/`;
+};
+
+const obfuscateCSS = (css: string): { css: string, classMap: Record<string, string> } => {
+  const classMap: Record<string, string> = {};
+  let counter = 0;
+  
+  const generateObfuscatedName = () => {
+    const chars = 'abcdefghijklmnopqrstuvwxyz';
+    let result = '';
+    let num = counter++;
+    do {
+      result = chars[num % 26] + result;
+      num = Math.floor(num / 26);
+    } while (num > 0);
+    return result;
+  };
+  
+  const classNames = new Set<string>();
+  const classRegex = /\.([a-zA-Z][\w-]*)/g;
+  let match;
+  while ((match = classRegex.exec(css)) !== null) {
+    classNames.add(match[1]);
+  }
+  
+  classNames.forEach(className => {
+    if (!classMap[className]) {
+      classMap[className] = generateObfuscatedName();
+    }
+  });
+  
+  let obfuscatedCSS = css;
+  Object.entries(classMap).forEach(([original, obfuscated]) => {
+    const regex = new RegExp(`\\.${original}\\b`, 'g');
+    obfuscatedCSS = obfuscatedCSS.replace(regex, `.${obfuscated}`);
+  });
+  
+  obfuscatedCSS = obfuscatedCSS
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\s+/g, ' ')
+    .replace(/\s*{\s*/g, '{')
+    .replace(/;\s*/g, ';')
+    .replace(/}\s*/g, '}')
+    .trim();
+    
+  return { css: obfuscatedCSS, classMap };
+};
+
+const obfuscateHTML = (html: string, classMap: Record<string, string>): string => {
+  let obfuscatedHTML = html;
+  
+  Object.entries(classMap).forEach(([original, obfuscated]) => {
+    const classRegex = new RegExp(`(class\\s*=\\s*["'])([^"']*)\\b${original}\\b([^"']*)(["'])`, 'g');
+    obfuscatedHTML = obfuscatedHTML.replace(classRegex, (match, prefix, beforeClass, afterClass, suffix) => {
+      const updatedClasses = beforeClass.replace(new RegExp(`\\b${original}\\b`, 'g'), obfuscated) + 
+                           afterClass.replace(new RegExp(`\\b${original}\\b`, 'g'), obfuscated);
+      return prefix + updatedClasses + suffix;
+    });
+  });
+  
+  return obfuscatedHTML;
+};
+
+const processHtmlForIframe = (html: string, baseUrl: string): string => {
+  const PROTECTION_METHOD = 'obfuscate';
+  let protectedCSS = '';
+  let classMap: Record<string, string> = {};
+  
+  switch (PROTECTION_METHOD) {
+    case 'obfuscate':
+      const obfuscated = obfuscateCSS(CSS_CONTENT);
+      protectedCSS = `<style>${obfuscated.css}</style>`;
+      classMap = obfuscated.classMap;
+      break;
+    default:
+      protectedCSS = `<style>${CSS_CONTENT}</style>`;
+  }
+
+  if (html.includes('<!DOCTYPE html>')) {
+    let processedHTML = html;
+    if (PROTECTION_METHOD === 'obfuscate') {
+      processedHTML = obfuscateHTML(html, classMap);
+    }
+    if (processedHTML.includes('<base ')) {
+      return processedHTML.replace(/<link\s+rel="stylesheet"[^>]*href="style\.css"[^>]*>/g, protectedCSS);
+    }
+    const baseTag = `<base href="${baseUrl}">`;
+    if (processedHTML.includes('<head>')) {
+      return processedHTML.replace('<head>', `<head>\n    ${baseTag}`).replace(/<link\s+rel="stylesheet"[^>]*href="style\.css"[^>]*>/g, protectedCSS);
+    } else if (processedHTML.includes('<head ')) {
+      return processedHTML.replace(/(<head[^>]*>)/, `$1\n    ${baseTag}`).replace(/<link\s+rel="stylesheet"[^>]*href="style\.css"[^>]*>/g, protectedCSS);
+    }
+  }
+
+  let finalHTML = html;
+  if (PROTECTION_METHOD === 'obfuscate') {
+    finalHTML = obfuscateHTML(html, classMap);
+  }
+
+  return `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <base href="${baseUrl}">
+    ${protectedCSS}
+    <title>Preview</title>
+</head>
+<body>
+    ${finalHTML}
+</body>
+</html>`;
+};
+
+// 这个简单的HTML字符串将在服务器端和客户端首次渲染时使用，以保证一致性。
+const EMPTY_IFRAME_CONTENT = `<!DOCTYPE html><html><head></head><body></body></html>`;
+
+export const Preview = ({
+  html,
+  isResizing,
+  isAiWorking,
+  ref,
+  device,
+  currentTab,
+  iframeRef,
+  isEditableModeEnabled,
+  onClickElement,
+  mode = "ui",
+  onHtmlChange,
+}: {
+  html: string;
+  isResizing: boolean;
+  isAiWorking: boolean;
+  ref: React.RefObject<HTMLDivElement | null>;
+  iframeRef?: React.RefObject<HTMLIFrameElement | null>;
+  device: "desktop" | "mobile";
+  currentTab: string;
+  isEditableModeEnabled?: boolean;
+  onClickElement?: (element: HTMLElement) => void;
+  mode?: "ui" | "ppt";
+  onHtmlChange?: (newHtml: string) => void;
+}) => {
+  const [isMounted, setIsMounted] = useState(false);
+  const [blobUrl, setBlobUrl] = useState<string>('');
+
+  // 使用useState和useEffect确保baseUrl只在客户端设置，避免hydration mismatch
+  const [baseUrl, setBaseUrl] = useState('');
+  const [isClient, setIsClient] = useState(false);
+
+  useEffect(() => {
+    // 只在客户端执行
+    setIsClient(true);
+    const url = getBaseUrl();
+    setBaseUrl(url);
+  }, [mode]);
+
+  useEffect(() => {
+    if (!isMounted) return;
+
+    if (mode === "ui" && html && isClient && baseUrl) {
+      const processedHtml = processHtmlForIframe(html, baseUrl);
+      const blob = new Blob([processedHtml], { type: 'text/html' });
+      const url = URL.createObjectURL(blob);
+      setBlobUrl(url);
+      return () => URL.revokeObjectURL(url);
+    } else {
+      setBlobUrl('');
+    }
+  }, [html, mode, isMounted, isClient, baseUrl]);
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
+
+  const [hoveredElement, setHoveredElement] = useState<HTMLElement | null>(null);
+  const [isEditMode, setIsEditMode] = useState(false);
+  const [selectedElement, setSelectedElement] = useState<Element | null>(null);
+  const [showShortcuts, setShowShortcuts] = useState(false);
+  const [selectionRange, setSelectionRange] = useState<Range | null>(null);
+  const lastScrollTop = useRef(0);
+  const isManualRefresh = useRef(false);
+  const prevHtml = useRef(html);
+
+  const scrollToBottom = () => {
+    if (!iframeRef?.current) return;
+    const iframe = iframeRef.current;
+    const iframeWindow = iframe.contentWindow;
+    const iframeDoc = iframe.contentDocument || iframeWindow?.document;
+    if (!iframeDoc) return;
+
+    const performScroll = () => {
+      const targetHeight = Math.max(iframeDoc.documentElement.scrollHeight, iframeDoc.body.scrollHeight);
+      iframeWindow?.scrollTo({ top: targetHeight, behavior: "smooth" });
+    };
+
+    requestAnimationFrame(() => setTimeout(performScroll, 50));
+  };
+
+  const handleRefreshIframe = () => {
+    isManualRefresh.current = true;
+    if (!iframeRef?.current) return;
+
+    const iframe = iframeRef.current;
+    try {
+      lastScrollTop.current = iframe.contentWindow?.scrollY || 0;
+    } catch (e) {
+      lastScrollTop.current = 0;
+    }
+
+    const restoreScroll = () => {
+        setTimeout(() => {
+            if (iframeRef.current?.contentWindow) {
+                try {
+                    iframeRef.current.contentWindow.scrollTo(0, lastScrollTop.current);
+                } catch(e) {/* ignore */}
+            }
+            isManualRefresh.current = false;
+        }, 100);
+    };
+
+    if (mode === "ui") {
+      if (html && baseUrl) {
+        const processedHtml = processHtmlForIframe(html, baseUrl);
+        const blob = new Blob([processedHtml], { type: 'text/html' });
+        const newUrl = URL.createObjectURL(blob);
+        if (blobUrl) URL.revokeObjectURL(blobUrl);
+        setBlobUrl(newUrl);
+      }
+    } else {
+      iframe.srcdoc = EMPTY_IFRAME_CONTENT;
+      setTimeout(() => {
+        iframe.srcdoc = finalSrcDoc || EMPTY_IFRAME_CONTENT;
+      }, 10);
+    }
+  };
+
+  const toggleEditMode = () => {
+    const newEditMode = !isEditMode;
+    setIsEditMode(newEditMode);
+    if (!newEditMode) {
+      if (onHtmlChange && iframeRef?.current?.contentDocument) {
+        onHtmlChange(iframeRef.current.contentDocument.documentElement.outerHTML);
+      }
+      setSelectedElement(null);
+    }
+  };
+
+  const setupEditMode = () => {
+    if (!iframeRef?.current?.contentDocument) return;
+    const iframeDoc = iframeRef.current.contentDocument;
+
+    iframeDoc.querySelectorAll('[data-editable]').forEach((element: Element) => {
+        const el = element as HTMLElement;
+        el.removeAttribute('contenteditable');
+        el.removeAttribute('data-editable');
+        el.style.outline = '';
+    });
+
+    if (!isEditMode || mode !== "ppt") return;
+
+    const editableSelectors = 'h1, h2, h3, h4, h5, h6, p, span, div, li, td, th, a, button, label';
+    iframeDoc.querySelectorAll(editableSelectors).forEach((element: Element) => {
+      const el = element as HTMLElement;
+      if (el.textContent?.trim() && !el.closest('script, style, noscript')) {
+        el.setAttribute('contenteditable', 'true');
+        el.setAttribute('data-editable', 'true');
+        el.style.cursor = 'text';
+
+        const handleFocus = () => {
+            if (isEditMode && mode === "ppt") {
+                if (selectedElement) (selectedElement as HTMLElement).style.border = '';
+                setSelectedElement(el);
+                el.style.border = '2px solid rgba(59, 130, 246, 0.8)';
+            }
+        };
+
+        const handleBlur = () => {
+            setTimeout(() => {
+                if (!el.contains(iframeDoc.activeElement)) {
+                    el.style.border = '';
+                    if (selectedElement === el) setSelectedElement(null);
+                }
+            }, 100);
+        };
+        
+        el.addEventListener('focus', handleFocus);
+        el.addEventListener('blur', handleBlur);
+      }
+    });
+
+    const handleSelectionChange = () => {
+        const sel = iframeDoc.getSelection();
+        setSelectionRange(sel && sel.rangeCount > 0 && !sel.isCollapsed ? sel.getRangeAt(0).cloneRange() : null);
+    };
+
+    iframeDoc.addEventListener('selectionchange', handleSelectionChange);
+    return () => iframeDoc.removeEventListener('selectionchange', handleSelectionChange);
+  };
+
+  const execCommand = (command: string, value?: string) => {
+    if (!iframeRef?.current?.contentWindow || mode !== "ppt") return;
+    const iframeWin = iframeRef.current.contentWindow;
+    iframeWin.focus();
+    const sel = iframeWin.getSelection();
+    if (selectionRange && sel) {
+        sel.removeAllRanges();
+        sel.addRange(selectionRange);
+    }
+    iframeWin.document.execCommand(command, false, value);
+    if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
+      setSelectionRange(sel.getRangeAt(0).cloneRange());
+    }
+  };
+  
+  const handleMouseOver = (event: MouseEvent) => {
+      const targetElement = event.target as HTMLElement;
+      if (hoveredElement !== targetElement && targetElement !== document.body) {
+        setHoveredElement(targetElement);
+      }
+  };
+  const handleMouseOut = () => setHoveredElement(null);
+  const handleClick = (event: MouseEvent) => {
+      const targetElement = event.target as HTMLElement;
+      if (targetElement !== document.body) onClickElement?.(targetElement);
+  };
+  
+  useUpdateEffect(() => {
+    if (!iframeRef?.current?.contentDocument) return;
+    const iframeDoc = iframeRef.current.contentDocument;
+    iframeDoc.removeEventListener("mouseover", handleMouseOver);
+    iframeDoc.removeEventListener("mouseout", handleMouseOut);
+    iframeDoc.removeEventListener("click", handleClick);
+    if (mode === "ui" && isEditableModeEnabled) {
+      iframeDoc.addEventListener("mouseover", handleMouseOver);
+      iframeDoc.addEventListener("mouseout", handleMouseOut);
+      iframeDoc.addEventListener("click", handleClick);
+    }
+  }, [iframeRef, isEditableModeEnabled, mode]);
+
+  useEffect(() => {
+    if (iframeRef?.current && mode === "ppt") {
+      return setupEditMode();
+    }
+  }, [isEditMode, mode, iframeRef]);
+
+  // useEffect(() => {
+  //   if (!isManualRefresh.current && prevHtml.current !== html && isAiWorking) {
+  //     setTimeout(scrollToBottom, 100);
+  //   }
+  //   prevHtml.current = html;
+  // }, [isAiWorking, html]);
+
+  const selectedElementForUI = useMemo(() => {
+    if (mode !== "ui" || !isEditableModeEnabled || !hoveredElement) return null;
+    return hoveredElement;
+  }, [hoveredElement, isEditableModeEnabled, mode]);
+
+  const handleIframeLoad = () => {
+    if (!iframeRef?.current?.contentWindow) return;
+    const iframeWindow = iframeRef.current.contentWindow;
+    const iframeDoc = iframeWindow.document;
+    if(mode === "ppt") setupEditMode();
+    if(isManualRefresh.current) {
+        try { iframeWindow.scrollTo(0, lastScrollTop.current); } catch(e) {}
+        isManualRefresh.current = false;
+    } else if (isAiWorking) {
+      scrollToBottom();
+    }
+  };
+  
+  const finalSrcDoc = useMemo(() => {
+    if (!isMounted || !isClient) return EMPTY_IFRAME_CONTENT;
+    if (mode === 'ppt') {
+      const pptStyles = `
+        body {
+          margin: 0;
+          background-color: #525659; /* Dark background for contrast */
+        }
+        .ppt-container {
+          padding: 24px 0;
+        }
+      `;
+
+      const scaleScript = `
+        <script>
+          function scaleSlides() {
+            const slides = document.querySelectorAll('.slide');
+            if (!slides.length) return;
+
+            // 获取容器宽度，而不是整个窗口，这样更准确
+            const containerWidth = document.body.clientWidth;
+            const slideWidth = 1280; // 幻灯片的原始宽度
+            const slideHeight = 720;
+            const originalMarginBottom = 40;
+
+            const scale = containerWidth / slideWidth;
+
+            slides.forEach(slide => {
+              slide.style.transform = 'scale(' + scale + ')';
+              slide.style.transformOrigin = 'top center'; // 从顶部中心开始缩放
+              
+              // 动态调整 margin-bottom 来消除缩放后产生的额外空白
+              const scaledHeight = slideHeight * scale;
+              slide.style.marginBottom = -(slideHeight - scaledHeight) + (originalMarginBottom * scale) + 'px';
+            });
+          }
+
+          // 使用 MutationObserver 监视内容变化，AI生成时也能自动缩放
+          const observer = new MutationObserver(scaleSlides);
+          observer.observe(document.body, { childList: true, subtree: true });
+
+          window.addEventListener('resize', scaleSlides);
+          
+          // 初始加载时执行一次
+          scaleSlides();
+        </script>
+      `;
+
+      return `
+        <!DOCTYPE html>
+        <html lang="zh-CN">
+        <head>
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <base href="${baseUrl}">
+            <style>
+              ${pptStyles}
+              ${CSS_CONTENT}
+            </style>
+            <title>Preview</title>
+        </head>
+        <body>
+            <div class="ppt-container">${html}</div>
+            ${scaleScript}
+        </body>
+        </html>
+      `;
+    }
+    if (blobUrl) return undefined;
+    return processHtmlForIframe('', baseUrl);
+  }, [isMounted, mode, html, blobUrl, isClient, baseUrl]);
+
+  
+
+  return (
+    <div
+      ref={ref}
+      className={classNames("w-full border-l border-border h-full relative z-0 flex items-center justify-center", { "lg:p-4": currentTab !== "preview" && mode === "ui", "max-lg:h-0": currentTab === "chat", "max-lg:h-full": currentTab === "preview" })}
+      onClick={(e) => { if (isAiWorking) { e.preventDefault(); e.stopPropagation(); toast.warning("等待AI生成."); } }}
+    >
+      {mode === "ui" && !isAiWorking && hoveredElement && selectedElementForUI && (
+        <div className="cursor-pointer absolute bg-sky-500/10 border-[2px] border-dashed border-sky-500 rounded-r-lg rounded-b-lg p-3 z-10 pointer-events-none" style={{ top: selectedElementForUI.getBoundingClientRect().top + (currentTab === "preview" ? 0 : 24), left: selectedElementForUI.getBoundingClientRect().left + (currentTab === "preview" ? 0 : 24), width: selectedElementForUI.getBoundingClientRect().width, height: selectedElementForUI.getBoundingClientRect().height }}>
+          <span className="bg-sky-500 rounded-t-md text-sm text-neutral-100 px-2 py-0.5 -translate-y-7 absolute top-0 left-0">{htmlTagToText(selectedElementForUI.tagName.toLowerCase())}</span>
+        </div>
+      )}
+      {mode === "ppt" && isEditMode && (<div className="absolute top-3 left-3 bg-blue-500 text-white text-xs px-2 py-1 rounded-md flex items-center gap-1 z-20"><TbPointer />编辑模式</div>)}
+      {mode === "ppt" && showShortcuts && isEditMode && (<div className="absolute bottom-16 lg:bottom-20 right-3 lg:right-5 bg-popover text-popover-foreground text-xs px-3 py-2 rounded-md z-20 max-w-xs"><div className="font-semibold mb-2">快捷键:</div><div className="grid grid-cols-1 gap-1"><div>Ctrl+B: 加粗</div><div>Ctrl+I: 斜体</div><div>Ctrl+U: 下划线</div><div>Ctrl+Z: 撤销</div></div></div>)}
+
+      <iframe
+        id="preview-iframe"
+        ref={iframeRef}
+        title="output"
+        className={classNames("w-full select-none transition-all duration-200 bg-background h-full", { "pointer-events-none": isResizing || isAiWorking, "cursor-text": mode === "ppt" && isEditMode && !isResizing && !isAiWorking, "lg:max-w-md lg:mx-auto lg:!rounded-[42px] lg:border-[8px] lg:border-border lg:shadow-2xl lg:h-[80dvh] lg:max-h-[996px]": device === "mobile" && mode === "ui", "lg:border-[8px] lg:border-border lg:shadow-2xl lg:rounded-[24px]": currentTab !== "preview" && device === "desktop" && mode === "ui" })}
+        src={isMounted && blobUrl ? blobUrl : undefined}
+        srcDoc={finalSrcDoc}
+        onLoad={handleIframeLoad}
+      />
+
+      {mode === "ppt" && (
+        <div className="absolute bottom-3 lg:bottom-5 right-3 lg:right-5 flex gap-2 z-20">
+          <button className={classNames("shadow-md text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border transition-all duration-100 cursor-pointer", { "bg-blue-600 border-blue-500 hover:bg-blue-700 text-white": isEditMode, "bg-card border-border hover:brightness-150 text-card-foreground": !isEditMode })} onClick={toggleEditMode}>
+            {isEditMode ? <TbEye /> : <TbEdit />}
+            {isEditMode ? "预览" : "编辑"}
+          </button>
+          {isEditMode && (<button className="bg-secondary shadow-md text-secondary-foreground text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border border-border hover:bg-secondary/80 transition-all duration-100 cursor-pointer" onClick={() => setShowShortcuts(!showShortcuts)} title="显示快捷键"><TbKeyboard />快捷键</button>)}
+          <button className="bg-card shadow-md text-card-foreground text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border border-border hover:brightness-150 transition-all duration-100 cursor-pointer" onClick={handleRefreshIframe}><TbReload />刷新</button>
+        </div>
+      )}
+      
+      {mode === "ppt" && isEditMode && (
+        <div style={{ position: 'absolute', top: '10px', left: '50%', transform: 'translateX(-50%)', zIndex: 50, background: 'rgba(30,41,59,0.98)', borderRadius: 8, boxShadow: '0 2px 8px rgba(0,0,0,0.15)', padding: '6px 10px', display: 'flex', gap: 8, alignItems: 'center', color: 'white', fontSize: 18, transition: 'opacity 0.2s' }}>
+          <button title="加粗" onMouseDown={e => { e.preventDefault(); execCommand('bold'); }} style={{background:'none',border:'none',color:'inherit',cursor:'pointer'}}><TbBold /></button>
+          <button title="斜体" onMouseDown={e => { e.preventDefault(); execCommand('italic'); }} style={{background:'none',border:'none',color:'inherit',cursor:'pointer'}}><TbItalic /></button>
+          <button title="下划线" onMouseDown={e => { e.preventDefault(); execCommand('underline'); }} style={{background:'none',border:'none',color:'inherit',cursor:'pointer'}}><TbUnderline /></button>
+          <button title="标红" onMouseDown={e => { e.preventDefault(); execCommand('foreColor', 'red'); }} style={{background:'none',border:'none',color:'inherit',cursor:'pointer'}}><TbColorSwatch /></button>
+          <button title="撤销" onMouseDown={e => { e.preventDefault(); execCommand('undo'); }} style={{background:'none',border:'none',color:'inherit',cursor:'pointer'}}>&#x21B6;</button>
+        </div>
+      )}
+    </div>
+  );
+};

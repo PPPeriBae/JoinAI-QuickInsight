@@ -85,6 +85,73 @@ backend/app/routers/__pycache__/
 
 # 数据库和日志文件
 data/
+*/data/
+logs/
+*/logs/
+
+# 测试文件和结果
+test_result/
+*/test_result/
+*test*.py
+*test*.js
+*test*.ts
+*test*.html
+*test*.txt
+*test*.json
+integration_test*
+gen_mock_stats.py
+ppt_test_api.py
+test_api.py
+test_server_deployment.sh
+
+# 开发和构建文件
+dev.sh
+start-frontend.sh
+*.sh
+!deploy-offline.sh
+
+# 说明文档和临时文件
+README_PPT.md
+UPDATED_GIT_GUIDE.md
+api-res.md
+*/README_PPT.md
+*/UPDATED_GIT_GUIDE.md
+*/api-res.md
+
+# Python缓存和虚拟环境
+__pycache__/
+*/__pycache__/
+*/*/__pycache__/
+venv/
+*/venv/
+*.pyc
+*.pyo
+*.pyd
+
+# Node.js
+node_modules/
+*/node_modules/
+package-lock.json
+*/package-lock.json
+
+# Next.js
+.next/
+*/.next/
+next-env.d.ts
+*/next-env.d.ts
+
+# 编辑器和IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# 临时文件
+*.tmp
+*.temp
+*.bak
+*.backup
 
 # 开发文件
 .cursor/

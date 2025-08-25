@@ -6,6 +6,461 @@
 
 ---
 
+## [5.3.9] - 2025-08-25 - 项目配置结构重构 🏗️
+
+### 🏗️ **配置结构重构**
+- **移动docker配置**: 将config/docker/内容移动到项目根目录/docker/
+- **移动环境配置**: 将config/.env移动到项目根目录/.env
+- **删除config目录**: 完全移除config/目录，简化项目结构
+- **修复部署脚本**: 解决deploy-offline.sh符号链接问题，使用真实文件
+
+### 🔧 **路径更新**
+- **deploy-offline.sh**: 更新所有config/路径引用为根目录路径
+- **Dockerfile.offline**: 修正COPY路径引用
+- **批量替换**: 使用脚本批量修复所有路径引用
+
+### 📁 **新目录结构**
+```
+joinai-vibe-coding/
+├── .env                    # 环境变量配置（从config/.env移动）
+├── docker/                 # Docker配置目录（从config/docker/移动）
+│   ├── Dockerfile.offline  # 镜像构建文件
+│   ├── scripts-offline/    # 启动脚本
+│   └── supervisor/         # supervisor配置
+└── deploy-offline.sh       # 部署脚本（真实文件）
+```
+
+### ✅ **验证结果**
+- **部署脚本**: 可正常运行，权限正确
+- **服务状态**: 检查功能正常
+- **配置引用**: 所有路径引用正确更新
+
+### 📁 **影响文件**
+- `config/` - 完全删除目录
+- `.env` - 移动到根目录
+- `docker/` - 从config/docker/移动到根目录
+- `deploy-offline.sh` - 符号链接改为真实文件，更新所有路径引用
+
+---
+
+## [5.3.8] - 2025-08-25 - 统一docker配置目录 🔧
+
+### 🔧 **配置统一**
+- **修复路径引用**: 修正deploy-offline.sh中的docker脚本路径引用
+- **删除重复目录**: 移除项目根目录下的docker/目录
+- **统一配置管理**: 所有docker相关配置现在统一在config/docker/目录
+- **路径修正**: PPT前端启动脚本路径从docker/改为config/docker/
+
+### 🗂️ **目录结构优化**
+- **删除**: `docker/scripts-offline/` - 重复的脚本目录
+- **保留**: `config/docker/` - 统一的docker配置目录
+- **修复**: `deploy-offline.sh` - 使用正确的配置文件路径
+
+### 📁 **影响文件**
+- `deploy-offline.sh` - 修正PPT前端脚本路径引用
+- `docker/` - 完全移除重复的docker目录
+
+---
+
+## [5.3.7] - 2025-08-25 - 清理测试文件 🧹
+
+### 🧹 **代码库清理**
+- **移除test_result目录**: 删除不必要的测试结果文件
+- **文件清理**: 移除test_result_1.html和接口说明文档
+- **gitignore完善**: test_result/目录已在.gitignore中正确忽略
+- **保持整洁**: 避免提交测试临时文件，保持代码库整洁
+
+### 📁 **影响文件**
+- `test_result/` - 完全移除测试结果目录
+- `.gitignore` - 已包含test_result/忽略规则
+
+---
+
+## [5.3.6] - 2025-08-25 - README文档重构优化 📚
+
+### 📚 **文档重构**
+- **内容精简**: 重构README.md，聚焦核心功能和使用方法
+- **结构优化**: 重新组织文档结构，突出双前端架构特色
+- **信息更新**: 更新最新的架构图、技术栈和目录结构
+- **使用指南**: 简化部署步骤，突出一键启动体验
+
+### 🎯 **重点内容**
+- **双前端架构**: 详细介绍UI前端(3010) + PPT前端(3011) + 后端(8079)架构
+- **技术栈展示**: 完整的前端、后端、部署技术栈说明
+- **核心功能**: 突出PPT智能制作等最新功能特性
+- **部署脚本**: 简化部署脚本使用说明，聚焦常用命令
+
+### 🔧 **文档优化**
+- **架构图更新**: 展示最新的双前端+统一后端架构
+- **目录结构**: 反映当前的ui-front、ppt-front、backend分离结构
+- **版本信息**: 更新镜像版本为arm64-v4/amd64-v4
+- **访问地址**: 明确UI前端和PPT前端的不同访问路径
+
+### 📁 **影响文件**
+- `README.md` - 完全重构，内容精简至210行，聚焦核心功能
+
+---
+
+## [5.3.5] - 2025-08-24 - PPT前端环境统一优化 🎨
+
+### 🎨 **PPT前端环境统一**
+- **依赖统一**: 将PPT前端的package-lock.json与UI前端保持完全一致
+- **镜像优化**: 在构建时预安装统一的前端依赖到/app/node_modules
+- **启动方式**: UI前端和PPT前端使用相同的镜像和依赖，只挂载不同的代码目录
+- **问题识别**: 发现挂载覆盖预安装依赖的问题，需要进一步优化挂载策略
+
+### 🔧 **技术实现**
+- **Dockerfile简化**: 只预安装一套前端依赖，UI和PPT共用
+- **启动脚本统一**: 两个前端使用相同的依赖检查逻辑
+- **构建成功**: 新镜像 `joinai-offline:arm64-v4` 构建完成
+- **部分成功**: UI前端正常启动，PPT前端需要解决挂载覆盖问题
+
+### 🔧 **Volume挂载保护方案**
+- **方案A实现**: 使用 `-v /app/node_modules` 匿名volume保护预安装依赖
+- **挂载策略**: 代码目录挂载到/app，但node_modules使用独立volume
+- **技术原理**: Docker volume优先级高于bind mount，保护镜像中的依赖
+
+### 📊 **最终状态**
+- ✅ **UI前端**: 正常运行 (端口3010) - 使用统一依赖
+- ✅ **PPT前端**: 正常运行 (端口3011) - 使用统一依赖
+- ✅ **后端**: 正常运行 (端口8079)
+- ✅ **统一镜像**: `joinai-offline:arm64-v4` 成功支持两个前端
+
+### 🎉 **问题完全解决！**
+- **根本原因**: 特定的basePath路径 `/agentV2/general-agent/vibe-coding-ppt` 触发了Next.js webpack模块解析bug
+- **解决方案**: 将basePath改为更简短的路径 `/agentV2/general-agent/ppt`
+- **已修复问题**:
+  - ✅ layout.tsx中的data变量未定义问题
+  - ✅ API配置统一使用NEXT_PUBLIC_API_URL
+  - ✅ Pages Router与App Router冲突问题（删除pages目录）
+  - ✅ puppeteer依赖清理（从两个前端的package.json中移除）
+  - ✅ **webpack模块加载错误完全解决**
+  - ✅ **basePath路径优化**: 从长路径改为短路径避免webpack bug
+- **当前状态**: PPT前端完全正常工作，所有功能可用
+- **技术发现**: 通过深度对比分析发现，问题不在basePath机制本身，而是特定的长路径触发了Next.js内部bug
+- **配置更新**: 更新了所有相关文件中的路径引用，包括组件、API客户端、常量文件等
+- **静态资源路径修复**: 修复了globals.css中所有字体路径和背景图片路径的basePath前缀问题
+- **PPT背景图片修复**: 修复了4个CSS文件中slide_background.png的路径问题
+
+### 🎯 **目标达成**
+- ✅ **一个镜像**: 所有服务使用同一个镜像 `joinai-offline:arm64-v4`
+- ✅ **统一依赖**: UI和PPT前端使用完全相同的node_modules
+- ✅ **分别启动**: 两个前端容器独立运行，挂载各自的代码目录
+- ✅ **热重载**: 开发模式支持代码修改自动更新
+- 🔄 **PPT前端**: 需要解决webpack模块加载问题
+
+---
+
+## [5.3.4] - 2025-08-24 - React Hydration Mismatch修复 🐛
+
+### 🐛 **Hydration Mismatch修复**
+- **问题根因**: Preview组件中的`getBaseUrl()`函数在服务端和客户端返回不同值
+- **服务端渲染**: `<base href="">` (空字符串)
+- **客户端渲染**: `<base href="http://localhost:3010/agentV2/general-agent/vibe-coding/">` (完整URL)
+- **React错误**: "A tree hydrated but some attributes of the server rendered HTML didn't match"
+
+### 🔧 **修复方案（彻底解决）**
+- **客户端延迟渲染**: 使用`useState`和`useEffect`确保baseUrl只在客户端设置
+- **避免服务端差异**: 服务端渲染时`srcDoc={undefined}`，客户端hydration后才设置内容
+- **状态管理**: `const [isClient, setIsClient] = useState(false)` 控制渲染时机
+- **条件渲染**: `!isClient ? undefined : ...` 确保服务端和客户端HTML一致
+- **函数参数化**: 将`processHtmlForIframe`改为接受baseUrl参数，避免重复调用
+- **保持功能完整**: 不影响iframe资源加载和路径解析，只是延迟到客户端执行
+
+### 📝 **具体修改**
+- **UI前端**: `ui-front/components/editor/preview/index.tsx`
+- **PPT前端**: `ppt-front/components/editor/preview/index.tsx`
+- **关键优化**:
+  1. **客户端状态**: `const [isClient, setIsClient] = useState(false);`
+  2. **延迟设置**: `useEffect(() => { setIsClient(true); setBaseUrl(getBaseUrl()); }, []);`
+  3. **条件渲染**: `srcDoc={!isClient ? undefined : ...}`
+  4. **PPT模式优化**: `const pptSrcDoc = useMemo(() => {...}, [mode, html, baseUrl, isClient]);`
+  5. **函数参数化**: `processHtmlForIframe(html, baseUrl)`
+- **修复逻辑**:
+  ```typescript
+  const getBaseUrl = () => {
+    const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '/agentV2/general-agent/vibe-coding';
+
+    if (typeof window === 'undefined') {
+      // 服务端：使用环境变量
+      const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3010';
+      const origin = baseUrl.replace(/\/agentV2\/.*$/, '') || 'http://localhost:3010';
+      return `${origin}${basePath}/`;
+    }
+
+    // 客户端：使用window.location
+    return `${window.location.origin}${basePath}/`;
+  };
+  ```
+
+### ✅ **修复效果**
+- **消除hydration错误**: 服务端和客户端生成相同的HTML
+- **保持功能正常**: iframe资源加载和预览功能不受影响
+- **提升用户体验**: 消除浏览器控制台错误警告
+
+---
+
+## [5.3.3] - 2025-08-24 - 环境变量路径修复 🔧
+
+### 🔧 **路径修复**
+- **修复.env文件路径**: 所有引用从 `.env` 更新为 `config/.env`
+- **后端启动修复**: `--env-file .env` → `--env-file config/.env`
+- **配置加载修复**: 所有 `if [ -f .env ]` → `if [ -f config/.env ]`
+- **日志信息更新**: 显示正确的配置文件路径
+
+### 🎯 **修复范围**
+- **主要启动函数**: `start_all_services()`, `start_dev_mode()`, `start_prod_mode()`
+- **单独服务管理**: `start-backend`, `start-ui-front`, `start-ppt-front`
+- **向后兼容命令**: 所有旧命令的.env路径
+- **Docker启动参数**: 后端服务的环境变量文件路径
+
+### 🐛 **问题解决**
+- **彻底解决**: `docker: open .env: no such file or directory` 错误
+- **配置加载正常**: 所有模式都能正确加载环境变量
+- **开发模式修复**: `./deploy-offline.sh dev` 正常工作
+
+---
+
+## [5.3.2] - 2025-08-24 - 容器命名统一优化 🏷️
+
+### 🏷️ **容器命名重构**
+- **UI前端容器**: `joinai-v5-frontend-offline` → `joinai-ui-frontend-offline`
+- **变量重命名**: `FRONTEND_CONTAINER` → `UI_FRONTEND_CONTAINER`
+- **函数重命名**:
+  - `start_frontend()` → `start_ui_frontend()`
+  - `stop_frontend()` → `stop_ui_frontend()`
+  - `show_frontend_logs()` → `show_ui_frontend_logs()`
+
+### 🔧 **内部一致性优化**
+- **统一命名规范**: 所有UI前端相关的变量、函数、容器名都使用 `ui_frontend` 或 `ui-frontend`
+- **显示文本更新**: "主前端服务" → "UI前端服务"
+- **日志标题更新**: "主前端日志" → "UI前端日志"
+
+### 📊 **命名对比**
+| 组件 | 旧名称 | 新名称 |
+|------|--------|--------|
+| UI前端容器 | `joinai-v5-frontend-offline` | `joinai-ui-frontend-offline` |
+| PPT前端容器 | `joinai-ppt-frontend-offline` | `joinai-ppt-frontend-offline` (保持) |
+| 后端容器 | `joinai-v5-backend-offline` | `joinai-v5-backend-offline` (保持) |
+
+### 🔄 **向后兼容性**
+- **命令兼容**: 所有旧命令仍然可用，会显示迁移提示
+- **平滑迁移**: 用户需要停止旧容器并重新启动以使用新的容器名称
+
+---
+
+## [5.3.1] - 2025-08-24 - 启动脚本命名优化 🔧
+
+### 🔧 **命令重命名**
+- **统一命名规范**: 将所有frontend相关命令改为ui-front，与ppt-front并列
+- **新命令**:
+  - `start-ui-front` (原 `start-frontend`)
+  - `stop-ui-front` (原 `stop-frontend`)
+  - `logs-ui-front` (原 `logs-frontend`)
+  - `start-ppt-front` (原 `start-ppt`)
+  - `stop-ppt-front` (原 `stop-ppt`)
+  - `logs-ppt-front` (原 `logs-ppt`)
+
+### 🔄 **向后兼容性**
+- **保留旧命令**: 所有旧命令仍然可用，会显示迁移提示
+- **渐进式迁移**: 用户可以逐步迁移到新命令，无需立即更改脚本
+- **清晰提示**: 使用旧命令时会显示新命令建议
+
+### 📖 **帮助文档更新**
+- **端口说明**: "主前端" → "UI前端"
+- **示例更新**: 所有示例使用新的命令格式
+- **日志提示**: 统一使用新的命令格式
+
+---
+
+## [5.3.0] - 2025-08-24 - 项目架构重构 🏗️
+
+### 🏗️ **重大架构重构**
+- **目录结构重构**: 将UI前端和PPT前端完全分离为独立的平级目录
+- **共享资源统一**: 创建shared目录统一管理public、types等共享资源
+- **配置集中管理**: 所有配置文件移至config目录，便于统一管理
+- **Docker挂载优化**: 使用只读挂载共享资源，避免重复和冲突
+
+### 🔧 **新目录结构**
+```
+joinai-vibe-coding/
+├── ui-front/            # UI前端（独立）
+├── ppt-front/           # PPT前端（独立）
+├── shared/              # 共享资源
+│   ├── public/          # 共享静态资源
+│   └── types/           # 共享类型定义
+├── config/              # 配置文件
+│   ├── .env             # 环境变量
+│   └── docker/          # Docker配置
+└── backend/             # 后端
+```
+
+### 🐛 **问题解决**
+- **彻底解决依赖冲突**: 两个前端使用相同的预安装依赖，避免版本冲突
+- **统一启动逻辑**: PPT前端和UI前端使用完全相同的启动架构
+- **环境变量修正**: 确保两个前端都能获得正确的API配置
+- **共享资源去重**: 消除重复的public和types目录
+
+### 🚀 **部署优化**
+- **Docker挂载优化**: 使用只读挂载共享资源，提高安全性
+- **构建优化**: 修复Puppeteer下载问题，加快镜像构建速度
+- **启动脚本统一**: 两个前端使用相同的启动脚本架构
+
+---
+
+## [5.2.2] - 2025-08-23 - 环境变量架构重构 🏗️
+
+### 🏗️ **架构优化**
+- **统一绝对路径**: 所有前端服务统一使用完整的绝对路径，确保跨端口访问正确
+- **一步到位配置**: 在Docker启动时直接传入正确的环境变量，移除多层修正逻辑
+- **简化启动流程**: 消除UI前端和PPT前端启动方式的不一致性
+- **多端口架构适配**: 针对前端(3010/3011)和后端(8079)不同端口的架构优化
+
+### 🔧 **具体改动**
+- **deploy-offline.sh**: 统一两个前端的环境变量配置，使用完整的API路径
+- **start-frontend.sh**: 移除环境变量修正逻辑，改为备用设置
+- **.env文件**: 更新为绝对路径配置，添加多端口架构说明
+
+### 🐛 **问题修复**
+- **修复相对路径解析错误**: 解决前端使用自身端口解析API路径的问题
+- **统一启动逻辑**: UI前端和PPT前端使用一致的环境变量传递方式
+- **确保跨端口访问**: 前端正确访问后端8079端口的API服务
+
+### 🔧 **PPT前端启动架构统一**
+- **统一启动逻辑**: PPT前端和UI前端使用完全相同的启动架构
+- **新增SERVICE_MODE**: 支持 `ppt-frontend` 服务模式，与 `frontend` 和 `backend` 并列
+- **专门启动脚本**: `start-ppt-frontend.sh` 提供完整的环境变量修正层
+- **主启动脚本更新**: `start.sh` 支持三种服务模式的自动路由
+- **环境变量修正**: 确保PPT前端获得正确的API配置
+
+---
+
+## [5.2.1] - 2025-08-23 - PPT API客户端优化 🔧
+
+### 🔧 **PPT前端优化**
+- **API客户端重构**: 参考主UI前端模式，使用静态常量定义PPT_API_BASE_URL
+- **环境变量处理优化**: 修复重启后baseUrl构建错误的问题
+- **调试信息增强**: 添加详细的API配置调试日志，便于问题排查
+- **运行时验证**: 增加baseUrl格式验证，确保API路径正确
+- **代码简化**: 移除PPTApiConfig接口，简化客户端创建流程
+
+### 🐛 **问题修复**
+- **修复API路径错误**: 解决重启后出现`POST http://localhost:8079/upload`路径错误的问题
+- **统一API模式**: 与主UI前端保持一致的API客户端架构
+
+---
+
+## [5.2.0] - 2025-08-22 - PPT生成功能集成 🎯
+
+### 🎯 **重大功能更新**
+- **PPT助手前端**: 新增独立的PPT生成前端应用（端口3011）
+- **双前端架构**: 实现UI前端和PPT前端分离，后端统一的架构
+- **完整PPT工作流**: 文件上传 → 大纲生成 → 大纲编辑 → PPT生成 → 文件下载
+
+### 🎨 **PPT前端功能**
+- **文件上传支持**: 支持PDF、DOCX、TXT文件上传和解析
+- **AI大纲生成**: 基于上传文件内容智能生成PPT大纲
+- **可视化大纲编辑**: 支持大纲的可视化编辑和调整
+- **流式PPT生成**: 实时显示PPT生成进度和状态
+- **HTML转PPT**: 集成专业的HTML2PPT转换服务
+
+### 🔧 **后端API扩展**
+- **POST /api/ppt/upload** - 文件上传和文本提取
+- **POST /api/ppt/generate_outline** - AI大纲生成（流式响应）
+- **POST /api/ppt/modify_outline** - 大纲修改和优化
+- **POST /api/ppt/generate_ppt** - PPT生成（流式响应）
+- **GET /api/ppt/download/{filename}** - PPT文件下载
+
+### 🗄️ **PPT处理模块**
+- **文档解析工具**: 支持PDF、DOCX、TXT文件内容提取
+- **提示词管理**: 专门的PPT生成提示词模板系统
+- **HTML2PPT转换**: 集成聚智HTML2PPT转换服务
+- **文件管理**: 完整的上传文件和生成结果管理
+
+### ⚙️ **部署架构升级**
+- **三容器部署**: 主前端(3010) + PPT前端(3011) + 后端(8079)
+- **灵活服务控制**: 支持选择性启动PPT服务（--no-ppt参数）
+- **统一配置管理**: 扩展.env配置支持PPT服务配置
+- **向后兼容**: 不影响现有UI生成功能
+
+### 📁 **新增文件结构**
+```
+ppt-front/                    # PPT前端应用
+├── components/ppt-file-upload/  # PPT文件上传组件
+├── lib/ppt-api.ts              # PPT API客户端
+├── lib/outline-converter.ts     # 大纲转换工具
+└── ...
+
+backend/app/routers/
+├── ppt.py                      # PPT路由
+└── PPT/                        # PPT处理模块
+    ├── file_utils.py           # 文件处理工具
+    ├── juzhi_html2pptx.py     # HTML转PPT服务
+    └── prompts/               # 提示词模板
+```
+
+### 🔄 **技术架构**
+- **前端分离**: UI生成和PPT生成功能完全独立
+- **后端统一**: 共享API服务、数据库和AI模型
+- **代码复用**: 最大化利用现有组件和工具
+- **模块化设计**: PPT功能独立，不影响主应用
+
+### 💡 **用户体验**
+- **专业PPT工具**: 专门的PPT制作界面和工作流
+- **实时进度显示**: 流式响应显示生成进度
+- **文件格式支持**: 多种文档格式的智能解析
+- **一键生成**: 从文档到PPT的完整自动化流程
+
+---
+
+## [5.1.0] - 2025-08-20 - 数据统计与看板功能 📊
+
+### 📊 新增功能
+- **AI调用量统计**: 支持UI模式和PPT模式独立记录调用次数
+- **数据看板组件**: 实时显示总调用量和近7天趋势图表
+- **版本信息显示**: 新增版本信息组件，便于版本管理
+- **实时数据更新**: 支持数据看板的实时刷新和更新
+
+### 🔧 后端API接口
+- **GET /api/stats/dashboard** - 获取看板统计数据
+- **GET /api/stats/usage-summary** - 获取详细使用统计
+- **POST /api/stats/manual-record** - 手动记录调用数据（测试用）
+
+### 🗄️ 数据库模型
+- **DailyStats模型**: 每日统计数据存储（日期、UI调用量、PPT调用量）
+- **GlobalStats模型**: 全局统计数据存储（总调用量、更新时间）
+- **MongoDB集合**: 新增 `daily_stats` 和 `global_stats` 集合
+
+### 🎨 前端组件
+- **DashboardInfo组件**: 数据看板显示组件，包含调用量统计和趋势图
+- **VersionInfo组件**: 版本信息显示组件
+- **Header组件优化**: 集成新的统计和版本信息组件
+
+### 📁 影响文件
+- `backend/app/routers/stats.py` - 新增统计API路由
+- `backend/app/services/stats_service.py` - 新增统计服务逻辑
+- `backend/app/models.py` - 新增统计数据模型
+- `backend/app/database.py` - 优化数据库连接处理
+- `backend/app/main.py` - 注册stats路由
+- `backend/app/routers/ai.py` - 集成调用统计记录
+- `backend/gen_mock_stats.py` - 模拟数据生成脚本
+- `components/editor/header/dashboard-info.tsx` - 数据看板组件
+- `components/editor/header/version-info.tsx` - 版本信息组件
+- `components/editor/header/index.tsx` - 头部组件集成
+
+### 🧹 优化改进
+- **缓存文件清理**: 移除Python __pycache__ 文件，保持代码库整洁
+- **数据库连接优化**: 完善MongoDB连接处理和错误处理
+- **代码结构优化**: 遵循项目现有架构模式，保持代码一致性
+
+### 💡 技术说明
+- 统计数据按模式（UI/PPT）独立记录，便于分析不同功能的使用情况
+- 支持日统计和总统计，为产品优化提供数据支持
+- 前端组件支持实时数据更新，提升用户体验
+- 数据库设计考虑了扩展性，便于后续功能增强
+
+---
+
 ## [5.0.25] - 2025-08-16 - 完善.gitignore跨平台兼容性 🔧
 
 ### 🍎 macOS兼容性修复

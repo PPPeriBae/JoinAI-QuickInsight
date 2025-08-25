@@ -1,0 +1,109 @@
+import { useRef } from "react";
+import { Upload } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
+import classNames from "classnames";
+import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
+
+interface FileUploadProps {
+  mode: "ui" | "ppt";
+  disabled?: boolean;
+  // --- MODIFIED: 回调函数现在直接接收 File 对象 ---
+  onFileUpload: (file: File) => void;
+}
+
+export function FileUpload({ mode, disabled = false, onFileUpload }: FileUploadProps) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const isPPTMode = mode === "ppt";
+  const isDisabled = disabled || !isPPTMode;
+
+  const handleFileSelect = () => {
+    if (isDisabled) return;
+    fileInputRef.current?.click();
+  };
+
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    // 文件大小限制 (30MB，与后端文档建议保持一致)
+    if (file.size > 30 * 1024 * 1024) {
+      toast.error("文件大小不能超过 30MB");
+      return;
+    }
+
+    // 支持的文件类型 (根据后端文档调整)
+    const supportedTypes = [
+      'text/plain',
+      'application/pdf',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      // 'application/vnd.openxmlformats-officedocument.presentationml.presentation' // README中未明确提及PPTX作为输入
+    ];
+
+    const fileExtension = file.name.split('.').pop()?.toLowerCase();
+    
+    // 增加对 docx, txt 的MIME类型兼容
+    const isSupported = 
+      supportedTypes.includes(file.type) || 
+      (fileExtension === 'docx' && file.type === 'application/zip') || // 有些浏览器将docx识别为zip
+      fileExtension === 'txt';
+
+    if (!isSupported) {
+      toast.error("暂不支持该文件类型，请上传 PDF、DOCX、TXT 文件");
+      // 清空文件输入，以便用户可以重新选择同一个文件
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+
+    // --- MODIFIED: 直接调用回调函数，传递原始 File 对象 ---
+    onFileUpload(file);
+    toast.success(`已选择文件: "${file.name}"`);
+
+    // 清空文件输入，以便用户可以重新选择同一个文件
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  return (
+    <div className="flex items-center gap-2">
+      <Tooltip>
+        <TooltipTrigger asChild>
+          {/* --- SIMPLIFIED BUTTON --- */}
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={handleFileSelect}
+            disabled={isDisabled}
+            className={classNames("h-9 flex items-center gap-2", {
+              "opacity-50 cursor-not-allowed": isDisabled,
+            })}
+          >
+            <Upload className="size-4" />
+            <span>上传文件</span>
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent
+          align="start"
+          className="bg-popover text-xs text-popover-foreground py-1 px-2 rounded-md -translate-y-0.5"
+        >
+          {isPPTMode 
+            ? "支持 PDF, DOCX, TXT (最大30MB)" 
+            : "仅在 PPT 模式下可用"
+          }
+        </TooltipContent>
+      </Tooltip>
+
+      <input
+        ref={fileInputRef}
+        type="file"
+        className="hidden"
+        // --- UPDATED ACCEPT ATTRIBUTE ---
+        accept=".pdf,.docx,.txt"
+        onChange={handleFileChange}
+        disabled={isDisabled}
+      />
+    </div>
+  );
+}
