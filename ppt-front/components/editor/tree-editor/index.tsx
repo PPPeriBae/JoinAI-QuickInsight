@@ -217,7 +217,7 @@ export const TreeOutlineEditor: React.FC<TreeOutlineEditorProps> = ({
       if (node.id === parentId) {
         const newNode: TreeNode = {
           id: generateId(),
-          title: '新建项目',
+          title: '标题节点',
           children: [],
           expanded: false, // 新增节点默认不展开
           level: node.level + 1
