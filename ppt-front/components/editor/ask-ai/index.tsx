@@ -379,6 +379,9 @@ const generateOutlineFromFile = async () => {
       const uploadResult = await apiClient.uploadFile(uploadedFile, prompt);
       
       setCurrentSession({ sessionDir: uploadResult.session_dir, prompt: uploadResult.prompt });
+      // 🔧 确保sessionDir传递给父组件，以便下载按钮可用
+      setSessionDir(uploadResult.session_dir);
+      console.log('📝 文件上传成功，设置sessionDir:', uploadResult.session_dir);
 
       setPptProgress({ stage: '生成大纲', progress: 50 });
       
@@ -463,6 +466,7 @@ const generateOutlineFromFile = async () => {
       console.log('发送给后端的大纲JSON:', editedOutlineJSON);
       
       let pptContent = '';
+      let lastPptRenderTime = 0; // PPT生成时的专用时间戳
       
       await apiClient.generatePPT(
         currentSession.sessionDir,
@@ -473,13 +477,20 @@ const generateOutlineFromFile = async () => {
             pptContent += data.content;
             setPptProgress({ stage: '生成PPT', progress: 75 });
             setPptHtml(pptContent);
-            setHtml(pptContent);
+            
+            // 🔧 PPT生成时使用更慢的刷新频率 - 每3秒更新一次
+            const now = Date.now();
+            if (now - lastPptRenderTime > 3000) {
+              setHtml(pptContent);
+              lastPptRenderTime = now;
+            }
           }
         }
       );
 
       setPptProgress({ stage: 'PPT生成完成', progress: 100 });
       setPptHtml(pptContent);
+      // 🔧 确保最终内容被显示，给用户更好的体验
       setHtml(pptContent);
       setPptStage('preview');
       setPptStatus('done');
@@ -724,7 +735,9 @@ const generateOutlineFromFile = async () => {
               }
 
               const now = Date.now();
-              if (now - lastRenderTime > 1500) {
+              // 🔧 PPT模式使用更慢的刷新频率（每3秒），UI模式使用较快的刷新频率（每1.5秒）
+              const refreshInterval = mode === "ppt" ? 3000 : 1500;
+              if (now - lastRenderTime > refreshInterval) {
                 setHtml(partialDoc);
                 lastRenderTime = now;
               }
@@ -996,7 +1009,15 @@ const generateOutlineFromFile = async () => {
               </Tooltip>
           </div>
           <div className="flex items-center justify-end gap-2">
-            <History history={htmlHistory} setHtml={setHtml} />
+            <History 
+              history={htmlHistory} 
+              setHtml={setHtml}
+              setOutline={setOutline}
+              setSessionDir={setSessionDir}
+              setPptStatus={setPptStatus}
+              setUserEditedOutline={setUserEditedOutline}
+              mode={mode}
+            />
             <FileUpload 
               mode={mode} 
               disabled={isAiWorking || (mode === "ppt" && pptStage !== 'upload')}

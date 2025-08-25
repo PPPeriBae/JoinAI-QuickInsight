@@ -38,11 +38,11 @@ export function htmlToOutline(html: string): TreeNode[] {
             id: 'content-1',
             title: '内容要点',
             children: [],
-            expanded: true,
+            expanded: false, // 默认不展开子级
             level: 2
           }
         ],
-        expanded: true,
+        expanded: false, // 默认不展开，只显示一级目录
         level: 1
       }
     ];
@@ -58,7 +58,7 @@ export function htmlToOutline(html: string): TreeNode[] {
       id: `node-${nodeCounter++}`,
       title,
       children: [],
-      expanded: true,
+      expanded: false, // 默认不展开，只显示一级目录
       level: Math.min(level, 3) // 限制最多3级
     };
 
@@ -81,7 +81,7 @@ export function htmlToOutline(html: string): TreeNode[] {
       id: 'default',
       title: '演示大纲',
       children: [],
-      expanded: true,
+      expanded: false, // 默认不展开
       level: 1
     }
   ];

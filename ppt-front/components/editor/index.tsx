@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useRef, useState, useCallback } from "react";
 import { toast } from "sonner";
 import { editor } from "monaco-editor";
 import Editor from "@monaco-editor/react";
@@ -21,7 +21,7 @@ import { defaultHTML } from "@/lib/consts";
 import { useEditor } from "@/hooks/useEditor";
 import { Preview } from "@/components/editor/preview";
 import { AskAI } from "@/components/editor/ask-ai";
-import { Project } from "@/types";
+import { Project, HtmlHistory } from "@/types";
 import { isTheSameHtml } from "@/lib/compare-html-diff";
 import { useTheme } from "@/components/contexts/theme-context";
 import { TreeOutlineEditor, TreeNode } from "@/components/editor/tree-editor";
@@ -70,33 +70,77 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
       toast.warning("正在等待 AI 生成完成");
       return;
     }
-    if (
-      window.confirm("重置页面后将清空所有内容，确定继续吗？")
-    ) {
-      console.log('defaultHTML====>', defaultHTML)
+    
+    // 修改为与主项目一致的重置逻辑：新建项目而非完全重置
+    if (window.confirm("重置页面后将清空所有内容，确定继续吗？")) {
+      // 🔧 修复1: 在重置前保存当前PPT状态到历史记录 - 只有PPT状态为done时才保存
+      if (mode === "ppt" && pptStatus === 'done' && (outline.length > 0 || sessionDir)) {
+        const currentHistory = [...htmlHistory];
+        const historyItem: HtmlHistory = {
+          html: html,
+          createdAt: new Date(),
+          prompt: `重置前的PPT状态 - ${new Date().toLocaleString()}`,
+          // PPT相关数据
+          outline: outline.length > 0 ? [...outline] : undefined,
+          sessionDir: sessionDir,
+          pptStatus: pptStatus,
+        };
+        currentHistory.unshift(historyItem);
+        setHtmlHistory(currentHistory);
+        // console.log('💾 已保存重置前的完成状态PPT到历史记录');
+        toast.info('已保存当前完成的PPT到历史记录');
+      } else if (mode === "ppt" && pptStatus !== 'done' && (outline.length > 0 || sessionDir || pptStatus !== 'idle')) {
+        // console.log('⚠️ PPT未完成，跳过历史记录保存', { pptStatus, outlineLength: outline.length, sessionDir });
+        toast.info('PPT未生成，将直接重置页面');
+      }
+      
+      // console.log('重置页面，使用默认HTML:', defaultHTML);
+      
+      // 1. 重置HTML内容（不删除历史记录）
       setHtml(defaultHTML);
       removeHtmlStorage();
-      editorRef.current?.revealLine(
-        editorRef.current?.getModel()?.getLineCount() ?? 0
-      );
-      // 重置大纲状态
+      
+      // 2. 重置编辑器光标位置（与主项目保持一致）
+      if (editorRef.current) {
+        requestAnimationFrame(() => {
+          const model = editorRef.current?.getModel();
+          if (model) {
+            const lineCount = model.getLineCount();
+            editorRef.current?.revealLine(lineCount);
+            editorRef.current?.setPosition({ 
+              lineNumber: lineCount, 
+              column: model.getLineMaxColumn(lineCount) 
+            });
+          }
+        });
+      }
+      
+      // 3. 重置PPT相关状态（保持项目结构）
       if (mode === "ppt") {
         const initialOutline = htmlToOutline(defaultHTML);
         setOutline(initialOutline);
         setUserEditedOutline(initialOutline);
+        setSessionDir(null);
+        setPptStatus('idle');
       }
-      // 重置PPT相关状态
-      setSessionDir(null);
-      setPptStatus('idle');
+      
+      // 4. 💾 保留历史记录（与主项目保持一致）
+      // setHtmlHistory([]); // 注释掉这行，保留历史记录
+      
+      // 5. 重置选中元素状态
+      setSelectedElement(null);
+      setIsEditableModeEnabled(false);
 
-      // 调用AskAI组件的重置函数，清空上传文件和聊天框
+      // 6. 调用AskAI组件的重置函数，清空上传文件和聊天记录
       if (resetAskAI.current) {
         resetAskAI.current();
       }
+      
+      // 7. 显示新建项目成功提示
+      toast.success("页面已重置");
     }
   };
 
-  // ppt切换至ui助手
   const handleModeChange = (newMode: "ui" | "ppt") => {
     if (newMode === "ui") {
       const confirmed = window.confirm(
@@ -193,9 +237,12 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
   };
 
   const handleOutlineChange = (newOutline: TreeNode[]) => {
+    console.log('📝 handleOutlineChange被调用，新大纲长度:', newOutline.length);
+    console.log('📝 新大纲数据:', newOutline);
     setOutline(newOutline);
     // 当用户编辑大纲时，保存编辑后的大纲
     setUserEditedOutline(newOutline);
+    console.log('📝 已更新outline和userEditedOutline状态');
   };
 
   // 触发AskAI组件的PPT生成功能
@@ -319,20 +366,24 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
   };
 
   useUpdateEffect(() => {
-    // 在非PPT生成流程中自动解析大纲，避免覆盖用户编辑的大纲
+    // 只在特定条件下才自动解析大纲，避免干扰历史回溯
     if (mode === "ppt" && html && pptStatus === 'idle') {
-      const newOutline = htmlToOutline(html);
-      setOutline(newOutline);
-      // 在历史回溯时，同时更新userEditedOutline，确保用户可以继续编辑
-      if (htmlHistory.length > 0) {
+      // 在 idle 状态下，如果没有用户编辑的大纲或者大纲为空，才自动解析
+      if (userEditedOutline.length === 0) {
+        // console.log('🔄 自动解析HTML为大纲');
+        const newOutline = htmlToOutline(html);
+        setOutline(newOutline);
         setUserEditedOutline(newOutline);
+      } else {
+        // console.log('⚠️ 跳过自动解析，保持用户编辑的大纲');
       }
     }
     // 在PPT生成过程中，确保大纲仍然显示用户编辑的内容
     else if (mode === "ppt" && pptStatus !== 'idle' && userEditedOutline.length > 0) {
+      console.log('🔄 恢复用户编辑的大纲');
       setOutline(userEditedOutline);
     }
-  }, [html, mode, pptStatus, userEditedOutline, htmlHistory.length]);
+  }, [html, mode, pptStatus, userEditedOutline.length]);
 
   // 当PPT生成完成后，恢复用户编辑的大纲内容
   useUpdateEffect(() => {
@@ -343,6 +394,28 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
       }, 100);
     }
   }, [pptStatus]);
+
+  // 统一的历史记录保存逻辑 - 当PPT状态变为done时保存
+  useUpdateEffect(() => {
+    if (pptStatus === 'done' && sessionDir && html) {
+      console.log('📝 PPT生成完成，保存历史记录', { sessionDir, pptStatus, outlineLength: outline.length });
+      
+      const currentHistory = [...htmlHistory];
+      const historyItem: HtmlHistory = {
+        html: html,
+        createdAt: new Date(),
+        prompt: `PPT生成完成 - 会话: ${sessionDir}`,
+        // PPT相关数据 - 保存生成完成时的正确状态
+        outline: mode === "ppt" ? [...outline] : undefined,
+        sessionDir: sessionDir,
+        pptStatus: 'done', // 明确保存为done状态
+      };
+      currentHistory.unshift(historyItem);
+      setHtmlHistory(currentHistory);
+      
+      toast.success('已保存到历史记录');
+    }
+  }, [pptStatus, sessionDir]);
 
   return (
     <section className="h-[100dvh] bg-background flex flex-col">
@@ -425,7 +498,7 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
                   <div className={classNames(
                     "h-full w-full bg-card p-4 overflow-y-auto transition-all duration-200",
                     {
-                      "pointer-events-none opacity-50": isAiWorking,
+                      "pointer-events-none opacity-50": isAiWorking, // 只保留透明度，移除pointer-events-none以允许用户交互
                     }
                   )}>
                     <TreeOutlineEditor
@@ -449,13 +522,18 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
                   }}
                   htmlHistory={htmlHistory}
                   onSuccess={(finalHtml: string, p: string, updatedLines?: number[][]) => {
+                    // 只在非PPT模式下保存历史记录，PPT模式的历史记录由状态监听器处理
+                    if (mode === "ui") {
                     const currentHistory = [...htmlHistory];
-                    currentHistory.unshift({
+                      const historyItem: HtmlHistory = {
                       html: finalHtml,
                       createdAt: new Date(),
                       prompt: p,
-                    });
+                      };
+                      currentHistory.unshift(historyItem);
                     setHtmlHistory(currentHistory);
+                    }
+                    
                     setSelectedElement(null);
                     if (window.innerWidth <= 1024) {
                       setCurrentTab("preview");
@@ -531,6 +609,8 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
             const bodyContent = doc.body.innerHTML;
             setHtml(bodyContent);
           }}
+          sessionDir={sessionDir}
+          pptStatus={pptStatus}
         />
       </main>
     </section>
