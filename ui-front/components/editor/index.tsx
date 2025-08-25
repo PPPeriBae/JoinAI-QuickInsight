@@ -80,7 +80,7 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
       if (confirmed) {
         const uiPort = process.env.FRONTEND_PORT || "3010";
         const uiServiceUrl = process.env.NEXT_PUBLIC_UI_SERVICE_URL || "http://localhost:3010";
-        const uiBasePath = process.env.NEXT_PUBLIC_UI_SERVICE_URL || "/agentV2/general-agent/vibe-coding";
+        const uiBasePath = process.env.NEXT_PUBLIC_UI_BASE_PATH || "/agentV2/general-agent/vibe-coding";
         toast.info("正在跳转到 UI 助手...");
         window.location.href = `${uiServiceUrl}${uiBasePath}`;
       }

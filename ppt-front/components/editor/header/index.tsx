@@ -96,7 +96,7 @@ export function Header({
             PPT助手
           </Button>
         </div>
-        <Button size="sm" variant="outline" onClick={onReset}>
+        <Button size="sm" variant="outline" onClick={onReset} title="重置页面内容">
           <RotateCcw className="size-3.5" />
           <span className="max-lg:hidden">重置</span>
         </Button>
