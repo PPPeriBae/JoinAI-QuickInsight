@@ -6,6 +6,43 @@
 
 ---
 
+## [5.3.9] - 2025-08-25 - 项目配置结构重构 🏗️
+
+### 🏗️ **配置结构重构**
+- **移动docker配置**: 将config/docker/内容移动到项目根目录/docker/
+- **移动环境配置**: 将config/.env移动到项目根目录/.env
+- **删除config目录**: 完全移除config/目录，简化项目结构
+- **修复部署脚本**: 解决deploy-offline.sh符号链接问题，使用真实文件
+
+### 🔧 **路径更新**
+- **deploy-offline.sh**: 更新所有config/路径引用为根目录路径
+- **Dockerfile.offline**: 修正COPY路径引用
+- **批量替换**: 使用脚本批量修复所有路径引用
+
+### 📁 **新目录结构**
+```
+joinai-vibe-coding/
+├── .env                    # 环境变量配置（从config/.env移动）
+├── docker/                 # Docker配置目录（从config/docker/移动）
+│   ├── Dockerfile.offline  # 镜像构建文件
+│   ├── scripts-offline/    # 启动脚本
+│   └── supervisor/         # supervisor配置
+└── deploy-offline.sh       # 部署脚本（真实文件）
+```
+
+### ✅ **验证结果**
+- **部署脚本**: 可正常运行，权限正确
+- **服务状态**: 检查功能正常
+- **配置引用**: 所有路径引用正确更新
+
+### 📁 **影响文件**
+- `config/` - 完全删除目录
+- `.env` - 移动到根目录
+- `docker/` - 从config/docker/移动到根目录
+- `deploy-offline.sh` - 符号链接改为真实文件，更新所有路径引用
+
+---
+
 ## [5.3.8] - 2025-08-25 - 统一docker配置目录 🔧
 
 ### 🔧 **配置统一**
