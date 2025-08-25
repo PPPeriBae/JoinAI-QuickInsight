@@ -96,15 +96,34 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
     }
   };
 
+  // ppt切换至ui助手
   const handleModeChange = (newMode: "ui" | "ppt") => {
     if (newMode === "ui") {
-      const uiServiceUrl = process.env.NEXT_PUBLIC_UI_SERVICE_URL || "http://localhost:3010";
-      const basePath = "/agentV2/general-agent/vibe-coding";
-      window.location.href = `${uiServiceUrl}${basePath}`;
+      const confirmed = window.confirm(
+        "即将跳转到 UI 助手页面，当前的工作进度可能会丢失。\n确定要继续吗？"
+      );
+      
+      if (confirmed) {
+        const uiServiceUrl = process.env.NEXT_PUBLIC_UI_SERVICE_URL || "http://localhost:3010";
+        const uiBasePath = process.env.NEXT_PUBLIC_UI_SERVICE_URL || "/agentV2/general-agent/vibe-coding";
+        toast.info("正在跳转到 UI 助手...");
+        window.location.href = `${uiServiceUrl}${uiBasePath}`;
+      }
+    } else if(newMode === "ppt"){
+      const confirmed = window.confirm(
+        "即将跳转到 PPT 助手页面，当前的工作进度可能会丢失。\n确定要继续吗？"
+      );
+      
+      if (confirmed) {
+        const pptServiceUrl = process.env.NEXT_PUBLIC_PPT_SERVICE_URL || "http://localhost:3011";
+        const pptBasePath = process.env.NEXT_PUBLIC_PPT_BASE_PATH || "/agentV2/general-agent/ppt";
+        toast.info("正在跳转到 PPT 助手...");
+        window.location.href = `${pptServiceUrl}${pptBasePath}`;
+      }
     } else {
       setMode(newMode);
     }
-  };
+  }; 
 
   const resetLayout = () => {
     if (!editor.current || !preview.current) return;
