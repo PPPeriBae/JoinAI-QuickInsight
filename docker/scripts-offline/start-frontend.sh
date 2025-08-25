@@ -78,10 +78,12 @@ fi
 
 log_success "前端依赖准备完成"
 
-# 设置环境变量
+# 设置环境变量（Docker启动时已传入，这里只做备用设置）
 export NODE_ENV=${NODE_ENV:-production}
 export PORT=${PORT:-${FRONTEND_PORT:-3010}}
-export NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-/agentV2/general-agent/vibe-coding/backend}
+# 注意：NEXT_PUBLIC_API_URL 和 NEXT_PUBLIC_BASE_PATH 现在由Docker启动时直接传入
+# 这里保留备用设置，使用完整的绝对路径
+export NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-http://localhost:8079/agentV2/general-agent/vibe-coding/backend}
 export NEXT_PUBLIC_BASE_PATH=${NEXT_PUBLIC_BASE_PATH:-/agentV2/general-agent/vibe-coding}
 export NEXT_TELEMETRY_DISABLED=${NEXT_TELEMETRY_DISABLED:-1}
 

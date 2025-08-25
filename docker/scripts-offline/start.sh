@@ -36,9 +36,10 @@ log_info "部署模式: 离线生产环境"
 # 检查必要的环境变量
 if [ -z "${SERVICE_MODE}" ]; then
     log_error "未指定SERVICE_MODE环境变量"
-    log_info "请设置 SERVICE_MODE=frontend 或 SERVICE_MODE=backend"
+    log_info "请设置 SERVICE_MODE=frontend、SERVICE_MODE=ppt-frontend 或 SERVICE_MODE=backend"
     log_info "示例："
     log_info "  docker run -e SERVICE_MODE=frontend joinai-offline:latest"
+    log_info "  docker run -e SERVICE_MODE=ppt-frontend joinai-offline:latest"
     log_info "  docker run -e SERVICE_MODE=backend joinai-offline:latest"
     exit 1
 fi
@@ -54,8 +55,12 @@ log_info "   - MongoDB版本: $(mongod --version | head -1)"
 # 根据服务模式启动相应服务
 case "${SERVICE_MODE}" in
     "frontend")
-        log_info "🚀 启动前端服务模式（离线）..."
+        log_info "🚀 启动主前端服务模式（离线）..."
         exec /usr/local/bin/joinai/start-frontend.sh
+        ;;
+    "ppt-frontend")
+        log_info "🎨 启动PPT前端服务模式（离线）..."
+        exec /usr/local/bin/joinai/start-ppt-frontend.sh
         ;;
     "backend")
         log_info "🚀 启动后端服务模式（离线）..."
@@ -63,7 +68,7 @@ case "${SERVICE_MODE}" in
         ;;
     *)
         log_error "无效的SERVICE_MODE: ${SERVICE_MODE}"
-        log_info "支持的模式: frontend, backend"
+        log_info "支持的模式: frontend, ppt-frontend, backend"
         exit 1
         ;;
 esac

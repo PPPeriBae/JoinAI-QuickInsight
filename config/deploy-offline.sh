@@ -1,0 +1,710 @@
+#!/bin/bash
+# JoinAI Vibe Coding v5.0 - 离线部署管理脚本
+# 纯bash脚本管理，不依赖docker-compose
+# 新增PPT助手前端服务支持
+
+set -e
+
+# 环境变量将由具体的启动函数负责加载
+
+# 颜色输出函数
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
+PURPLE='\033[0;35m'
+CYAN='\033[0;36m'
+NC='\033[0m'
+
+log_info() {
+    echo -e "${BLUE}[DEPLOY]${NC} $1"
+}
+
+log_success() {
+    echo -e "${GREEN}[DEPLOY]${NC} $1"
+}
+
+log_warning() {
+    echo -e "${YELLOW}[DEPLOY]${NC} $1"
+}
+
+log_error() {
+    echo -e "${RED}[DEPLOY]${NC} $1"
+}
+
+log_ppt() {
+    echo -e "${PURPLE}[PPT]${NC} $1"
+}
+
+# 配置变量
+IMAGE_NAME="joinai-offline"
+IMAGE_TAG="arm64-v4"
+#IMAGE_TAG="amd64-v4"
+UI_FRONTEND_CONTAINER="joinai-ui-frontend-offline"
+BACKEND_CONTAINER="joinai-v5-backend-offline"
+PPT_FRONTEND_CONTAINER="joinai-ppt-frontend-offline"
+NETWORK_NAME="joinai-v5-network-offline"
+
+# 显示帮助信息
+show_help() {
+    echo "JoinAI Vibe Coding v5.0 - 离线部署管理脚本"
+    echo ""
+    echo "用法: $0 [命令] [选项]"
+    echo ""
+    echo "命令:"
+    echo "  start     - 启动所有服务（主应用 + PPT助手）"
+    echo "  dev       - 启动开发模式（基于.env + 热重载覆盖）"
+    echo "  prod      - 启动生产模式（基于.env + 生产配置覆盖）"
+    echo "  stop      - 停止所有服务"
+    echo "  restart   - 重启所有服务"
+    echo "  status    - 查看服务状态"
+    echo "  logs      - 查看服务日志"
+    echo "  clean     - 清理所有容器和网络"
+    echo "  build     - 构建多架构离线镜像（本地加载）"
+    echo ""
+    echo "单独服务管理:"
+    echo "  start-backend    - 仅启动后端服务"
+    echo "  start-ui-front   - 仅启动UI前端服务"
+    echo "  start-ppt-front  - 仅启动PPT前端服务"
+    echo "  stop-backend     - 仅停止后端服务"
+    echo "  stop-ui-front    - 仅停止UI前端服务"
+    echo "  stop-ppt-front   - 仅停止PPT前端服务"
+    echo "  logs-backend     - 查看后端日志"
+    echo "  logs-ui-front    - 查看UI前端日志"
+    echo "  logs-ppt-front   - 查看PPT前端日志"
+    echo ""
+    echo "选项:"
+    echo "  --no-ppt         - 不启动PPT助手（跳过PPT服务）"
+    echo ""
+    echo "示例:"
+    echo "  $0 start             # 启动所有服务（默认包含PPT助手）"
+    echo "  $0 start --no-ppt    # 仅启动主服务，不启动PPT助手"
+    echo "  $0 dev               # 开发模式启动所有服务"
+    echo "  $0 dev --no-ppt      # 开发模式，不包含PPT助手"
+    echo "  $0 start-ppt-front   # 仅启动PPT前端"
+    echo "  $0 logs-ppt-front    # 查看PPT前端日志"
+    echo "  $0 stop              # 停止所有服务"
+    echo ""
+    echo "配置说明:"
+    echo "  - start: 完全使用.env文件中的配置"
+    echo "  - dev:   加载.env配置，然后覆盖NODE_ENV=development, DEBUG=true"
+    echo "  - prod:  加载.env配置，然后覆盖NODE_ENV=production, DEBUG=false"
+    echo ""
+    echo "端口说明:"
+    echo "  - UI前端: 默认3010端口"
+    echo "  - 后端API: 默认8079端口"
+    echo "  - PPT前端: 默认3011端口"
+    echo "  - MongoDB: 默认27017端口"
+    echo ""
+    echo "环境变量控制:"
+    echo "  ENABLE_PPT_SERVICE=true   # 启用PPT助手服务（默认）"
+    echo "  ENABLE_PPT_SERVICE=false  # 禁用PPT助手服务"
+}
+
+# 检查Docker是否可用
+check_docker() {
+    if ! command -v docker &> /dev/null; then
+        log_error "Docker未安装或不可用"
+        exit 1
+    fi
+    
+    if ! docker info &> /dev/null; then
+        log_error "Docker服务未运行"
+        exit 1
+    fi
+}
+
+# 检查镜像是否存在
+check_image() {
+    if ! docker images | grep -q "${IMAGE_NAME}"; then
+        log_error "未找到${IMAGE_NAME}镜像"
+        log_info "请先运行: $0 build"
+        exit 1
+    fi
+}
+
+# 检查PPT前端目录
+check_ppt_frontend() {
+    if [ ! -d "ppt-front" ]; then
+        log_error "未找到ppt-front目录"
+        log_info "请确保PPT助手前端代码位于ppt-front目录中"
+        return 1
+    fi
+    return 0
+}
+
+# 创建网络
+create_network() {
+    if ! docker network ls | grep -q "${NETWORK_NAME}"; then
+        log_info "创建Docker网络: ${NETWORK_NAME}"
+        docker network create ${NETWORK_NAME}
+        log_success "网络创建完成"
+    else
+        log_info "网络已存在: ${NETWORK_NAME}"
+    fi
+}
+
+# 启动后端服务
+start_backend() {
+    log_info "🚀 启动后端服务..."
+    
+    # 停止现有容器（如果存在）
+    docker stop ${BACKEND_CONTAINER} 2>/dev/null || true
+    docker rm ${BACKEND_CONTAINER} 2>/dev/null || true
+    
+    # 启动后端容器
+    docker run -d \
+        --name ${BACKEND_CONTAINER} \
+        --network ${NETWORK_NAME} \
+        -p ${BACKEND_PORT}:${BACKEND_PORT} \
+        -p ${MONGODB_PORT}:${MONGODB_PORT} \
+        -e SERVICE_MODE=backend \
+        -e MONGODB_URI=${MONGODB_URI:-mongodb://localhost:${MONGODB_PORT}/joinai-vibe-coding} \
+        -e HOST=${BACKEND_HOST:-0.0.0.0} \
+        -e PORT=${BACKEND_PORT} \
+        -e DEBUG=${DEBUG:-true} \
+        --env-file config/.env \
+        -v $(pwd)/backend:/app/backend \
+        -v $(pwd)/data/db:/data/db \
+        -v $(pwd)/data/logs:/app/logs \
+        --restart unless-stopped \
+        ${IMAGE_NAME}:${IMAGE_TAG}
+    
+    log_success "后端服务启动完成 - 端口: ${BACKEND_PORT}"
+}
+
+# 启动UI前端服务
+start_ui_frontend() {
+    log_info "🚀 启动UI前端服务..."
+    
+    # 停止现有容器（如果存在）
+    docker stop ${UI_FRONTEND_CONTAINER} 2>/dev/null || true
+    docker rm ${UI_FRONTEND_CONTAINER} 2>/dev/null || true
+
+    # 启动UI前端容器
+    docker run -d \
+        --name ${UI_FRONTEND_CONTAINER} \
+        --network ${NETWORK_NAME} \
+        -p ${FRONTEND_PORT}:${FRONTEND_PORT} \
+        -e SERVICE_MODE=frontend \
+        -e NODE_ENV=${NODE_ENV:-production} \
+        -e PORT=${FRONTEND_PORT} \
+        -e NEXT_PUBLIC_API_URL=http://localhost:${BACKEND_PORT}/agentV2/general-agent/vibe-coding/backend \
+        -e NEXT_PUBLIC_BASE_PATH=/agentV2/general-agent/vibe-coding \
+        -e NEXT_TELEMETRY_DISABLED=${NEXT_TELEMETRY_DISABLED:-1} \
+        -v $(pwd)/ui-front:/app \
+        -v $(pwd)/shared/public:/app/public:ro \
+        -v $(pwd)/shared/types:/app/types:ro \
+        -v $(pwd)/config/.env:/app/.env:ro \
+        -v /app/node_modules \
+        -v joinai-frontend-cache:/app/.next \
+        --restart unless-stopped \
+        ${IMAGE_NAME}:${IMAGE_TAG}
+    
+    log_success "UI前端服务启动完成 - 端口: ${FRONTEND_PORT}"
+}
+
+# 启动PPT助手前端服务
+start_ppt_frontend() {
+    log_ppt "🎨 启动PPT助手前端服务..."
+
+    # 检查PPT前端目录
+    if ! check_ppt_frontend; then
+        log_warning "跳过PPT助手启动"
+        return 1
+    fi
+
+    # 停止现有容器（如果存在）
+    docker stop ${PPT_FRONTEND_CONTAINER} 2>/dev/null || true
+    docker rm ${PPT_FRONTEND_CONTAINER} 2>/dev/null || true
+
+    # 启动PPT前端容器（使用volume保护node_modules）
+    docker run -d \
+        --name ${PPT_FRONTEND_CONTAINER} \
+        --network ${NETWORK_NAME} \
+        -p ${PPT_FRONTEND_PORT:-3011}:${PPT_FRONTEND_PORT:-3011} \
+        -e SERVICE_MODE=ppt-frontend \
+        -e NODE_ENV=${NODE_ENV:-production} \
+        -e PORT=${PPT_FRONTEND_PORT:-3011} \
+        -e NEXT_PUBLIC_API_URL=http://localhost:${BACKEND_PORT}/agentV2/general-agent/vibe-coding/backend \
+        -e NEXT_PUBLIC_BASE_PATH=${NEXT_PUBLIC_PPT_BASE_PATH:-/agentV2/general-agent/ppt} \
+        -e NEXT_PUBLIC_PPT_SERVICE_URL=http://localhost:${PPT_FRONTEND_PORT:-3011} \
+        -e NEXT_PUBLIC_PPT_BASE_PATH=${NEXT_PUBLIC_PPT_BASE_PATH:-/agentV2/general-agent/ppt} \
+        -e NEXT_TELEMETRY_DISABLED=${NEXT_TELEMETRY_DISABLED:-1} \
+        -v $(pwd)/ppt-front:/app \
+        -v /app/node_modules \
+        -v $(pwd)/shared/public:/app/public:ro \
+        -v $(pwd)/shared/types:/app/types:ro \
+        -v $(pwd)/config/.env:/app/.env:ro \
+        -v $(pwd)/docker/scripts-offline/start-ppt-frontend.sh:/usr/local/bin/joinai/start-ppt-frontend.sh:ro \
+        -v joinai-ppt-frontend-cache:/app/.next \
+        --restart unless-stopped \
+        ${IMAGE_NAME}:${IMAGE_TAG}
+
+    log_success "PPT助手前端服务启动完成 - 端口: ${PPT_FRONTEND_PORT:-3011}"
+    return 0
+}
+
+# 检查是否应该启动PPT服务
+should_start_ppt() {
+    # 检查命令行参数是否有 --no-ppt
+    for arg in "$@"; do
+        if [ "$arg" = "--no-ppt" ]; then
+            return 1  # 不启动PPT服务
+        fi
+    done
+    
+    # 检查环境变量 ENABLE_PPT_SERVICE
+    if [ "${ENABLE_PPT_SERVICE:-true}" = "false" ]; then
+        return 1  # 不启动PPT服务
+    fi
+    
+    # 检查ppt-front目录是否存在
+    if [ ! -d "ppt-front" ]; then
+        log_warning "⚠️  未找到ppt-front目录，跳过PPT助手启动"
+        return 1  # 不启动PPT服务
+    fi
+    
+    return 0  # 启动PPT服务
+}
+
+# 启动所有服务（不加载.env，由调用方负责）
+start_services() {
+    log_info "🚀 启动JoinAI Vibe Coding v5.0 离线部署..."
+
+    check_docker
+    check_image
+    create_network
+
+    start_backend
+    sleep 10  # 等待后端启动
+    start_ui_frontend
+
+    # 检查是否应该启动PPT助手（默认启动）
+    if should_start_ppt "$@"; then
+        sleep 5  # 等待主前端启动
+        start_ppt_frontend
+        local ppt_started=$?
+    else
+        local ppt_started=1
+        log_info "⏭️  跳过PPT助手启动"
+    fi
+
+    log_success "🎉 服务启动完成！"
+    log_info "📋 服务信息："
+    log_info "   - 主前端: http://localhost:${FRONTEND_PORT}"
+    log_info "   - 后端API: http://localhost:${BACKEND_PORT}"
+    log_info "   - API文档: http://localhost:${BACKEND_PORT}/docs"
+    log_info "   - MongoDB: localhost:${MONGODB_PORT}"
+    
+    if [ "$ppt_started" -eq 0 ]; then
+        log_ppt "   - PPT助手: http://localhost:${PPT_FRONTEND_PORT:-3011}"
+    fi
+
+    # 显示当前模式
+    if [ "${NODE_ENV}" = "development" ]; then
+        log_success "🔥 开发模式已启用 - 支持热重载"
+        log_info "💡 修改代码后将自动更新，无需重启容器"
+    else
+        log_info "🏭 生产模式运行中"
+    fi
+}
+
+# 启动所有服务（包括PPT助手）
+start_all_services() {
+    if [ -f config/.env ]; then
+        export $(grep -v '^#' config/.env | xargs)
+        log_info "✅ 已加载 config/.env 配置文件"
+    else
+        log_warning "⚠️  未找到 config/.env 文件，使用默认配置"
+        set_default_env
+    fi
+    start_services "$@"
+}
+
+# 设置默认环境变量
+set_default_env() {
+    export BACKEND_PORT=${BACKEND_PORT:-8079}
+    export FRONTEND_PORT=${FRONTEND_PORT:-3010}
+    export PPT_FRONTEND_PORT=${PPT_FRONTEND_PORT:-3011}
+    export MONGODB_PORT=${MONGODB_PORT:-27017}
+    export ENABLE_PPT_SERVICE=${ENABLE_PPT_SERVICE:-true}
+}
+
+# 启动服务（使用.env配置）
+start_services_with_env() {
+    log_info "🚀 启动JoinAI Vibe Coding v5.0 离线部署..."
+
+    # 加载.env配置
+    if [ -f config/.env ]; then
+        export $(grep -v '^#' config/.env | xargs)
+        log_info "✅ 已加载 config/.env 配置文件"
+    else
+        log_warning "⚠️  未找到 config/.env 文件，使用默认配置"
+        set_default_env
+    fi
+
+    start_services "$@"
+}
+
+# 启动开发模式
+start_dev_mode() {
+    log_info "🔥 启动开发模式（热重载）..."
+
+    # 先加载.env配置，然后覆盖开发模式相关变量
+    if [ -f config/.env ]; then
+        export $(grep -v '^#' config/.env | xargs)
+        log_info "✅ 已加载 config/.env 配置文件"
+    else
+        set_default_env
+    fi
+
+    # 覆盖开发模式相关环境变量
+    export NODE_ENV=development
+    export DEBUG=true
+
+    log_info "🔧 开发模式配置覆盖："
+    log_info "   - NODE_ENV=development"
+    log_info "   - DEBUG=true"
+
+    start_services "$@"
+}
+
+# 启动生产模式
+start_prod_mode() {
+    log_info "🏭 启动生产模式..."
+
+    # 先加载.env配置，然后覆盖生产模式相关变量
+    if [ -f config/.env ]; then
+        export $(grep -v '^#' config/.env | xargs)
+        log_info "✅ 已加载 config/.env 配置文件"
+    else
+        set_default_env
+    fi
+
+    # 覆盖生产模式相关环境变量
+    export NODE_ENV=production
+    export DEBUG=false
+
+    log_info "🔧 生产模式配置覆盖："
+    log_info "   - NODE_ENV=production"
+    log_info "   - DEBUG=false"
+
+    start_services "$@"
+}
+
+# 停止单个服务
+stop_backend() {
+    log_info "🛑 停止后端服务..."
+    docker stop ${BACKEND_CONTAINER} 2>/dev/null || true
+    log_success "后端服务已停止"
+}
+
+stop_ui_frontend() {
+    log_info "🛑 停止UI前端服务..."
+    docker stop ${UI_FRONTEND_CONTAINER} 2>/dev/null || true
+    log_success "UI前端服务已停止"
+}
+
+stop_ppt_frontend() {
+    log_ppt "🛑 停止PPT助手前端服务..."
+    docker stop ${PPT_FRONTEND_CONTAINER} 2>/dev/null || true
+    log_success "PPT助手前端服务已停止"
+}
+
+# 停止所有服务
+stop_services() {
+    log_info "🛑 停止所有服务..."
+    
+    docker stop ${PPT_FRONTEND_CONTAINER} 2>/dev/null || true
+    docker stop ${UI_FRONTEND_CONTAINER} 2>/dev/null || true
+    docker stop ${BACKEND_CONTAINER} 2>/dev/null || true
+    
+    log_success "所有服务已停止"
+}
+
+# 重启所有服务
+restart_services() {
+    log_info "🔄 重启所有服务..."
+    stop_services
+    sleep 5
+    start_services_with_env "$@"
+}
+
+# 查看服务状态
+show_status() {
+    log_info "📊 服务状态："
+    echo ""
+    
+    # 检查容器状态
+    if docker ps | grep -q ${BACKEND_CONTAINER}; then
+        echo -e "${GREEN}✓${NC} 后端服务: 运行中 (${BACKEND_PORT:-8079})"
+    else
+        echo -e "${RED}✗${NC} 后端服务: 未运行"
+    fi
+    
+    if docker ps | grep -q ${UI_FRONTEND_CONTAINER}; then
+        echo -e "${GREEN}✓${NC} UI前端服务: 运行中 (${FRONTEND_PORT:-3010})"
+    else
+        echo -e "${RED}✗${NC} UI前端服务: 未运行"
+    fi
+    
+    if docker ps | grep -q ${PPT_FRONTEND_CONTAINER}; then
+        echo -e "${PURPLE}✓${NC} PPT助手前端: 运行中 (${PPT_FRONTEND_PORT:-3011})"
+    else
+        if [ "${ENABLE_PPT_SERVICE:-true}" = "false" ]; then
+            echo -e "${CYAN}○${NC} PPT助手前端: 已禁用"
+        elif [ ! -d "ppt-front" ]; then
+            echo -e "${YELLOW}○${NC} PPT助手前端: 未配置 (缺少ppt-front目录)"
+        else
+            echo -e "${RED}✗${NC} PPT助手前端: 未运行"
+        fi
+    fi
+    
+    echo ""
+    log_info "容器详情："
+    docker ps -a --filter name=joinai --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
+    
+    echo ""
+    log_info "网络信息："
+    docker network ls --filter name=${NETWORK_NAME} --format "table {{.Name}}\t{{.Driver}}\t{{.Scope}}"
+    
+    echo ""
+    log_info "服务配置："
+    echo -e "   PPT助手服务: ${ENABLE_PPT_SERVICE:-true} (ENABLE_PPT_SERVICE)"
+    echo -e "   PPT目录存在: $([ -d "ppt-front" ] && echo "是" || echo "否")"
+}
+
+# 查看单个服务日志
+show_backend_logs() {
+    log_info "📋 后端服务日志："
+    docker logs --tail 50 -f ${BACKEND_CONTAINER} 2>/dev/null || echo "后端容器未运行"
+}
+
+show_ui_frontend_logs() {
+    log_info "📋 UI前端服务日志："
+    docker logs --tail 50 -f ${UI_FRONTEND_CONTAINER} 2>/dev/null || echo "UI前端容器未运行"
+}
+
+show_ppt_logs() {
+    log_ppt "📋 PPT助手前端日志："
+    docker logs --tail 50 -f ${PPT_FRONTEND_CONTAINER} 2>/dev/null || echo "PPT助手容器未运行"
+}
+
+# 查看所有日志
+show_logs() {
+    log_info "📋 服务日志："
+    echo ""
+    echo "=== 后端日志 ==="
+    docker logs --tail 20 ${BACKEND_CONTAINER} 2>/dev/null || echo "后端容器未运行"
+    echo ""
+    echo "=== UI前端日志 ==="
+    docker logs --tail 20 ${UI_FRONTEND_CONTAINER} 2>/dev/null || echo "UI前端容器未运行"
+    echo ""
+    echo "=== PPT助手前端日志 ==="
+    docker logs --tail 20 ${PPT_FRONTEND_CONTAINER} 2>/dev/null || echo "PPT助手容器未运行"
+    echo ""
+    log_info "💡 使用以下命令查看实时日志："
+    log_info "   - 后端: $0 logs-backend"
+    log_info "   - UI前端: $0 logs-ui-front"
+    log_info "   - PPT前端: $0 logs-ppt-front"
+}
+
+# 清理所有资源
+clean_all() {
+    log_warning "⚠️  这将删除所有容器、网络和数据卷"
+    read -p "确认继续？(y/N): " -n 1 -r
+    echo
+    if [[ $REPLY =~ ^[Yy]$ ]]; then
+        log_info "🧹 清理所有资源..."
+        
+        # 停止并删除容器
+        docker stop ${PPT_FRONTEND_CONTAINER} ${UI_FRONTEND_CONTAINER} ${BACKEND_CONTAINER} 2>/dev/null || true
+        docker rm ${PPT_FRONTEND_CONTAINER} ${UI_FRONTEND_CONTAINER} ${BACKEND_CONTAINER} 2>/dev/null || true
+        
+        # 删除网络
+        docker network rm ${NETWORK_NAME} 2>/dev/null || true
+        
+        # 删除数据卷
+        docker volume rm joinai-mongodb-data joinai-backend-logs joinai-frontend-cache joinai-ppt-frontend-cache 2>/dev/null || true
+        
+        log_success "清理完成"
+    else
+        log_info "取消清理操作"
+    fi
+}
+
+# 构建镜像
+build_image() {
+    log_info "🏗️  构建多架构离线部署镜像..."
+
+    if [ ! -f "config/docker/Dockerfile.offline" ]; then
+        log_error "未找到config/docker/Dockerfile.offline"
+        exit 1
+    fi
+
+    # 检查是否需要多架构构建
+    if [ "${2:-}" = "multiarch" ]; then
+        log_info "构建多架构镜像 (linux/amd64,linux/arm64)..."
+        docker buildx build \
+            --platform linux/amd64,linux/arm64 \
+            -f config/docker/Dockerfile.offline \
+            -t ${IMAGE_NAME}:${IMAGE_TAG} \
+            --build-arg BUILD_DATE="$(date -u +'%Y-%m-%dT%H:%M:%SZ')" \
+            --push \
+            .
+        log_success "多架构镜像构建并推送完成: ${IMAGE_NAME}:${IMAGE_TAG}"
+    else
+        # 检测当前架构
+        CURRENT_ARCH=$(uname -m)
+        if [ "$CURRENT_ARCH" = "x86_64" ]; then
+            PLATFORM="linux/amd64"
+        elif [ "$CURRENT_ARCH" = "arm64" ] || [ "$CURRENT_ARCH" = "aarch64" ]; then
+            PLATFORM="linux/arm64"
+        else
+            log_error "不支持的架构: $CURRENT_ARCH"
+            exit 1
+        fi
+
+        log_info "构建本地架构镜像 ($PLATFORM)..."
+        docker buildx build \
+            --platform $PLATFORM \
+            -f config/docker/Dockerfile.offline \
+            -t ${IMAGE_NAME}:${IMAGE_TAG} \
+            --build-arg BUILD_DATE="$(date -u +'%Y-%m-%dT%H:%M:%SZ')" \
+            --load \
+            .
+        log_success "本地镜像构建完成: ${IMAGE_NAME}:${IMAGE_TAG} ($PLATFORM)"
+    fi
+}
+
+# 主逻辑
+case "${1:-help}" in
+    "start")
+        shift  # 移除第一个参数
+        start_services_with_env "$@"
+        ;;
+    "dev")
+        shift
+        start_dev_mode "$@"
+        ;;
+    "prod")
+        shift
+        start_prod_mode "$@"
+        ;;
+    "stop")
+        stop_services
+        ;;
+    "restart")
+        shift
+        restart_services "$@"
+        ;;
+    "status")
+        show_status
+        ;;
+    "logs")
+        show_logs
+        ;;
+    # 单独服务管理
+    "start-backend")
+        if [ -f config/.env ]; then
+            export $(grep -v '^#' config/.env | xargs)
+        else
+            set_default_env
+        fi
+        check_docker
+        check_image
+        create_network
+        start_backend
+        ;;
+    "start-ui-front")
+        if [ -f config/.env ]; then
+            export $(grep -v '^#' config/.env | xargs)
+        else
+            set_default_env
+        fi
+        check_docker
+        check_image
+        create_network
+        start_ui_frontend
+        ;;
+    "start-ppt-front")
+        if [ -f config/.env ]; then
+            export $(grep -v '^#' config/.env | xargs)
+        else
+            set_default_env
+        fi
+        check_docker
+        check_image
+        create_network
+        start_ppt_frontend
+        ;;
+    "stop-backend")
+        stop_backend
+        ;;
+    "stop-ui-front")
+        stop_ui_frontend
+        ;;
+    "stop-ppt-front")
+        stop_ppt_frontend
+        ;;
+    "logs-backend")
+        show_backend_logs
+        ;;
+    "logs-ui-front")
+        show_ui_frontend_logs
+        ;;
+    "logs-ppt-front")
+        show_ppt_logs
+        ;;
+    "clean")
+        clean_all
+        ;;
+    "build")
+        build_image
+        ;;
+    # 向后兼容的旧命令别名
+    "start-frontend")
+        log_warning "命令 'start-frontend' 已更名为 'start-ui-front'，请使用新命令"
+        if [ -f config/.env ]; then
+            export $(grep -v '^#' config/.env | xargs)
+        else
+            set_default_env
+        fi
+        check_docker
+        check_image
+        create_network
+        start_ui_frontend
+        ;;
+    "stop-frontend")
+        log_warning "命令 'stop-frontend' 已更名为 'stop-ui-front'，请使用新命令"
+        stop_ui_frontend
+        ;;
+    "logs-frontend")
+        log_warning "命令 'logs-frontend' 已更名为 'logs-ui-front'，请使用新命令"
+        show_ui_frontend_logs
+        ;;
+    "start-ppt")
+        log_warning "命令 'start-ppt' 已更名为 'start-ppt-front'，请使用新命令"
+        if [ -f config/.env ]; then
+            export $(grep -v '^#' config/.env | xargs)
+        else
+            set_default_env
+        fi
+        check_docker
+        check_image
+        create_network
+        start_ppt_frontend
+        ;;
+    "stop-ppt")
+        log_warning "命令 'stop-ppt' 已更名为 'stop-ppt-front'，请使用新命令"
+        stop_ppt_frontend
+        ;;
+    "logs-ppt")
+        log_warning "命令 'logs-ppt' 已更名为 'logs-ppt-front'，请使用新命令"
+        show_ppt_logs
+        ;;
+    "help"|*)
+        show_help
+        ;;
+esac

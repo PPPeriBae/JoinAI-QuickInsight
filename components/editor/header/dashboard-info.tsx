@@ -223,8 +223,8 @@ export function DashboardInfo() {
         <div className="space-y-3">
           <div className="flex justify-between items-center">
             <div className="font-semibold">数据看板</div>
-            <button 
-              onClick={fetchDashboardData}
+            <button
+              onClick={() => fetchDashboardData()}
               disabled={loading}
               className="p-1 hover:bg-gray-100 rounded-full transition-colors disabled:opacity-50"
               title="刷新数据"
@@ -250,8 +250,8 @@ export function DashboardInfo() {
           {error && (
             <div className="text-center text-red-500 text-sm">
               {error}
-              <button 
-                onClick={fetchDashboardData} 
+              <button
+                onClick={() => fetchDashboardData()}
                 className="ml-2 text-blue-500 hover:underline"
               >
                 重试

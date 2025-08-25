@@ -1,0 +1,365 @@
+/**
+ * PPT生成API客户端
+ * 基于后端接口文档实现的完整PPT生成流程
+ * v2.0.0 - 参考主UI前端模式，使用静态常量定义
+ */
+
+// PPT API基础URL - 参考主UI前端的模式
+// 优先使用环境变量，如果未设置则使用默认的相对路径
+const PPT_API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || '/agentV2/general-agent/vibe-coding/backend';
+
+export interface PPTSession {
+  sessionDir: string;
+  prompt: string;
+}
+
+export interface PPTUploadResponse {
+  message: string;
+  session_dir: string;
+  prompt: string;
+}
+
+export interface PPTStreamData {
+  content?: string;
+  done?: boolean;
+  ok?: boolean;
+  error?: boolean;
+  message?: string;
+}
+
+// v2.0.0: 移除PPTApiConfig接口，不再需要外部传入baseUrl
+// PPTApiClient现在自动构建baseUrl
+// 新增：修改大纲接口的响应类型
+export interface ModifyOutlineResponse {
+  status: string;
+  message: string;
+  outline: any; // The parsed JSON outline object
+}
+
+export class PPTApiClient {
+  private baseUrl: string;
+
+  constructor() {
+    // 在构造函数中拼接完整的PPT API路径
+    this.baseUrl = PPT_API_BASE_URL + '/api/ppt';
+
+    // 详细的调试信息 - 便于排查问题
+    console.log('🔧 PPT API 配置:');
+    console.log('  - NEXT_PUBLIC_API_URL:', process.env.NEXT_PUBLIC_API_URL);
+    console.log('  - PPT_API_BASE_URL:', PPT_API_BASE_URL);
+    console.log('  - Final baseUrl:', this.baseUrl);
+
+    // 运行时验证 - 确保路径格式正确
+    if (!this.baseUrl.includes('/api/ppt')) {
+      console.error('❌ PPT API baseUrl格式错误，缺少/api/ppt路径');
+    }
+  }
+
+  /**
+   * 1. 文件上传接口
+   * POST /upload
+   */
+  async uploadFile(file: File, prompt: string = ""): Promise<PPTUploadResponse> {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('prompt', prompt);
+
+    const response = await fetch(`${this.baseUrl}/upload`, {
+      method: 'POST',
+      body: formData,
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new Error(`文件上传失败: ${response.statusText} - ${errorText}`);
+    }
+
+    return response.json();
+  }
+
+  /**
+   * 2. 生成大纲接口（流式响应）
+   * POST /generate_outline
+   */
+  async generateOutline(
+    sessionDir: string,
+    prompt: string = "",
+    model: string, // CHANGE: Added model parameter
+    onChunk?: (data: PPTStreamData) => void,
+    signal?: AbortSignal
+  ): Promise<string> {
+    const formData = new FormData();
+    formData.append('session_dir', sessionDir);
+    formData.append('model', model); // CHANGE: Use the provided model
+    formData.append('prompt', prompt);
+
+    const response = await fetch(`${this.baseUrl}/generate_outline`, {
+      method: 'POST',
+      body: formData,
+      signal,
+    });
+
+    if (!response.ok) {
+      throw new Error(`生成大纲失败: ${response.statusText}`);
+    }
+
+    return this.handleStreamResponse(response, onChunk);
+  }
+
+  /**
+   * 3. 生成PPT接口（流式响应）
+   * POST /generate_ppt
+   */
+  async generatePPT(
+    sessionDir: string,
+    prompt: string = "",
+    model: string, // CHANGE: Added model parameter
+    onChunk?: (data: PPTStreamData) => void,
+    signal?: AbortSignal
+  ): Promise<string> {
+    const formData = new FormData();
+    formData.append('session_dir', sessionDir);
+    formData.append('model', model); // CHANGE: Use the provided model
+    formData.append('prompt', prompt);
+    
+    const response = await fetch(`${this.baseUrl}/generate_ppt`, {
+      method: 'POST',
+      body: formData,
+      signal,
+    });
+
+    if (!response.ok) {
+      throw new Error(`生成PPT失败: ${response.statusText}`);
+    }
+
+    return this.handleStreamResponse(response, onChunk);
+  }
+   /**
+   * 3. 修改PPT大纲接口 (新增)
+   * POST /modify_outline
+   */
+  async modifyOutline(sessionDir: string, outline: string): Promise<ModifyOutlineResponse> {
+    const formData = new FormData();
+    formData.append('session_dir', sessionDir);
+    formData.append('outline', outline); // outline is a JSON string
+
+    const response = await fetch(`${this.baseUrl}/modify_outline`, {
+      method: 'POST',
+      body: formData,
+    });
+
+    if (!response.ok) {
+        const errorData = await response.json().catch(() => ({ detail: response.statusText }));
+        throw new Error(`修改大纲失败: ${errorData.detail || response.statusText}`);
+    }
+
+    return response.json();
+  }
+
+  /**
+   * 4. 下载PPT接口
+   * POST /download
+   */
+  async downloadPPT(sessionDir: string): Promise<Blob> {
+    const formData = new FormData();
+    formData.append('session_dir', sessionDir);
+
+    const response = await fetch(`${this.baseUrl}/download`, {
+      method: 'POST',
+      body: formData,
+    });
+
+    if (!response.ok) {
+      throw new Error(`下载PPT失败: ${response.statusText}`);
+    }
+    // 新增：打印响应头，用于调试文件类型是否正确
+    console.log('下载接口响应头 Content-Type:', response.headers.get('Content-Type'));
+
+    return response.blob();
+  }
+
+  /**
+   * 5. 清理Session接口
+   * DELETE /cleanup_session
+   */
+  async cleanupSession(sessionDir: string): Promise<void> {
+    const url = new URL(`${this.baseUrl}/cleanup_session`);
+    url.searchParams.append('session_dir', sessionDir);
+
+    const response = await fetch(url.toString(), {
+      method: 'DELETE',
+    });
+
+    if (!response.ok) {
+      throw new Error(`清理Session失败: ${response.statusText}`);
+    }
+  }
+
+  /**
+   * 处理流式响应
+   */
+  private async handleStreamResponse(
+    response: Response,
+    onChunk?: (data: PPTStreamData) => void
+  ): Promise<string> {
+    const reader = response.body?.getReader();
+    if (!reader) {
+      throw new Error('无法读取响应流');
+    }
+
+    const decoder = new TextDecoder();
+    let fullContent = '';
+    let buffer = '';
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        
+        // 处理SSE格式的数据
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || ''; // 保留不完整的行
+
+        for (const line of lines) {
+          if (line.startsWith('data: ')) {
+            const dataStr = line.slice(6); // 移除 'data: '
+            
+            if (dataStr.trim() === '') continue;
+            
+            try {
+              const data: PPTStreamData = JSON.parse(dataStr);
+              
+              // 调用回调函数
+              if (onChunk) {
+                onChunk(data);
+              }
+
+              // 检查错误
+              if (data.error) {
+                throw new Error(data.message || '生成过程中发生错误');
+              }
+
+              // 累积内容
+              if (data.content) {
+                fullContent += data.content;
+              }
+
+              // 检查是否完成
+              if (data.done) {
+                return fullContent;
+              }
+            } catch (e) {
+              console.warn('解析SSE数据失败:', dataStr, e);
+            }
+          }
+        }
+      }
+    } finally {
+      reader.releaseLock();
+    }
+
+    return fullContent;
+  }
+}
+
+/**
+ * PPTWorkflow 类 - 高级工作流包装器
+ * 提供更简单的文件到PPT的完整工作流
+ */
+export class PPTWorkflow {
+  private apiClient: PPTApiClient;
+  private sessionDir: string | null = null;
+  private model: string = 'gpt-4-turbo';
+
+  constructor() {
+    this.apiClient = new PPTApiClient();
+  }
+
+  /**
+   * 从文件生成PPT的完整工作流
+   */
+  async generateFromFile(
+    file: File,
+    prompt: string = '',
+    onProgress?: (stage: string, progress: number, content?: string) => void,
+    signal?: AbortSignal
+  ): Promise<string> {
+    try {
+      // 1. 上传文件
+      onProgress?.('上传文件中...', 10);
+      const uploadResult = await this.apiClient.uploadFile(file, prompt);
+      this.sessionDir = uploadResult.session_dir;
+
+      // 2. 生成大纲
+      onProgress?.('生成大纲中...', 30);
+      await this.apiClient.generateOutline(
+        this.sessionDir,
+        prompt,
+        this.model,
+        (data) => {
+          if (data.content) {
+            onProgress?.('生成大纲中...', 50, data.content);
+          }
+        },
+        signal
+      );
+
+      // 3. 生成PPT
+      onProgress?.('生成PPT中...', 70);
+      const html = await this.apiClient.generatePPT(
+        this.sessionDir,
+        prompt,
+        this.model,
+        (data) => {
+          if (data.content) {
+            onProgress?.('生成PPT中...', 90, data.content);
+          }
+        },
+        signal
+      );
+
+      onProgress?.('完成', 100);
+      return html;
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  /**
+   * 下载当前PPT
+   */
+  async downloadCurrentPPT(): Promise<Blob> {
+    if (!this.sessionDir) {
+      throw new Error('没有活动的PPT会话');
+    }
+    return this.apiClient.downloadPPT(this.sessionDir);
+  }
+
+  /**
+   * 清理会话
+   */
+  async cleanup(): Promise<void> {
+    if (this.sessionDir) {
+      await this.apiClient.cleanupSession(this.sessionDir);
+      this.sessionDir = null;
+    }
+  }
+}
+
+/**
+ * 创建PPT API客户端实例
+ * v2.0.0 - 简化创建过程，baseUrl由PPTApiClient内部构建
+ */
+export function createPPTApiClient(): PPTApiClient {
+  return new PPTApiClient();
+}
+
+/**
+ * 创建PPT工作流实例
+ */
+export function createPPTWorkflow(): PPTWorkflow {
+  return new PPTWorkflow();
+}

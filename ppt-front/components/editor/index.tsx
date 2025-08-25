@@ -1,0 +1,519 @@
+"use client";
+import { useRef, useState } from "react";
+import { toast } from "sonner";
+import { editor } from "monaco-editor";
+import Editor from "@monaco-editor/react";
+import { CopyIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  useCopyToClipboard,
+  useEvent,
+  useLocalStorage,
+  useMount,
+  useUnmount,
+  useUpdateEffect,
+} from "react-use";
+import classNames from "classnames";
+import { useRouter, useSearchParams } from "next/navigation";
+
+import { Header } from "@/components/editor/header";
+import { defaultHTML } from "@/lib/consts";
+import { useEditor } from "@/hooks/useEditor";
+import { Preview } from "@/components/editor/preview";
+import { AskAI } from "@/components/editor/ask-ai";
+import { Project } from "@/types";
+import { isTheSameHtml } from "@/lib/compare-html-diff";
+import { useTheme } from "@/components/contexts/theme-context";
+import { TreeOutlineEditor, TreeNode } from "@/components/editor/tree-editor";
+import { htmlToOutline, outlineToHtml, outlineToPrompt } from "@/lib/outline-converter";
+
+
+export const AppEditor = ({ project }: { project?: Project | null }) => {
+  const [htmlStorage, , removeHtmlStorage] = useLocalStorage("html_content");
+  const [, copyToClipboard] = useCopyToClipboard();
+  const { theme } = useTheme();
+  const { html, setHtml, htmlHistory, setHtmlHistory, setPrompts } = useEditor(project?.html ?? (htmlStorage as string) ?? defaultHTML);
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const deploy = searchParams?.get("deploy") === "true";
+
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const preview = useRef<HTMLDivElement>(null);
+  const editor = useRef<HTMLDivElement>(null);
+  const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null);
+  const resizer = useRef<HTMLDivElement>(null);
+  const monacoRef = useRef<any>(null);
+
+  const [currentTab, setCurrentTab] = useState("chat");
+  const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
+  const [isResizing, setIsResizing] = useState(false);
+  const [isAiWorking, setIsAiWorking] = useState(false);
+  const [isEditableModeEnabled, setIsEditableModeEnabled] = useState(false);
+  const [selectedElement, setSelectedElement] = useState<HTMLElement | null>(
+    null
+  );
+  const [mode, setMode] = useState<"ui" | "ppt">("ppt");
+  
+  const [outline, setOutline] = useState<TreeNode[]>([]);
+  
+  // PPT流程相关状态
+  const [sessionDir, setSessionDir] = useState<string | null>(null);
+  const [pptStatus, setPptStatus] = useState<'idle' | 'outlining' | 'generating' | 'done'>('idle');
+  const [userEditedOutline, setUserEditedOutline] = useState<TreeNode[]>([]); // 保存用户编辑的大纲
+
+
+  // 定义一个重置AskAI组件的引用
+  const resetAskAI = useRef<() => void>(() => {});
+
+  const handleReset = () => {
+    if (isAiWorking) {
+      toast.warning("正在等待 AI 生成完成");
+      return;
+    }
+    if (
+      window.confirm("重置页面后将清空所有内容，确定继续吗？")
+    ) {
+      console.log('defaultHTML====>', defaultHTML)
+      setHtml(defaultHTML);
+      removeHtmlStorage();
+      editorRef.current?.revealLine(
+        editorRef.current?.getModel()?.getLineCount() ?? 0
+      );
+      // 重置大纲状态
+      if (mode === "ppt") {
+        const initialOutline = htmlToOutline(defaultHTML);
+        setOutline(initialOutline);
+        setUserEditedOutline(initialOutline);
+      }
+      // 重置PPT相关状态
+      setSessionDir(null);
+      setPptStatus('idle');
+
+      // 调用AskAI组件的重置函数，清空上传文件和聊天框
+      if (resetAskAI.current) {
+        resetAskAI.current();
+      }
+    }
+  };
+
+  const handleModeChange = (newMode: "ui" | "ppt") => {
+    if (newMode === "ui") {
+      const uiServiceUrl = process.env.NEXT_PUBLIC_UI_SERVICE_URL || "http://localhost:3010";
+      const basePath = "/agentV2/general-agent/vibe-coding";
+      window.location.href = `${uiServiceUrl}${basePath}`;
+    } else {
+      setMode(newMode);
+    }
+  };
+
+  const resetLayout = () => {
+    if (!editor.current || !preview.current) return;
+    if (window.innerWidth >= 1024) {
+      const resizerWidth = resizer.current?.offsetWidth ?? 8;
+      const availableWidth = window.innerWidth - resizerWidth;
+      
+      let initialEditorWidth: number;
+      let initialPreviewWidth: number;
+      
+      if (mode === "ppt") {
+        initialEditorWidth = availableWidth * 0.35;
+        initialPreviewWidth = availableWidth - initialEditorWidth;
+      } else {
+        initialEditorWidth = availableWidth / 3;
+        initialPreviewWidth = availableWidth - initialEditorWidth;
+      }
+      
+      editor.current.style.width = `${initialEditorWidth}px`;
+      preview.current.style.width = `${initialPreviewWidth}px`;
+    } else {
+      editor.current.style.width = "";
+      preview.current.style.width = "";
+    }
+  };
+
+  const handleResize = (e: MouseEvent) => {
+    if (!editor.current || !preview.current || !resizer.current) return;
+
+    const resizerWidth = resizer.current.offsetWidth;
+    const minWidth = 100;
+    const maxWidth = window.innerWidth - resizerWidth - minWidth;
+
+    const editorWidth = e.clientX;
+    const clampedEditorWidth = Math.max(
+      minWidth,
+      Math.min(editorWidth, maxWidth)
+    );
+    const calculatedPreviewWidth =
+      window.innerWidth - clampedEditorWidth - resizerWidth;
+
+    editor.current.style.width = `${clampedEditorWidth}px`;
+    preview.current.style.width = `${calculatedPreviewWidth}px`;
+  };
+
+  const handleMouseDown = () => {
+    setIsResizing(true);
+    document.addEventListener("mousemove", handleResize);
+    document.addEventListener("mouseup", handleMouseUp);
+  };
+
+  const handleMouseUp = () => {
+    setIsResizing(false);
+    document.removeEventListener("mousemove", handleResize);
+    document.removeEventListener("mouseup", handleMouseUp);
+  };
+
+  const handleRefreshIframe = () => {
+    if (iframeRef?.current) {
+      const iframe = iframeRef.current;
+      const content = iframe.srcdoc;
+      iframe.srcdoc = "";
+      setTimeout(() => {
+        iframe.srcdoc = content;
+      }, 10);
+    }
+  };
+
+  const handleOutlineChange = (newOutline: TreeNode[]) => {
+    setOutline(newOutline);
+    // 当用户编辑大纲时，保存编辑后的大纲
+    setUserEditedOutline(newOutline);
+  };
+
+  // 触发AskAI组件的PPT生成功能
+  const [triggerPPTGeneration, setTriggerPPTGeneration] = useState(false);
+
+  const handleOutlineSubmit = async (outlineData: TreeNode[]) => {
+    // 保存用户编辑的大纲
+    setUserEditedOutline(outlineData);
+    setOutline(outlineData);
+    // 触发PPT生成
+    setTriggerPPTGeneration(true);
+    // 重置触发状态
+    setTimeout(() => setTriggerPPTGeneration(false), 100);
+  };
+
+  const handleDownload = () => {
+    if (pptStatus !== 'done' || !sessionDir) {
+      toast.warning("PPT尚未生成或会话已丢失");
+      return;
+    }
+    toast.info("正在准备下载...");
+    const downloadUrl = `${process.env.NEXT_PUBLIC_API_BASE_URL}/ppt/download`;
+    const filename = `${sessionDir}.pptx`;
+    
+    const formData = new FormData();
+    formData.append("session_dir", sessionDir);
+
+    fetch(downloadUrl, {
+      method: 'POST',
+      body: formData,
+    })
+    .then(response => {
+      if (!response.ok) {
+        throw new Error(`下载失败: ${response.statusText}`);
+      }
+      return response.blob();
+    })
+    .then(blob => {
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.style.display = 'none';
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+    })
+    .catch(error => {
+      console.error("下载错误:", error);
+      toast.error(error.message);
+    });
+  };
+
+  useMount(() => {
+    if (deploy && project?._id) {
+      toast.success("部署成功", {
+        action: {
+          label: "See Project",
+          onClick: () => {
+            window.open(
+              `https://huggingface.co/spaces/${project?.space_id}`,
+              "_blank"
+            );
+          },
+        },
+      });
+      router.replace(`/projects/${project?.space_id}`);
+    }
+    if (htmlStorage) {
+      removeHtmlStorage();
+    }
+
+    if (mode === "ppt") {
+      const initialHtml = project?.html ?? (htmlStorage as string) ?? defaultHTML;
+      const initialOutline = htmlToOutline(initialHtml);
+      setOutline(initialOutline);
+    }
+
+    resetLayout();
+    if (!resizer.current) return;
+    resizer.current.addEventListener("mousedown", handleMouseDown);
+    window.addEventListener("resize", resetLayout);
+  });
+
+  useUnmount(() => {
+    document.removeEventListener("mousemove", handleResize);
+    document.removeEventListener("mouseup", handleMouseUp);
+    if (resizer.current) {
+      resizer.current.removeEventListener("mousedown", handleMouseDown);
+    }
+    window.removeEventListener("resize", resetLayout);
+  });
+
+  useEvent("beforeunload", (e) => {
+    if (isAiWorking || !isTheSameHtml(html)) {
+      e.preventDefault();
+      return "";
+    }
+  });
+
+  useUpdateEffect(() => {
+    if (currentTab === "chat") {
+      resetLayout();
+      if (resizer.current) {
+        resizer.current.addEventListener("mousedown", handleMouseDown);
+      }
+    } else {
+      if (preview.current) {
+        preview.current.style.width = "100%";
+      }
+    }
+  }, [currentTab]);
+
+  useUpdateEffect(() => {
+    resetLayout();
+  }, [mode]);
+
+  const handleEditorValidation = (markers: editor.IMarker[]) => {
+    console.log("Editor validation markers:", markers);
+  };
+
+  useUpdateEffect(() => {
+    // 在非PPT生成流程中自动解析大纲，避免覆盖用户编辑的大纲
+    if (mode === "ppt" && html && pptStatus === 'idle') {
+      const newOutline = htmlToOutline(html);
+      setOutline(newOutline);
+      // 在历史回溯时，同时更新userEditedOutline，确保用户可以继续编辑
+      if (htmlHistory.length > 0) {
+        setUserEditedOutline(newOutline);
+      }
+    }
+    // 在PPT生成过程中，确保大纲仍然显示用户编辑的内容
+    else if (mode === "ppt" && pptStatus !== 'idle' && userEditedOutline.length > 0) {
+      setOutline(userEditedOutline);
+    }
+  }, [html, mode, pptStatus, userEditedOutline, htmlHistory.length]);
+
+  // 当PPT生成完成后，恢复用户编辑的大纲内容
+  useUpdateEffect(() => {
+    if (pptStatus === 'done' && userEditedOutline.length > 0) {
+      // 延迟恢复，确保HTML更新完成后再恢复大纲
+      setTimeout(() => {
+        setOutline(userEditedOutline);
+      }, 100);
+    }
+  }, [pptStatus]);
+
+  return (
+    <section className="h-[100dvh] bg-background flex flex-col">
+      <Header
+        tab={currentTab}
+        onNewTab={setCurrentTab}
+        device={device}
+        setDevice={setDevice}
+        onRefresh={handleRefreshIframe}
+        mode={mode}
+        onModeChange={handleModeChange}
+        onReset={handleReset}
+      />
+      <main className="bg-background flex-1 max-lg:flex-col flex w-full max-lg:h-[calc(100%-82px)] relative">
+        {currentTab === "chat" && (
+          <>
+            <div
+              ref={editor}
+              className="bg-card relative flex-1 overflow-hidden h-full flex flex-col"
+            >
+              <CopyIcon
+                className="size-4 absolute top-2 right-5 text-muted-foreground hover:text-foreground z-10 cursor-pointer"
+                onClick={() => {
+                  if (mode === "ppt") {
+                    const outlineText = outlineToPrompt(outline);
+                    copyToClipboard(outlineText);
+                    toast.success("已复制大纲");
+                  } else {
+                    copyToClipboard(html);
+                    toast.success("已复制HTML");
+                  }
+                }}
+              />
+              
+              <div className="flex-1 relative">
+                {mode === "ui" ? (
+                  <Editor
+                    defaultLanguage="html"
+                    theme={theme === "light" ? "vs" : "vs-dark"}
+                    className={classNames(
+                      "h-full w-full bg-card transition-all duration-200",
+                      {
+                        "pointer-events-none": isAiWorking,
+                      }
+                    )}
+                    options={{
+                      colorDecorators: true,
+                      fontLigatures: true,
+                      minimap: { enabled: false },
+                      scrollbar: {
+                        horizontal: "hidden",
+                      },
+                      wordWrap: "on",
+                      automaticLayout: true,
+                    }}
+                    value={html}
+                    onChange={(value) => {
+                      const newValue = value ?? "";
+                      setHtml(newValue);
+                    }}
+                    onMount={(editor, monaco) => {
+                      editorRef.current = editor;
+                      monacoRef.current = monaco;
+                      
+                      requestAnimationFrame(() => {
+                        const model = editor.getModel();
+                        if (model) {
+                          const lineCount = model.getLineCount();
+                          editor.revealLine(lineCount);
+                          editor.setPosition({ 
+                            lineNumber: lineCount, 
+                            column: model.getLineMaxColumn(lineCount) 
+                          });
+                        }
+                      });
+                    }}
+                    onValidate={handleEditorValidation}
+                  />
+                ) : (
+                  <div className={classNames(
+                    "h-full w-full bg-card p-4 overflow-y-auto transition-all duration-200",
+                    {
+                      "pointer-events-none opacity-50": isAiWorking,
+                    }
+                  )}>
+                    <TreeOutlineEditor
+                      data={outline}
+                      onChange={handleOutlineChange}
+                      onSubmit={handleOutlineSubmit}
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div className="bg-card border-t border-border">
+                <AskAI
+                  html={mode === "ppt" ? outlineToPrompt(outline) : html}
+                  setHtml={(newHtml: string) => {
+                    setHtml(newHtml);
+                    if (mode === "ppt") {
+                      const newOutline = htmlToOutline(newHtml);
+                      setOutline(newOutline);
+                    }
+                  }}
+                  htmlHistory={htmlHistory}
+                  onSuccess={(finalHtml: string, p: string, updatedLines?: number[][]) => {
+                    const currentHistory = [...htmlHistory];
+                    currentHistory.unshift({
+                      html: finalHtml,
+                      createdAt: new Date(),
+                      prompt: p,
+                    });
+                    setHtmlHistory(currentHistory);
+                    setSelectedElement(null);
+                    if (window.innerWidth <= 1024) {
+                      setCurrentTab("preview");
+                    }
+                    if (updatedLines && updatedLines?.length > 0) {
+                      const decorations = updatedLines.map((line) => ({
+                        range: new monacoRef.current.Range(
+                          line[0],
+                          1,
+                          line[1],
+                          1
+                        ),
+                        options: {
+                          inlineClassName: "matched-line",
+                        },
+                      }));
+                      setTimeout(() => {
+                        editorRef?.current?.getModel()?.deltaDecorations([], decorations);
+                        editorRef.current?.revealLine(updatedLines[0][0]);
+                      }, 100);
+                    }
+                  }}
+                  isAiWorking={isAiWorking}
+                  setisAiWorking={setIsAiWorking}
+                  onNewPrompt={(prompt: string) => {
+                    setPrompts((prev) => [...prev, prompt]);
+                  }}
+                  onScrollToBottom={() => {
+                    editorRef.current?.revealLine(
+                      editorRef.current?.getModel()?.getLineCount() ?? 0
+                    );
+                  }}
+                  isEditableModeEnabled={isEditableModeEnabled}
+                  setIsEditableModeEnabled={setIsEditableModeEnabled}
+                  selectedElement={selectedElement}
+                  setSelectedElement={setSelectedElement}
+                  mode={mode}
+                  setOutline={setOutline}
+                  setSessionDir={setSessionDir}
+                  setPptStatus={setPptStatus}
+                  sessionDir={sessionDir}
+                  currentOutline={outline}
+                  triggerPPTGeneration={triggerPPTGeneration}
+                  setUserEditedOutline={setUserEditedOutline}
+                  resetRef={resetAskAI}
+                  />
+              </div>
+            </div>
+            <div
+              ref={resizer}
+              className="bg-border hover:bg-sky-500 active:bg-sky-500 w-1.5 cursor-col-resize h-full max-lg:hidden transition-colors"
+            />
+          </>
+        )}
+        <Preview
+          html={html}
+          isResizing={isResizing}
+          isAiWorking={isAiWorking}
+          ref={preview}
+          device={device}
+          currentTab={currentTab}
+          isEditableModeEnabled={isEditableModeEnabled}
+          iframeRef={iframeRef}
+          onClickElement={(element: HTMLElement) => {
+            setIsEditableModeEnabled(false);
+            setSelectedElement(element);
+            setCurrentTab("chat");
+          }}
+          mode={mode}
+          onHtmlChange={(newHtml: string) => {
+            const parser = new DOMParser();
+            const doc = parser.parseFromString(newHtml, 'text/html');
+            const bodyContent = doc.body.innerHTML;
+            setHtml(bodyContent);
+          }}
+        />
+      </main>
+    </section>
+  );
+};
