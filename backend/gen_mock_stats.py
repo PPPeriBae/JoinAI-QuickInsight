@@ -56,8 +56,9 @@ async def generate_test_data():
         # 起始值在50-80之间，每天递增15-25
         ui_calls = random.randint(50, 80) + i * random.randint(15, 25)
         
-        # PPT调用量为0
-        ppt_calls = 0
+        # PPT调用量：20递增趋势
+        # 起始值在20-50之间，每天递增10-20
+        ppt_calls = random.randint(20, 50) + i * random.randint(10, 20)
         
         total_calls = ui_calls + ppt_calls
         
@@ -134,7 +135,7 @@ async def main():
         
         print("\n🎉 测试数据设置完成！")
         print("现在可以访问 http://localhost:8079/agentV2/general-agent/vibe-coding/backend/api/stats/dashboard 查看数据")
-        print(f"📊 数据特点：UI调用量50~200递增趋势，PPT调用量为0")
+        print(f"📊 数据特点：UI调用量50~200递增趋势，PPT调用量为20~100递增趋势")
         
     except Exception as e:
         print(f"❌ 错误: {str(e)}")
