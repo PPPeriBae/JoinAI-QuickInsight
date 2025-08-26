@@ -42,11 +42,11 @@ async def ask_ai(request: AIGenerateRequest):
             
             if db is not None:
                 stats_service = StatsService(db)
-                stats_result = await stats_service.record_ai_call(request.mode)
-                logger.info(f"[STATS] Record result: {stats_result} for mode: {request.mode}")
+                stats_result = await stats_service.record_ai_call("ui")
+                logger.info(f"[STATS] Record result: {stats_result} for mode: ui")
                 
                 if not stats_result:
-                    logger.warning(f"[STATS] Failed to record stats for mode: {request.mode}")
+                    logger.warning(f"[STATS] Failed to record stats for mode: ui")
             else:
                 logger.error("[STATS] Database is None, cannot record stats")
         except Exception as stats_error:

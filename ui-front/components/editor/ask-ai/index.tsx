@@ -489,11 +489,10 @@ export function AskAI({
               </div>
             </div>
           )}
-          <input
-            type="text"
+          <textarea
             disabled={isAiWorking}
             className={classNames(
-              "w-full bg-transparent text-sm outline-none text-foreground placeholder:text-muted-foreground p-4",
+              "w-full bg-transparent text-sm outline-none text-foreground placeholder:text-muted-foreground p-4 resize-none min-h-[44px] max-h-[200px] overflow-y-auto",
               {
                 "!pt-2.5": selectedElement && !isAiWorking,
               }
@@ -506,9 +505,16 @@ export function AskAI({
                 : "用聚智开始轻松编程"
             }
             value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
+            onChange={(e) => {
+              setPrompt(e.target.value);
+              // 自动调整高度
+              const target = e.target as HTMLTextAreaElement;
+              target.style.height = 'auto';
+              target.style.height = `${Math.min(target.scrollHeight, 200)}px`;
+            }}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
                 callAi();
               }
             }}

@@ -20,6 +20,9 @@ from .PPT.file_utils import extract_text_and_images
 from .PPT.prompt_utils import get_prompt
 from .PPT.juzhi_html2pptx import html2pptx
 
+from app.database import get_database
+from app.services.stats_service import StatsService
+
 router = APIRouter()
 logger = logging.getLogger(__name__)
 
@@ -115,7 +118,24 @@ async def generate_outline(session_dir: str = Form(...),
     """
     try:
         logger.info(f"[PPT-OUTLINE] Generating outline... session_dir={session_dir}, model={model}, prompt={prompt}")
-
+        
+        # 记录API调用统计
+        try:
+            db = get_database()
+            logger.info(f"[STATS] Database instance: {db is not None}")
+            
+            if db is not None:
+                stats_service = StatsService(db)
+                stats_result = await stats_service.record_ai_call("ppt")
+                logger.info(f"[STATS] Record result: {stats_result} for mode: ppt")
+                
+                if not stats_result:
+                    logger.warning(f"[STATS] Failed to record stats for mode: ppt")
+            else:
+                logger.error("[STATS] Database is None, cannot record stats")
+        except Exception as stats_error:
+            logger.error(f"[STATS] Exception while recording stats: {str(stats_error)}", exc_info=True)
+        
         # 调用真实AI API进行编辑
         client = create_openai_client(model)
         # 生成大纲  
@@ -282,6 +302,23 @@ async def generate_ppt(session_dir: str = Form(...),
     except Exception as e:
         logger.error(f"读取PPT大纲失败: {str(e)}")
         raise HTTPException(status_code=500, detail=f"读取PPT大纲失败: {str(e)}")
+    
+    # 记录API调用统计
+    try:
+        db = get_database()
+        logger.info(f"[STATS] Database instance: {db is not None}")
+        
+        if db is not None:
+            stats_service = StatsService(db)
+            stats_result = await stats_service.record_ai_call("ppt")
+            logger.info(f"[STATS] Record result: {stats_result} for mode: ppt")
+            
+            if not stats_result:
+                logger.warning(f"[STATS] Failed to record stats for mode: ppt")
+        else:
+            logger.error("[STATS] Database is None, cannot record stats")
+    except Exception as stats_error:
+        logger.error(f"[STATS] Exception while recording stats: {str(stats_error)}", exc_info=True)
     
     logger.info(f"[PPT-GENERATE] Read outline success! session_dir={session_dir}, prompt={prompt}")
 
