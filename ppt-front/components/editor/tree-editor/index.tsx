@@ -176,6 +176,9 @@ export const TreeOutlineEditor: React.FC<TreeOutlineEditorProps> = ({
   onChange,
   onSubmit
 }) => {
+  // 添加调试日志
+  // console.log('🌳 TreeOutlineEditor渲染，data长度:', data.length, 'data:', data);
+  
   const generateId = () => Math.random().toString(36).substr(2, 9);
 
   const updateNodeInTree = (
@@ -214,15 +217,15 @@ export const TreeOutlineEditor: React.FC<TreeOutlineEditorProps> = ({
       if (node.id === parentId) {
         const newNode: TreeNode = {
           id: generateId(),
-          title: '新建项目',
+          title: '标题节点',
           children: [],
-          expanded: true,
+          expanded: false, // 新增节点默认不展开
           level: node.level + 1
         };
         return {
           ...node,
           children: [...node.children, newNode],
-          expanded: true
+          expanded: true // 添加子节点时自动展开父节点
         };
       }
       if (node.children.length > 0) {
@@ -236,6 +239,7 @@ export const TreeOutlineEditor: React.FC<TreeOutlineEditorProps> = ({
   };
 
   const handleToggle = (id: string) => {
+    // console.log('🔄 切换展开/折叠，ID:', id);
     const newData = updateNodeInTree(data, id, (node) => ({
       ...node,
       expanded: !node.expanded
@@ -244,6 +248,7 @@ export const TreeOutlineEditor: React.FC<TreeOutlineEditorProps> = ({
   };
 
   const handleEdit = (id: string, newTitle: string) => {
+    // console.log('✏️ 编辑节点，ID:', id, '新标题:', newTitle);
     const newData = updateNodeInTree(data, id, (node) => ({
       ...node,
       title: newTitle
@@ -252,24 +257,29 @@ export const TreeOutlineEditor: React.FC<TreeOutlineEditorProps> = ({
   };
 
   const handleAdd = (parentId: string) => {
+    // console.log('➕ 添加子节点，父节点ID:', parentId);
     const newData = addNodeToTree(data, parentId);
     onChange(newData);
   };
 
   const handleDelete = (id: string) => {
+    // console.log('❌ 删除节点，ID:', id);
     const newData = removeNodeFromTree(data, id);
     onChange(newData);
   };
 
   const handleAddRoot = () => {
+    // console.log('🚀 添加章节按钮被点击');
     const newNode: TreeNode = {
       id: generateId(),
       title: '新建章节',
       children: [],
-      expanded: true,
+      expanded: false, // 新增根节点默认不展开
       level: 1
     };
+    // console.log('🚀 创建新节点:', newNode);
     onChange([...data, newNode]);
+    // console.log('🚀 调用onChange，新数据长度:', data.length + 1);
   };
 
   const handleSubmit = () => {
