@@ -1,5 +1,5 @@
 import { History as HistoryIcon } from "lucide-react";
-import { HtmlHistory } from "../../../../shared/types";
+import { HtmlHistory } from "@/types";
 import { toast } from "sonner";
 
 // HTML清理函数，确保历史记录回溯时的HTML是干净的
