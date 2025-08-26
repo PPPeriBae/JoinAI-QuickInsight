@@ -470,7 +470,8 @@ const generateOutlineFromFile = async () => {
       
       await apiClient.generatePPT(
         currentSession.sessionDir,
-        `基于以下JSON格式大纲生成PPT:\n${outlineText}`,
+        // `基于以下JSON格式大纲生成PPT:\n${outlineText}`,
+        `基于JSON格式大纲生成PPT`,
         model as string, // Pass the selected model
         (data: any) => {
           if (data.content) {
