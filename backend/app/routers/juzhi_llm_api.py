@@ -122,7 +122,14 @@ def get_provider_config(model_value: str = "deepseek-chat") -> dict:
             "api_secret": "17702C85E1AD4124A96365ED43DC5501",
             "model_id":"fbd95b0d-a225-4228-955b-abb58140091b",
         },
-
+        "Qwen25_VL_72B": {
+            "name": "Qwen2.5 VL 72B",
+            "provider": "local",
+            "base_url": "http://172.16.251.142:9060/openapi/flames/api/v1/openai/chat",
+            "api_key": "9C37B06DB9A54784BDE5",
+            "api_secret": "7DBCC2AD87994C1A9873E9F984117C1E",
+            "model_id": "46f090472d954471900a6a45df3ad34f",
+        },
     }
     
     config = models.get(model_value)
