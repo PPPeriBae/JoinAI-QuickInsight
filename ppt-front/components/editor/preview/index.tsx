@@ -553,15 +553,26 @@ export const Preview = ({
     if (!iframeDoc) return;
 
     const performScroll = () => {
-      const targetHeight = Math.max(iframeDoc.documentElement.scrollHeight, iframeDoc.body.scrollHeight);
-      iframeWindow?.scrollTo({ top: targetHeight, behavior: "smooth" });
+      const docEl = iframeDoc.documentElement as HTMLElement | null;
+      const bodyEl = iframeDoc.body as HTMLElement | null;
+      const targetHeight = Math.max(
+        docEl?.scrollHeight || 0,
+        bodyEl?.scrollHeight || 0
+      );
+      
+      // 直接设置scrollTop，确保瞬时滚动
+      if (docEl) docEl.scrollTop = targetHeight;
+      if (bodyEl) (bodyEl as any).scrollTop = targetHeight;
+      
+      // 同时使用scrollTo作为备选方案，但不使用动画
+      try { 
+        iframeWindow?.scrollTo({ top: targetHeight, behavior: "auto" }); 
+      } catch {}
     };
 
-    // 多次尝试滚动，确保内容完全加载后滚加到底部
-    requestAnimationFrame(() => {
-      performScroll();
-      setTimeout(performScroll, 100); // 再次确保滚动到位
-    });
+    // 立即执行一次，然后等待下一帧再执行一次确保生效
+    performScroll();
+    requestAnimationFrame(performScroll);
   };
 
   const handleRefreshIframe = () => {
@@ -859,7 +870,8 @@ export const Preview = ({
   // PPT模式下AI生成时自动滚动到最新内容
   useEffect(() => {
     if (!isManualRefresh.current && prevHtml.current !== html && isAiWorking) {
-      setTimeout(scrollToBottom, 100);
+      // 立即滚动，无延迟
+      scrollToBottom();
     }
     prevHtml.current = html;
   }, [isAiWorking, html]);
@@ -879,16 +891,14 @@ export const Preview = ({
         setupEditMode();
         // 如果AI正在生成PPT，则自动滚动到最新内容
         if (isAiWorking) {
-          setTimeout(() => {
-      scrollToBottom();
-          }, 200);
+          scrollToBottom();
         } else {
-          // 非AI生成时，滚动到底部保持一致性
-          iframeDocument.body.scrollIntoView({
-            block: "end",
-            inline: "nearest", 
-            behavior: "smooth",
-          });
+          // 非AI生成时，直接滚动到底部，无动画
+          const docEl = iframeDocument.documentElement;
+          const bodyEl = iframeDocument.body;
+          const targetHeight = Math.max(docEl?.scrollHeight || 0, bodyEl?.scrollHeight || 0);
+          if (docEl) docEl.scrollTop = targetHeight;
+          if (bodyEl) (bodyEl as any).scrollTop = targetHeight;
         }
       } else {
         // UI 模式：与 PPT 模式保持一致的滚动策略
