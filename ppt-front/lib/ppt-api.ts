@@ -4,6 +4,8 @@
  * v2.0.0 - 参考主UI前端模式，使用静态常量定义
  */
 
+import { parseProgressiveOutline, PartialOutline, ProgressiveParseResult } from "./progressive-parser";
+
 // PPT API基础URL - 参考主UI前端的模式
 // 优先使用环境变量，如果未设置则使用默认的相对路径
 const PPT_API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || '/agentV2/general-agent/vibe-coding/backend';
@@ -25,6 +27,12 @@ export interface PPTStreamData {
   ok?: boolean;
   error?: boolean;
   message?: string;
+}
+
+export interface PPTProgressiveStreamData extends PPTStreamData {
+  partialOutline?: PartialOutline;
+  completedPages?: number;
+  isOutlineComplete?: boolean;
 }
 
 // v2.0.0: 移除PPTApiConfig接口，不再需要外部传入baseUrl
@@ -85,7 +93,7 @@ export class PPTApiClient {
     sessionDir: string,
     prompt: string = "",
     model: string, // CHANGE: Added model parameter
-    onChunk?: (data: PPTStreamData) => void,
+    onChunk?: (data: PPTProgressiveStreamData) => void,
     signal?: AbortSignal
   ): Promise<string> {
     const formData = new FormData();
@@ -103,7 +111,7 @@ export class PPTApiClient {
       throw new Error(`生成大纲失败: ${response.statusText}`);
     }
 
-    return this.handleStreamResponse(response, onChunk);
+    return this.handleProgressiveStreamResponse(response, onChunk);
   }
 
   /**
@@ -245,6 +253,95 @@ export class PPTApiClient {
               // 累积内容
               if (data.content) {
                 fullContent += data.content;
+              }
+
+              // 检查是否完成
+              if (data.done) {
+                return fullContent;
+              }
+            } catch (e) {
+              console.warn('解析SSE数据失败:', dataStr, e);
+            }
+          }
+        }
+      }
+    } finally {
+      reader.releaseLock();
+    }
+
+    return fullContent;
+  }
+
+  /**
+   * 处理渐进式流式响应（用于大纲生成）
+   */
+  private async handleProgressiveStreamResponse(
+    response: Response,
+    onChunk?: (data: PPTProgressiveStreamData) => void
+  ): Promise<string> {
+    const reader = response.body?.getReader();
+    if (!reader) {
+      throw new Error('无法读取响应流');
+    }
+
+    const decoder = new TextDecoder();
+    let fullContent = '';
+    let buffer = '';
+    let lastCompletedPages = 0;
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+
+        // 处理SSE格式的数据
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || ''; // 保留不完整的行
+
+        for (const line of lines) {
+          if (line.startsWith('data: ')) {
+            const dataStr = line.slice(6); // 移除 'data: '
+
+            if (dataStr.trim() === '') continue;
+
+            try {
+              const data: PPTStreamData = JSON.parse(dataStr);
+
+              // 检查错误
+              if (data.error) {
+                throw new Error(data.message || '生成过程中发生错误');
+              }
+
+              // 累积内容
+              if (data.content) {
+                fullContent += data.content;
+
+                // 尝试渐进式解析
+                const parseResult = parseProgressiveOutline(fullContent);
+
+                // 如果有新的完整章节，通知前端
+                if (parseResult.partialOutline && parseResult.completedPages > lastCompletedPages) {
+                  lastCompletedPages = parseResult.completedPages;
+
+                  const progressiveData: PPTProgressiveStreamData = {
+                    ...data,
+                    partialOutline: parseResult.partialOutline,
+                    completedPages: parseResult.completedPages,
+                    isOutlineComplete: parseResult.isComplete
+                  };
+
+                  if (onChunk) {
+                    onChunk(progressiveData);
+                  }
+
+                  console.log(`🎯 渐进式解析: 已完成 ${parseResult.completedPages} 个章节`);
+                } else if (onChunk) {
+                  // 即使没有新章节，也要传递原始数据
+                  onChunk(data as PPTProgressiveStreamData);
+                }
               }
 
               // 检查是否完成
