@@ -271,7 +271,7 @@ export class PPTApiClient {
  */
 export class PPTWorkflow {
   private apiClient: PPTApiClient;
-  private sessionDir: string | null = null;
+  private sessionDir: string | undefined = undefined;
   private model: string = 'gpt-4-turbo';
 
   constructor() {
@@ -344,7 +344,7 @@ export class PPTWorkflow {
   async cleanup(): Promise<void> {
     if (this.sessionDir) {
       await this.apiClient.cleanupSession(this.sessionDir);
-      this.sessionDir = null;
+      this.sessionDir = undefined;
     }
   }
 }

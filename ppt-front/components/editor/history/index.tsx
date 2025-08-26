@@ -70,7 +70,7 @@ export function History({
   history: HtmlHistory[];
   setHtml: (html: string) => void;
   setOutline?: (outline: TreeNode[]) => void;
-  setSessionDir?: (sessionDir: string | null) => void;
+  setSessionDir?: (sessionDir: string | undefined) => void;
   setPptStatus?: (status: 'idle' | 'outlining' | 'generating' | 'done') => void;
   setUserEditedOutline?: (outline: TreeNode[]) => void;
   mode?: "ui" | "ppt";
