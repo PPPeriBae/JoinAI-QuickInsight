@@ -45,7 +45,7 @@ async def upload_ppt(file: UploadFile = File(...),
         if not file.filename:
             raise HTTPException(status_code=400, detail="文件名不能为空")
 
-        logger.info(f"[PPT-UPLOAD] request: filename='{file.filename}'")
+        logger.info(f"[PPT-UPLOAD] request: filename='{file.filename}', prompt='{prompt}'")
         
         # 获取文件扩展名
         file_extension = file.filename.split(".")[-1].lower()
@@ -114,7 +114,7 @@ async def generate_outline(session_dir: str = Form(...),
         StreamingResponse: 流式响应
     """
     try:
-        logger.info(f"[PPT-OUTLINE] Generating outline... session_dir={session_dir}, model={model}")
+        logger.info(f"[PPT-OUTLINE] Generating outline... session_dir={session_dir}, model={model}, prompt={prompt}")
 
         # 调用真实AI API进行编辑
         client = create_openai_client(model)
@@ -295,7 +295,7 @@ async def generate_ppt(session_dir: str = Form(...),
             
     async def generate_stream():
         try:
-            logger.info(f"[PPT-GENERATE] Start Generating PPT... session_dir={session_dir}, prompt={prompt}")
+            logger.info(f"[PPT-GENERATE] Start Generating PPT... session_dir={session_dir}")
 
             # 按照大纲分页生成PPT的HTML
             full_html = ""
