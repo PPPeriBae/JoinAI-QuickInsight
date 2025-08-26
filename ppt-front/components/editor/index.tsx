@@ -57,7 +57,7 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
   const [outline, setOutline] = useState<TreeNode[]>([]);
   
   // PPT流程相关状态
-  const [sessionDir, setSessionDir] = useState<string | null>(null);
+  const [sessionDir, setSessionDir] = useState<string | undefined>(undefined);
   const [pptStatus, setPptStatus] = useState<'idle' | 'outlining' | 'generating' | 'done'>('idle');
   const [userEditedOutline, setUserEditedOutline] = useState<TreeNode[]>([]); // 保存用户编辑的大纲
 
@@ -120,7 +120,7 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
         const initialOutline = htmlToOutline(defaultHTML);
         setOutline(initialOutline);
         setUserEditedOutline(initialOutline);
-        setSessionDir(null);
+        setSessionDir(undefined);
         setPptStatus('idle');
       }
       

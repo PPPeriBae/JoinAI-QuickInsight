@@ -455,7 +455,7 @@ export const Preview = ({
   onClickElement?: (element: HTMLElement) => void;
   mode?: "ui" | "ppt";
   onHtmlChange?: (newHtml: string) => void;
-  sessionDir?: string | null;
+  sessionDir?: string | undefined;
   pptStatus?: 'idle' | 'outlining' | 'generating' | 'done';
 }) => {
   const [isMounted, setIsMounted] = useState(false);

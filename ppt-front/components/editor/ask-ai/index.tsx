@@ -174,9 +174,9 @@ export function AskAI({
   setSelectedElement: React.Dispatch<React.SetStateAction<HTMLElement | null>>;
   mode?: "ui" | "ppt";
   setOutline: (outline: TreeNode[]) => void;
-  setSessionDir: (dir: string | null) => void;
+  setSessionDir: (dir: string | undefined) => void;
   setPptStatus: (status: 'idle' | 'outlining' | 'generating' | 'done') => void;
-  sessionDir: string | null;
+  sessionDir: string | undefined;
   currentOutline?: TreeNode[];
   triggerPPTGeneration?: boolean;
   setUserEditedOutline?: (outline: TreeNode[]) => void;
