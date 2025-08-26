@@ -6,6 +6,44 @@
 
 ---
 
+## [5.4.0] - 2025-08-26 - PPT前端TypeScript类型系统修复 🔧
+
+### 🐛 **TypeScript编译错误修复**
+- **修复前端跳转功能**: 解决PPT前端跳转到UI前端时的环境变量引用错误
+- **创建本地types文件**: 在ppt-front/types/index.ts中重新导出shared/types
+- **统一sessionDir类型**: 将所有sessionDir相关类型从string|null改为string|undefined
+- **修复类型导入路径**: 统一使用@/types导入，避免相对路径问题
+
+### ✅ **解决的问题**
+- **生产模式编译失败**: 修复"Cannot find module shared/types"错误
+- **类型不匹配错误**: 修复"Type 'null' is not assignable to type 'string | undefined'"
+- **前端跳转失败**: 修复PPT前端跳转到UI前端时的URL拼接错误
+- **Docker健康检查**: 移除导致404错误的健康检查配置
+
+### 🔧 **技术改进**
+- **类型系统一致性**: 统一所有sessionDir相关接口使用string|undefined
+- **路径映射优化**: 通过本地types文件解决tsconfig.json路径映射限制
+- **最佳实践**: 使用undefined而不是null，符合TypeScript可选属性规范
+- **代码质量**: 消除所有TypeScript编译警告和错误
+
+### 📁 **修改的文件**
+- `ppt-front/types/index.ts` (新建)
+- `ppt-front/components/editor/index.tsx`
+- `ppt-front/components/editor/history/index.tsx`
+- `ppt-front/components/editor/ask-ai/index.tsx`
+- `ppt-front/components/editor/preview/index.tsx`
+- `ppt-front/lib/ppt-api.ts`
+- `ui-front/components/editor/index.tsx`
+- `docker/Dockerfile.offline`
+
+### 🧪 **测试验证**
+- ✅ PPT前端生产模式构建成功
+- ✅ UI前端与PPT前端双向跳转正常
+- ✅ 所有TypeScript类型检查通过
+- ✅ Docker镜像构建成功
+
+---
+
 ## [5.3.9] - 2025-08-25 - 项目配置结构重构 🏗️
 
 ### 🏗️ **配置结构重构**

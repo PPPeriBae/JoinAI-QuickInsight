@@ -11,10 +11,25 @@ import { apiServer } from "@/lib/api";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "聚智PPT助手 - AI驱动的PPT生成平台",
-  description: "基于AI的智能PPT生成助手，支持快速创建专业演示文稿",
+  title: "聚智氛围编程 | PPT助手",
+  description:
+    "聚智氛围编程助手-PPT助手。",
+  openGraph: {
+    title: "聚智 | 氛围编程助手",
+    description:
+      "人人都是 AI 编程专家",
+    images: [
+      {
+        url: "/agentV2/general-agent/ppt/logo.png",
+        width: 1200,
+        height: 630,
+      },
+    ],
+  },
   icons: {
-    icon: "/agentV2/general-agent/ppt/favicon.ico",
+    icon: "/agentV2/general-agent/ppt/logo.png",
+    shortcut: "/agentV2/general-agent/ppt/logo.png",
+    apple: "/agentV2/general-agent/ppt/logo.png",
   },
 };
 

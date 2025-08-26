@@ -174,6 +174,17 @@ export const defaultHTML = `<!DOCTYPE html>
             transition: var(--transition);
         }
 
+        .p-subtitle {
+            font-size: 1.2rem;
+            color: var(--text-muted);
+            font-weight: 300;
+            margin-bottom: 1.5rem;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+            transition: var(--transition);
+        }
+
         /* 轮播图部分 */
         .carousel-container {
             width: 100%;
@@ -444,7 +455,7 @@ export const defaultHTML = `<!DOCTYPE html>
             <img class="logo" src="/agentV2/general-agent/ppt/logo.png" alt="聚智 Logo">
             <div class="title">
                 <h1>聚智｜氛围编程助手</h1>
-                <p class="subtitle fade-in delay-1">现在就开始您的智能编程之旅</p>
+                <p class="p-subtitle fade-in delay-1">现在就开始您的智能编程之旅</p>
             </div>
         </div>
     </header>

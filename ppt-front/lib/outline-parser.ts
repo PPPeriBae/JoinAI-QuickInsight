@@ -52,21 +52,21 @@ export const parseOutlineToTree = (outlineInput: string | any): TreeNode[] => {
       id: `page-${pageIndex}`,
       title: page.title,
       level: 1,
-      expanded: true,
+      expanded: false,
       children: page.sections.map((section, sectionIndex) => {
         // 每个 section 是页节点的子节点 (level 2)
         const sectionNode: TreeNode = {
           id: `page-${pageIndex}-section-${sectionIndex}`,
           title: section.section_title,
           level: 2,
-          expanded: true,
+          expanded: false,
           // 每个 desc 是 section 节点的子节点 (level 3)
           children: [
             {
               id: `page-${pageIndex}-section-${sectionIndex}-desc`,
               title: section.desc,
               level: 3,
-              expanded: true,
+              expanded: false,
               children: [], // 第三级没有子节点
             },
           ],
