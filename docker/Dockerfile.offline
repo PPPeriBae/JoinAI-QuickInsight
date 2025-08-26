@@ -1,6 +1,6 @@
 # JoinAI Vibe Coding v5.0 - 离线部署专用镜像
 # 预装所有前后端依赖，适用于离线生产环境
-FROM ubuntu:22.04-arm64
+FROM ubuntu:22.04-amd64
 
 # 设置环境变量
 ENV DEBIAN_FRONTEND=noninteractive
@@ -136,8 +136,8 @@ ENV PATH="/app/venv/bin:$PATH"
 EXPOSE 3010 3011 8079 27017
 
 # 健康检查
-HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
-    CMD curl -f http://localhost:8079/agentV2/general-agent/vibe-coding/backend/health || curl -f http://localhost:3010/api/health || exit 1
+# HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
+#     CMD curl -f http://127.0.0.1:8079/agentV2/general-agent/vibe-coding/backend/health || curl -f http://127.0.0.1:3010/agentV2/general-agent/vibe-coding/api/health || exit 1
 
 # 默认启动命令
 CMD ["/usr/local/bin/joinai/start.sh"]

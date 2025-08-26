@@ -11,25 +11,25 @@ import AppContext from "@/components/contexts/app-context";
 import Script from "next/script";
 
 export const metadata: Metadata = {
-  title: "聚智 | 氛围编程助手",
+  title:  "聚智氛围编程 | UI助手",
   description:
-    "聚智氛围编程助手。",
+    "聚智氛围编程助手-UI助手。",
   openGraph: {
     title: "聚智 | 氛围编程助手",
     description:
       "人人都是 AI 编程专家",
     images: [
       {
-        url: "/logo.png",
+        url: "/agentV2/general-agent/vibe-coding/logo.png",
         width: 1200,
         height: 630,
       },
     ],
   },
   icons: {
-    icon: "/logo.png",
-    shortcut: "/logo.png",
-    apple: "/logo.png",
+    icon: "/agentV2/general-agent/vibe-coding/logo.png",
+    shortcut: "/agentV2/general-agent/vibe-coding/logo.png",
+    apple: "/agentV2/general-agent/vibe-coding/logo.png",
   },
 };
 
