@@ -6,9 +6,10 @@ const VERSION_INFO = {
   version: "v2.1.3",
   buildDate: "2024-01-15",
   content: `🤖 多AI模型支持 - DeepSeek V3、Qwen3 Coder等主流模型
-🎨 双模式生成 - 支持UI界面和PPT演示文稿生成
-⚡ 流式响应 - 实时显示AI生成过程
-🔄 增量编辑 - 支持对现有代码进行局部修改`
+    🎨 双模式生成 - 支持UI界面和PPT演示文稿生成
+    ⚡ 流式响应 - 实时显示AI生成过程
+    🔄 增量编辑 - 支持对现有代码进行局部修改`,
+  upcoming: `💥 PPT 助手即将发布！`,
 };
 
 export function VersionInfo() {
@@ -26,8 +27,14 @@ export function VersionInfo() {
           <div>更新日期：{VERSION_INFO.buildDate}</div>
           <div>
             <div className="font-medium mb-1">新增功能：</div>
-            <div className="text-xs leading-relaxed whitespace-pre-line">
+            <div className="text-xs leading-relaxed whitespace-pre-line pl-5">
               {VERSION_INFO.content}
+            </div>
+          </div>
+          <div>
+            <div className="font-medium mb-1">即将上线：</div>
+            <div className="text-xs leading-relaxed whitespace-pre-line pl-5">
+              {VERSION_INFO.upcoming}
             </div>
           </div>
         </div>
