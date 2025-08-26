@@ -48,79 +48,71 @@ class StatsService:
             
             logger.info(f"[STATS] Using increment field: {inc_field}")
             
-            # 先检查文档是否存在，避免 $inc 和 $setOnInsert 字段冲突
-            existing_doc = await self.db.daily_stats.find_one({"date": today})
+            # 使用 upsert 操作简化逻辑，避免先查询再更新的竞态条件
+            # 注意：$setOnInsert 中不能包含与 $inc 操作相同的字段，否则会冲突
+            set_on_insert_data = {
+                "date": today,
+                "created_at": datetime.utcnow()
+            }
             
-            if existing_doc:
-                # 文档已存在，只需要递增
-                update_data = {
-                    "$inc": {inc_field: 1, "total_calls": 1},
-                    "$set": {"updated_at": datetime.utcnow()}
-                }
-                
-                logger.info(f"[STATS] Updating existing daily stats with data: {update_data}")
-                
-                daily_result = await self.db.daily_stats.update_one(
-                    {"date": today},
-                    update_data
-                )
+            # 根据模式设置初始值，避免与 $inc 字段冲突
+            if inc_field == "ui_calls":
+                set_on_insert_data["ppt_calls"] = 0
+            else:  # ppt_calls
+                set_on_insert_data["ui_calls"] = 0
+            
+            update_data = {
+                "$inc": {inc_field: 1, "total_calls": 1},
+                "$set": {"updated_at": datetime.utcnow()},
+                "$setOnInsert": set_on_insert_data
+            }
+            
+            logger.info(f"[STATS] Upserting daily stats for {today} with field {inc_field}")
+            
+            daily_result = await self.db.daily_stats.update_one(
+                {"date": today},
+                update_data,
+                upsert=True
+            )
+            
+            if daily_result.upserted_id:
+                logger.info(f"[STATS] Created new daily stats document with id: {daily_result.upserted_id}")
             else:
-                # 文档不存在，创建新文档
-                new_doc = {
-                    "date": today,
-                    "ui_calls": 1 if inc_field == "ui_calls" else 0,
-                    "ppt_calls": 1 if inc_field == "ppt_calls" else 0,
-                    "total_calls": 1,
-                    "created_at": datetime.utcnow(),
-                    "updated_at": datetime.utcnow()
-                }
-                
-                logger.info(f"[STATS] Creating new daily stats document: {new_doc}")
-                
-                daily_result = await self.db.daily_stats.insert_one(new_doc)
-                # 将插入结果转换为更新结果格式以保持一致性
-                daily_result.matched_count = 0
-                daily_result.modified_count = 1
-            
-            logger.info(f"[STATS] Daily stats update result - matched: {daily_result.matched_count}, modified: {daily_result.modified_count}, upserted: {getattr(daily_result, 'upserted_id', None)}")
+                logger.info(f"[STATS] Updated existing daily stats - matched: {daily_result.matched_count}, modified: {daily_result.modified_count}")
             
             # 更新全局总调用量（按模式区分）
             global_inc_field = f"{mode}_total_calls"
             
-            # 检查全局统计文档是否存在
-            existing_global = await self.db.global_stats.find_one({"stat_name": "total_calls"})
+            # 使用 upsert 操作更新全局统计
+            # 避免 $inc 和 $setOnInsert 字段冲突
+            global_set_on_insert_data = {
+                "stat_name": "total_calls"
+            }
             
-            if existing_global:
-                # 全局文档已存在，只需要递增
-                global_update_data = {
-                    "$inc": {"stat_value": 1, global_inc_field: 1},
-                    "$set": {"updated_at": datetime.utcnow()}
-                }
-                
-                logger.info(f"[STATS] Updating existing global stats with data: {global_update_data}")
-                
-                global_result = await self.db.global_stats.update_one(
-                    {"stat_name": "total_calls"},
-                    global_update_data
-                )
+            # 根据模式设置初始值，避免与 $inc 字段冲突
+            if global_inc_field == "ui_total_calls":
+                global_set_on_insert_data["ppt_total_calls"] = 0
+            else:  # ppt_total_calls
+                global_set_on_insert_data["ui_total_calls"] = 0
+            
+            global_update_data = {
+                "$inc": {"stat_value": 1, global_inc_field: 1},
+                "$set": {"updated_at": datetime.utcnow()},
+                "$setOnInsert": global_set_on_insert_data
+            }
+            
+            logger.info(f"[STATS] Upserting global stats with field {global_inc_field}")
+            
+            global_result = await self.db.global_stats.update_one(
+                {"stat_name": "total_calls"},
+                global_update_data,
+                upsert=True
+            )
+            
+            if global_result.upserted_id:
+                logger.info(f"[STATS] Created new global stats document with id: {global_result.upserted_id}")
             else:
-                # 全局文档不存在，创建新文档
-                new_global_doc = {
-                    "stat_name": "total_calls",
-                    "stat_value": 1,
-                    "ui_total_calls": 1 if mode == "ui" else 0,
-                    "ppt_total_calls": 1 if mode == "ppt" else 0,
-                    "updated_at": datetime.utcnow()
-                }
-                
-                logger.info(f"[STATS] Creating new global stats document: {new_global_doc}")
-                
-                global_result = await self.db.global_stats.insert_one(new_global_doc)
-                # 将插入结果转换为更新结果格式以保持一致性
-                global_result.matched_count = 0
-                global_result.modified_count = 1
-            
-            logger.info(f"[STATS] Global stats update result - matched: {global_result.matched_count}, modified: {global_result.modified_count}, upserted: {getattr(global_result, 'upserted_id', None)}")
+                logger.info(f"[STATS] Updated existing global stats - matched: {global_result.matched_count}, modified: {global_result.modified_count}")
             
             logger.info(f"[STATS] Successfully recorded call for {mode} mode on {today}")
             return True

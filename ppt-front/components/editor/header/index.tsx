@@ -1,13 +1,18 @@
 import { Eye, MessageCircleCode, RefreshCcw, BotMessageSquare, Monitor, RotateCcw } from "lucide-react";
 
-// import Logo from "@/assets/logo.png";
+import Logo from "@/assets/logo.png";
 
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { VersionInfo } from "./version-info";
+import { DashboardInfo } from "./dashboard-info";
 import classNames from "classnames";
 import Image from "next/image";
 import { FiMonitor } from "react-icons/fi";
 import { MdOutlineSmartphone } from "react-icons/md";
+
+
 
 const TABS = [
   {
@@ -57,10 +62,8 @@ export function Header({
       <div className="flex items-center justify-start gap-3">
         <h1 className="text-primary-foreground dark:text-foreground text-lg lg:text-xl font-bold flex items-center justify-start">
           <Image
-            src="/agentV2/general-agent/ppt/logo.png"
+            src={Logo}
             alt="JoinAI Logo"
-            width={32}
-            height={32}
             className="size-6 lg:size-8 mr-2 filter drop-shadow-[0_0_10px_rgba(80,90,200,1)]"
           />
           <p className="max-md:hidden flex items-center justify-start filter drop-shadow-[0_0_8px_rgba(99,102,241,1)]">
@@ -91,7 +94,11 @@ export function Header({
                 ? "bg-indigo-400 text-white dark:bg-neutral-700 dark:text-white shadow-sm"
                 : "bg-transparent text-white dark:text-muted-foreground hover:bg-indigo-700/20 dark:hover:bg-neutral-700/50 hover:text-white dark:hover:text-foreground"
             )}
-            onClick={() => onModeChange("ppt")}
+            onClick={() => onModeChange("ppt")} //上线PPT助手功能后开启此按钮。
+            // onClick={(e: React.MouseEvent) => {
+            //   e.preventDefault();
+            //   alert("PPT助手功能正在紧张开发中，敬请期待！");
+            // }}
           >
             PPT助手
           </Button>
@@ -121,6 +128,11 @@ export function Header({
         </div>
       </div>
       <div className="flex items-center justify-end gap-3">
+        <TooltipProvider>
+          <VersionInfo />
+          <DashboardInfo />
+        </TooltipProvider>
+
         <ThemeToggle />
         <Button size="sm" variant="outline" className="dark:border-border border-primary-foreground/20" onClick={onRefresh}>
           <RefreshCcw className="size-3.5" />
