@@ -300,6 +300,10 @@ start_ppt_frontend() {
         --restart unless-stopped \
         ${IMAGE_NAME}:${IMAGE_TAG}
 
+    # 修复挂载脚本的执行权限
+    sleep 2
+    docker exec ${PPT_FRONTEND_CONTAINER} chmod +x /usr/local/bin/joinai/start-ppt-frontend.sh 2>/dev/null || true
+
     log_success "PPT助手前端服务启动完成 - 端口: ${PPT_FRONTEND_PORT:-3011}"
     return 0
 }
