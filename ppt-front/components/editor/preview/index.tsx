@@ -3,7 +3,7 @@ import { useUpdateEffect } from "react-use";
 import { useMemo, useState, useRef, useEffect } from "react";
 import classNames from "classnames";
 import { toast } from "sonner";
-import { TbReload, TbEdit, TbEye, TbPointer, TbKeyboard, TbBold, TbItalic, TbUnderline, TbColorSwatch, TbDownload } from "react-icons/tb";
+import { TbReload, TbEdit, TbEye, TbPointer, TbKeyboard, TbBold, TbItalic, TbUnderline, TbPalette, TbDownload } from "react-icons/tb";
 
 import { htmlTagToText } from "@/lib/html-tag-to-text";
 import { createPPTApiClient } from "@/lib/ppt-api";
@@ -25,7 +25,7 @@ body {
     position: relative;
     width: 1280px;
     height: 720px;
-    margin: 0 0 40px 0; /* 左对齐，移除auto居中 */
+    margin: 0 auto 40px auto;
     background-image: url("/agentV2/general-agent/ppt/slide_background.png");
     background-size: cover;
     background-position: center;
@@ -514,6 +514,7 @@ export const Preview = ({
   const [selectedElement, setSelectedElement] = useState<Element | null>(null);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [selectionRange, setSelectionRange] = useState<Range | null>(null);
+  const [showColorPicker, setShowColorPicker] = useState(false);
   const lastScrollTop = useRef(0);
   const isManualRefresh = useRef(false);
   const prevHtml = useRef(html);
@@ -873,6 +874,21 @@ export const Preview = ({
     }
   }, [isEditMode, mode, iframeRef]);
 
+  // 点击外部关闭颜色选择器
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as HTMLElement;
+      if (showColorPicker && !target.closest('[data-color-picker]')) {
+        setShowColorPicker(false);
+      }
+    };
+
+    if (showColorPicker) {
+      document.addEventListener('mousedown', handleClickOutside);
+      return () => document.removeEventListener('mousedown', handleClickOutside);
+    }
+  }, [showColorPicker]);
+
   // PPT模式下AI生成时自动滚动到最新内容
   useEffect(() => {
     if (!isManualRefresh.current && prevHtml.current !== html && isAiWorking) {
@@ -1034,22 +1050,12 @@ export const Preview = ({
       const pptStyles = `
         body {
           margin: 0;
-          padding: 10px 0 10px 10px; /* 左侧10px内边距，右侧0 */
-          background-color: #525659;
-          overflow-x: hidden;
-          overflow-y: auto;
-          width: 100%;
-          max-width: 100%;
-          box-sizing: border-box;
+          padding: 0;
+          background-color: #525659; /* Dark background for contrast */
         }
         .ppt-container {
           padding: 0;
           width: 100%;
-          max-width: 100%;
-          overflow-x: hidden;
-          box-sizing: border-box;
-          display: flex;
-          flex-direction: column;
           align-items: flex-start; /* 改为左对齐 */
         }
       `;
@@ -1060,53 +1066,89 @@ export const Preview = ({
             const slides = document.querySelectorAll('.slide');
             if (!slides.length) return;
 
-            const containerWidth = document.body.clientWidth || window.innerWidth;
+            // 获取更精确的容器宽度
+            const iframe = window.parent.document.querySelector('#preview-iframe');
+            const containerWidth = iframe ? iframe.offsetWidth : (document.body.clientWidth || window.innerWidth);
             const slideWidth = 1280;
             const slideHeight = 720;
             const originalMarginBottom = 40;
+            const leftMargin = 10;
 
-            // 左侧留10px边距，右侧不限制
-            const availableWidth = containerWidth - 10;
-            const scale = Math.min(availableWidth / slideWidth, 1);
-
-            slides.forEach(slide => {
-              slide.style.transform = 'scale(' + scale + ')';
-              slide.style.transformOrigin = 'top left'; /* 改为左上角缩放 */
-              slide.style.width = slideWidth + 'px';
-              slide.style.maxWidth = 'none';
-              slide.style.margin = '0 0 ' + (originalMarginBottom * scale) + 'px 0'; /* 重置margin，只保留bottom */
+            // 计算可用宽度（减去左边距）
+            const availableWidth = Math.max(containerWidth - leftMargin, 200); // 最小200px
+            
+            // 计算缩放比例，允许缩放到任意大小
+            const scale = availableWidth / slideWidth;
+            
+            // 强制更新所有slide的样式
+            slides.forEach((slide, index) => {
+              // 清除之前的transform，强制重新应用
+              slide.style.transform = '';
+              slide.style.width = '';
+              slide.style.margin = '';
+              slide.style.marginBottom = '';
               
-              // 确保缩放后的高度计算正确
-              const scaledHeight = slideHeight * scale;
-              slide.style.marginBottom = (originalMarginBottom * scale) + 'px';
+              // 延迟一帧后重新应用样式，确保浏览器重新计算
+              requestAnimationFrame(() => {
+                slide.style.transform = 'scale(' + scale + ')';
+                slide.style.transformOrigin = 'top left';
+                slide.style.width = slideWidth + 'px';
+                slide.style.maxWidth = 'none';
+                slide.style.margin = '0 0 ' + (originalMarginBottom * scale) + 'px 0';
+                slide.style.marginBottom = (originalMarginBottom * scale) + 'px';
+              });
             });
 
-            // 确保容器也完全适配
+            // 更新容器样式
             const container = document.querySelector('.ppt-container');
             if (container) {
               container.style.width = '100%';
               container.style.maxWidth = '100%';
               container.style.overflowX = 'hidden';
-              container.style.alignItems = 'flex-start'; /* 确保左对齐 */
-          }
+              container.style.alignItems = 'flex-start';
+            }
 
-            // 设置body的最小宽度，确保内容不被压缩
+            // 更新body最小宽度
             const scaledSlideWidth = slideWidth * scale;
-            document.body.style.minWidth = (scaledSlideWidth + 10) + 'px'; /* 加上左边距 */
+            document.body.style.minWidth = Math.max(scaledSlideWidth + leftMargin, 220) + 'px';
+            
+            console.log('PPT缩放更新:', {
+              containerWidth,
+              availableWidth,
+              scale: scale.toFixed(3),
+              scaledWidth: scaledSlideWidth.toFixed(0)
+            });
           }
 
+          // 使用ResizeObserver监听iframe尺寸变化
+          let resizeObserver;
+          const iframe = window.parent.document.querySelector('#preview-iframe');
+          if (iframe && window.ResizeObserver) {
+            resizeObserver = new ResizeObserver(() => {
+              clearTimeout(window.scaleTimeout);
+              window.scaleTimeout = setTimeout(scaleSlides, 50);
+            });
+            resizeObserver.observe(iframe);
+          }
+
+          // DOM变化监听
           const observer = new MutationObserver(() => {
             clearTimeout(window.scaleTimeout);
             window.scaleTimeout = setTimeout(scaleSlides, 100);
           });
           observer.observe(document.body, { childList: true, subtree: true });
 
+          // 窗口resize监听（备用）
           window.addEventListener('resize', () => {
             clearTimeout(window.resizeTimeout);
-            window.resizeTimeout = setTimeout(scaleSlides, 150);
+            window.resizeTimeout = setTimeout(scaleSlides, 100);
           });
           
-          setTimeout(scaleSlides, 100);
+          // 初始加载时执行
+          scaleSlides();
+          
+          // 延迟再执行一次，确保iframe完全加载
+          setTimeout(scaleSlides, 300);
         </script>
       `;
 
@@ -1157,36 +1199,12 @@ export const Preview = ({
       }}
     >
       {mode === "ui" && !isAiWorking && hoveredElement && selectedElementForUI && (
-        <div 
-          className="cursor-pointer absolute bg-sky-500/10 border-[2px] border-dashed border-sky-500 rounded-r-lg rounded-b-lg p-3 z-10 pointer-events-none" 
-          style={{ 
-            top: selectedElementForUI.getBoundingClientRect().top + (currentTab === "preview" ? 0 : 24), 
-            left: selectedElementForUI.getBoundingClientRect().left + (currentTab === "preview" ? 0 : 24), 
-            width: selectedElementForUI.getBoundingClientRect().width, 
-            height: selectedElementForUI.getBoundingClientRect().height 
-          }}
-        >
-          <span className="bg-sky-500 rounded-t-md text-sm text-neutral-100 px-2 py-0.5 -translate-y-7 absolute top-0 left-0">
-            {htmlTagToText(selectedElementForUI.tagName.toLowerCase())}
-          </span>
+        <div className="cursor-pointer absolute bg-sky-500/10 border-[2px] border-dashed border-sky-500 rounded-r-lg rounded-b-lg p-3 z-10 pointer-events-none" style={{ top: selectedElementForUI.getBoundingClientRect().top + (currentTab === "preview" ? 0 : 24), left: selectedElementForUI.getBoundingClientRect().left + (currentTab === "preview" ? 0 : 24), width: selectedElementForUI.getBoundingClientRect().width, height: selectedElementForUI.getBoundingClientRect().height }}>
+          <span className="bg-sky-500 rounded-t-md text-sm text-neutral-100 px-2 py-0.5 -translate-y-7 absolute top-0 left-0">{htmlTagToText(selectedElementForUI.tagName.toLowerCase())}</span>
         </div>
       )}
-      {mode === "ppt" && isEditMode && (
-        <div className="absolute top-3 left-3 bg-blue-500 text-white text-xs px-2 py-1 rounded-md flex items-center gap-1 z-20">
-          <TbPointer />编辑模式
-        </div>
-      )}
-      {mode === "ppt" && showShortcuts && isEditMode && (
-        <div className="absolute bottom-16 lg:bottom-20 right-3 lg:right-5 bg-popover text-popover-foreground text-xs px-3 py-2 rounded-md z-20 max-w-xs">
-          <div className="font-semibold mb-2">快捷键:</div>
-          <div className="grid grid-cols-1 gap-1">
-            <div>Ctrl+B: 加粗</div>
-            <div>Ctrl+I: 斜体</div>
-            <div>Ctrl+U: 下划线</div>
-            <div>Ctrl+Z: 撤销</div>
-          </div>
-        </div>
-      )}
+      {mode === "ppt" && isEditMode && (<div className="absolute top-3 left-3 bg-blue-500 text-white text-xs px-2 py-1 rounded-md flex items-center gap-1 z-20"><TbPointer />编辑模式</div>)}
+      {mode === "ppt" && showShortcuts && isEditMode && (<div className="absolute bottom-16 lg:bottom-20 right-3 lg:right-5 bg-popover text-popover-foreground text-xs px-3 py-2 rounded-md z-20 max-w-xs"><div className="font-semibold mb-2">快捷键:</div><div className="grid grid-cols-1 gap-1"><div>Ctrl+B: 加粗</div><div>Ctrl+I: 斜体</div><div>Ctrl+U: 下划线</div><div>Ctrl+Z: 撤销</div></div></div>)}
 
       <iframe
         id="preview-iframe"
@@ -1212,40 +1230,15 @@ export const Preview = ({
 
       {mode === "ppt" && (
         <div className="absolute bottom-3 lg:bottom-5 right-3 lg:right-5 flex gap-2 z-20">
-          <button 
-            className={classNames(
-              "shadow-md text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border transition-all duration-100 cursor-pointer", 
-              { 
-                "bg-blue-600 border-blue-500 hover:bg-blue-700 text-white": isEditMode, 
-                "bg-card border-border hover:brightness-150 text-card-foreground": !isEditMode 
-              }
-            )} 
-            onClick={toggleEditMode}
-          >
+          <button className={classNames("shadow-md text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border transition-all duration-100 cursor-pointer", { "bg-blue-600 border-blue-500 hover:bg-blue-700 text-white": isEditMode, "bg-card border-border hover:brightness-150 text-card-foreground": !isEditMode })} onClick={toggleEditMode}>
             {isEditMode ? <TbEye /> : <TbEdit />}
             {isEditMode ? "预览" : "编辑"}
           </button>
-          {isEditMode && (
-            <button 
-              className="bg-secondary shadow-md text-secondary-foreground text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border border-border hover:bg-secondary/80 transition-all duration-100 cursor-pointer" 
-              onClick={() => setShowShortcuts(!showShortcuts)} 
-              title="显示快捷键"
-            >
-              <TbKeyboard />快捷键
-            </button>
-          )}
-          <button 
-            className="bg-card shadow-md text-card-foreground text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border border-border hover:brightness-150 transition-all duration-100 cursor-pointer" 
-            onClick={handleRefreshIframe}
-          >
-            <TbReload />刷新
-          </button>
+          {isEditMode && (<button className="bg-secondary shadow-md text-secondary-foreground text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border border-border hover:bg-secondary/80 transition-all duration-100 cursor-pointer" onClick={() => setShowShortcuts(!showShortcuts)} title="显示快捷键"><TbKeyboard />快捷键</button>)}
           <button 
             className={classNames(
               "shadow-md text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border transition-all duration-100 cursor-pointer",
-              sessionDir && pptStatus === 'done' 
-                ? "bg-green-50 border-green-300 hover:bg-green-100 text-green-700 dark:bg-green-950 dark:border-green-700 dark:hover:bg-green-900 dark:text-green-300" 
-                : "bg-gray-50 border-gray-300 text-gray-400 cursor-not-allowed dark:bg-gray-950 dark:border-gray-700 dark:text-gray-500"
+              sessionDir && pptStatus === 'done' ? "bg-green-50 border-green-300 hover:bg-green-100 text-green-700 dark:bg-green-950 dark:border-green-700 dark:hover:bg-green-900 dark:text-green-300" : "bg-gray-50 border-gray-300 text-gray-400 cursor-not-allowed dark:bg-gray-950 dark:border-gray-700 dark:text-gray-500"
             )}
             onClick={sessionDir && pptStatus === 'done' ? downloadPPT : () => {
               // 🔍 调试日志：检查下载按钮不可用的原因
@@ -1277,27 +1270,83 @@ export const Preview = ({
       )}
       
       {mode === "ppt" && isEditMode && (
-        <div style={{ 
-          position: 'absolute', 
-          top: '10px', 
-          left: '50%', 
-          transform: 'translateX(-50%)', 
-          zIndex: 50, 
-          background: 'rgba(30,41,59,0.98)', 
-          borderRadius: 8, 
-          boxShadow: '0 2px 8px rgba(0,0,0,0.15)', 
-          padding: '6px 10px', 
-          display: 'flex', 
-          gap: 8, 
-          alignItems: 'center', 
-          color: 'white', 
-          fontSize: 18, 
-          transition: 'opacity 0.2s' 
-        }}>
+        <div style={{ position: 'absolute', top: '10px', left: '50%', transform: 'translateX(-50%)', zIndex: 50, background: 'rgba(30,41,59,0.98)', borderRadius: 8, boxShadow: '0 2px 8px rgba(0,0,0,0.15)', padding: '6px 10px', display: 'flex', gap: 8, alignItems: 'center', color: 'white', fontSize: 18, transition: 'opacity 0.2s' }}>
           <button title="加粗" onMouseDown={e => { e.preventDefault(); execCommand('bold'); }} style={{background:'none',border:'none',color:'inherit',cursor:'pointer'}}><TbBold /></button>
           <button title="斜体" onMouseDown={e => { e.preventDefault(); execCommand('italic'); }} style={{background:'none',border:'none',color:'inherit',cursor:'pointer'}}><TbItalic /></button>
           <button title="下划线" onMouseDown={e => { e.preventDefault(); execCommand('underline'); }} style={{background:'none',border:'none',color:'inherit',cursor:'pointer'}}><TbUnderline /></button>
-          <button title="标红" onMouseDown={e => { e.preventDefault(); execCommand('foreColor', 'red'); }} style={{background:'none',border:'none',color:'inherit',cursor:'pointer'}}><TbColorSwatch /></button>
+          <div style={{ position: 'relative' }} data-color-picker>
+            <button 
+              title="文字颜色" 
+              onMouseDown={e => { e.preventDefault(); setShowColorPicker(!showColorPicker); }} 
+              style={{background:'none',border:'none',color:'inherit',cursor:'pointer'}}
+            >
+              <TbPalette />
+            </button>
+            {showColorPicker && (
+              <div style={{
+                position: 'absolute',
+                top: '100%',
+                left: '50%',
+                transform: 'translateX(-50%)',
+                marginTop: '8px',
+                background: 'rgba(30,41,59,0.98)',
+                borderRadius: '6px',
+                padding: '4px',
+                display: 'flex',
+                gap: '2px',
+                boxShadow: '0 2px 8px rgba(0,0,0,0.15)'
+              }}>
+                <button
+                  title="黑色"
+                  onMouseDown={e => { e.preventDefault(); execCommand('foreColor', 'black'); setShowColorPicker(false); }}
+                  style={{
+                    width: '20px',
+                    height: '20px',
+                    backgroundColor: 'black',
+                    border: '2px solid white',
+                    borderRadius: '4px',
+                    cursor: 'pointer'
+                  }}
+                />
+                <button
+                  title="白色"
+                  onMouseDown={e => { e.preventDefault(); execCommand('foreColor', 'white'); setShowColorPicker(false); }}
+                  style={{
+                    width: '20px',
+                    height: '20px',
+                    backgroundColor: 'white',
+                    border: '2px solid #fff',
+                    borderRadius: '4px',
+                    cursor: 'pointer'
+                  }}
+                />
+                <button
+                  title="蓝色"
+                  onMouseDown={e => { e.preventDefault(); execCommand('foreColor', 'rgb(0, 112, 192)'); setShowColorPicker(false); }}
+                  style={{
+                    width: '20px',
+                    height: '20px',
+                    backgroundColor: 'rgb(0, 112, 192)',
+                    border: '2px solid white',
+                    borderRadius: '4px',
+                    cursor: 'pointer'
+                  }}
+                />
+                <button
+                  title="红色"
+                  onMouseDown={e => { e.preventDefault(); execCommand('foreColor', 'red'); setShowColorPicker(false); }}
+                  style={{
+                    width: '20px',
+                    height: '20px',
+                    backgroundColor: 'red',
+                    border: '2px solid white',
+                    borderRadius: '4px',
+                    cursor: 'pointer'
+                  }}
+                />
+              </div>
+            )}
+          </div>
           <button title="撤销" onMouseDown={e => { e.preventDefault(); execCommand('undo'); }} style={{background:'none',border:'none',color:'inherit',cursor:'pointer'}}>&#x21B6;</button>
         </div>
       )}
