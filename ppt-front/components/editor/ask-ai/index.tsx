@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { MODELS } from "@/lib/providers";
 import { HtmlHistory, Model } from "@/types";
 import { Settings } from "@/components/editor/ask-ai/settings";
+import { PartialOutline, normalizePartialOutline } from "@/lib/progressive-parser";
 
 import { ReImagine } from "@/components/editor/ask-ai/re-imagine";
 import Loading from "@/components/loading";
@@ -384,37 +385,81 @@ const generateOutlineFromFile = async () => {
       console.log('📝 文件上传成功，设置sessionDir:', uploadResult.session_dir);
 
       setPptProgress({ stage: '生成大纲', progress: 50 });
-      
-      // 此处可能会因为后端的错误信号而抛出异常，并被 catch 捕获
+
+      // 渐进式大纲生成 - 支持流式显示
+      let lastDisplayedPages = 0;
+
       outlineContent = await apiClient.generateOutline(
         uploadResult.session_dir,
         prompt,
         model as string,
         (data: any) => {
-          if (data.content) outlineContent += data.content;
+          if (data.content) {
+            outlineContent += data.content;
+          }
+
+          // 🎯 渐进式显示逻辑
+          if (data.partialOutline && data.completedPages > lastDisplayedPages) {
+            lastDisplayedPages = data.completedPages;
+
+            console.log(`🎯 渐进式显示: 显示 ${data.completedPages} 个章节`);
+
+            // 标准化部分大纲数据
+            const normalizedOutline = normalizePartialOutline(data.partialOutline);
+
+            // 转换为树形结构并显示
+            try {
+              const treeData = parseOutlineToTree(normalizedOutline);
+              setOutlineData(treeData);
+              setOutline(treeData);
+
+              // 更新进度显示
+              const progressPercent = Math.min(50 + (data.completedPages * 10), 90);
+              setPptProgress({
+                stage: `生成大纲中... (${data.completedPages} 章节)`,
+                progress: progressPercent
+              });
+
+              // 显示渐进式提示
+              toast.success(`已生成 ${data.completedPages} 个章节`, {
+                duration: 1000,
+                id: 'progressive-outline'
+              });
+            } catch (e) {
+              console.warn('渐进式解析失败:', e);
+            }
+          }
         }
       );
 
+      // 🎯 最终完整解析
       setRawOutlineText(outlineContent);
-      const outlineJSON = cleanAndParseOutline(outlineContent); // 使用你增强后的清洗函数
+      const outlineJSON = cleanAndParseOutline(outlineContent);
 
       if (outlineJSON) {
-        // 成功解析
+        // 成功解析完整大纲
+        console.log('🎯 完整大纲解析成功，章节数:', outlineJSON.pages?.length || 0);
+
         setOriginalOutlineJSON(outlineJSON);
         const treeData = parseOutlineToTree(outlineJSON);
+
+        // 最终更新显示（确保显示完整大纲）
         setOutlineData(treeData);
         setOutline(treeData);
         setUserEditedOutline?.(treeData);
-        
+
         setPptProgress({ stage: '大纲生成完成', progress: 100 });
         setPptStage('editing');
         setPptStatus('outlining');
-        toast.success('大纲生成完成，请在编辑器中修改并提交');
+
+        // 清除渐进式提示，显示最终完成消息
+        toast.dismiss('progressive-outline');
+        toast.success(`大纲生成完成！共 ${outlineJSON.pages?.length || 0} 个章节，请在编辑器中修改并提交`);
       } else {
         // API 成功，但内容无法解析
         toast.error("无法解析大纲内容，请检查后台日志或重试。");
         console.error("无法解析的大纲内容:", outlineContent);
-        throw new Error("无法解析的大纲内容"); // 手动抛出异常，进入 catch 块
+        throw new Error("无法解析的大纲内容");
       }
       
     } catch (error: any) {

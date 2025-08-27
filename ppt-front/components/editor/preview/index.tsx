@@ -3,7 +3,7 @@ import { useUpdateEffect } from "react-use";
 import { useMemo, useState, useRef, useEffect } from "react";
 import classNames from "classnames";
 import { toast } from "sonner";
-import { TbReload, TbEdit, TbEye, TbPointer, TbKeyboard, TbBold, TbItalic, TbUnderline, TbColorSwatch, TbDownload } from "react-icons/tb";
+import { TbReload, TbEdit, TbEye, TbPointer, TbKeyboard, TbBold, TbItalic, TbUnderline, TbPalette, TbDownload } from "react-icons/tb";
 
 import { htmlTagToText } from "@/lib/html-tag-to-text";
 import { createPPTApiClient } from "@/lib/ppt-api";
@@ -508,6 +508,7 @@ export const Preview = ({
   const [selectedElement, setSelectedElement] = useState<Element | null>(null);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [selectionRange, setSelectionRange] = useState<Range | null>(null);
+  const [showColorPicker, setShowColorPicker] = useState(false);
   const lastScrollTop = useRef(0);
   const isManualRefresh = useRef(false);
   const prevHtml = useRef(html);
@@ -553,15 +554,26 @@ export const Preview = ({
     if (!iframeDoc) return;
 
     const performScroll = () => {
-      const targetHeight = Math.max(iframeDoc.documentElement.scrollHeight, iframeDoc.body.scrollHeight);
-      iframeWindow?.scrollTo({ top: targetHeight, behavior: "smooth" });
+      const docEl = iframeDoc.documentElement as HTMLElement | null;
+      const bodyEl = iframeDoc.body as HTMLElement | null;
+      const targetHeight = Math.max(
+        docEl?.scrollHeight || 0,
+        bodyEl?.scrollHeight || 0
+      );
+      
+      // 直接设置scrollTop，确保瞬时滚动
+      if (docEl) docEl.scrollTop = targetHeight;
+      if (bodyEl) (bodyEl as any).scrollTop = targetHeight;
+      
+      // 同时使用scrollTo作为备选方案，但不使用动画
+      try { 
+        iframeWindow?.scrollTo({ top: targetHeight, behavior: "auto" }); 
+      } catch {}
     };
 
-    // 多次尝试滚动，确保内容完全加载后滚加到底部
-    requestAnimationFrame(() => {
-      performScroll();
-      setTimeout(performScroll, 100); // 再次确保滚动到位
-    });
+    // 立即执行一次，然后等待下一帧再执行一次确保生效
+    performScroll();
+    requestAnimationFrame(performScroll);
   };
 
   const handleRefreshIframe = () => {
@@ -856,10 +868,26 @@ export const Preview = ({
     }
   }, [isEditMode, mode, iframeRef]);
 
+  // 点击外部关闭颜色选择器
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as HTMLElement;
+      if (showColorPicker && !target.closest('[data-color-picker]')) {
+        setShowColorPicker(false);
+      }
+    };
+
+    if (showColorPicker) {
+      document.addEventListener('mousedown', handleClickOutside);
+      return () => document.removeEventListener('mousedown', handleClickOutside);
+    }
+  }, [showColorPicker]);
+
   // PPT模式下AI生成时自动滚动到最新内容
   useEffect(() => {
     if (!isManualRefresh.current && prevHtml.current !== html && isAiWorking) {
-      setTimeout(scrollToBottom, 100);
+      // 立即滚动，无延迟
+      scrollToBottom();
     }
     prevHtml.current = html;
   }, [isAiWorking, html]);
@@ -879,16 +907,14 @@ export const Preview = ({
         setupEditMode();
         // 如果AI正在生成PPT，则自动滚动到最新内容
         if (isAiWorking) {
-          setTimeout(() => {
-      scrollToBottom();
-          }, 200);
+          scrollToBottom();
         } else {
-          // 非AI生成时，滚动到底部保持一致性
-          iframeDocument.body.scrollIntoView({
-            block: "end",
-            inline: "nearest", 
-            behavior: "smooth",
-          });
+          // 非AI生成时，直接滚动到底部，无动画
+          const docEl = iframeDocument.documentElement;
+          const bodyEl = iframeDocument.body;
+          const targetHeight = Math.max(docEl?.scrollHeight || 0, bodyEl?.scrollHeight || 0);
+          if (docEl) docEl.scrollTop = targetHeight;
+          if (bodyEl) (bodyEl as any).scrollTop = targetHeight;
         }
       } else {
         // UI 模式：与 PPT 模式保持一致的滚动策略
@@ -1153,7 +1179,6 @@ export const Preview = ({
             {isEditMode ? "预览" : "编辑"}
           </button>
           {isEditMode && (<button className="bg-secondary shadow-md text-secondary-foreground text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border border-border hover:bg-secondary/80 transition-all duration-100 cursor-pointer" onClick={() => setShowShortcuts(!showShortcuts)} title="显示快捷键"><TbKeyboard />快捷键</button>)}
-          <button className="bg-card shadow-md text-card-foreground text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border border-border hover:brightness-150 transition-all duration-100 cursor-pointer" onClick={handleRefreshIframe}><TbReload />刷新</button>
           <button 
             className={classNames(
               "shadow-md text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border transition-all duration-100 cursor-pointer",
@@ -1193,7 +1218,79 @@ export const Preview = ({
           <button title="加粗" onMouseDown={e => { e.preventDefault(); execCommand('bold'); }} style={{background:'none',border:'none',color:'inherit',cursor:'pointer'}}><TbBold /></button>
           <button title="斜体" onMouseDown={e => { e.preventDefault(); execCommand('italic'); }} style={{background:'none',border:'none',color:'inherit',cursor:'pointer'}}><TbItalic /></button>
           <button title="下划线" onMouseDown={e => { e.preventDefault(); execCommand('underline'); }} style={{background:'none',border:'none',color:'inherit',cursor:'pointer'}}><TbUnderline /></button>
-          <button title="标红" onMouseDown={e => { e.preventDefault(); execCommand('foreColor', 'red'); }} style={{background:'none',border:'none',color:'inherit',cursor:'pointer'}}><TbColorSwatch /></button>
+          <div style={{ position: 'relative' }} data-color-picker>
+            <button 
+              title="文字颜色" 
+              onMouseDown={e => { e.preventDefault(); setShowColorPicker(!showColorPicker); }} 
+              style={{background:'none',border:'none',color:'inherit',cursor:'pointer'}}
+            >
+              <TbPalette />
+            </button>
+            {showColorPicker && (
+              <div style={{
+                position: 'absolute',
+                top: '100%',
+                left: '50%',
+                transform: 'translateX(-50%)',
+                marginTop: '8px',
+                background: 'rgba(30,41,59,0.98)',
+                borderRadius: '6px',
+                padding: '4px',
+                display: 'flex',
+                gap: '2px',
+                boxShadow: '0 2px 8px rgba(0,0,0,0.15)'
+              }}>
+                <button
+                  title="黑色"
+                  onMouseDown={e => { e.preventDefault(); execCommand('foreColor', 'black'); setShowColorPicker(false); }}
+                  style={{
+                    width: '20px',
+                    height: '20px',
+                    backgroundColor: 'black',
+                    border: '2px solid white',
+                    borderRadius: '4px',
+                    cursor: 'pointer'
+                  }}
+                />
+                <button
+                  title="白色"
+                  onMouseDown={e => { e.preventDefault(); execCommand('foreColor', 'white'); setShowColorPicker(false); }}
+                  style={{
+                    width: '20px',
+                    height: '20px',
+                    backgroundColor: 'white',
+                    border: '2px solid #fff',
+                    borderRadius: '4px',
+                    cursor: 'pointer'
+                  }}
+                />
+                <button
+                  title="蓝色"
+                  onMouseDown={e => { e.preventDefault(); execCommand('foreColor', 'rgb(0, 112, 192)'); setShowColorPicker(false); }}
+                  style={{
+                    width: '20px',
+                    height: '20px',
+                    backgroundColor: 'rgb(0, 112, 192)',
+                    border: '2px solid white',
+                    borderRadius: '4px',
+                    cursor: 'pointer'
+                  }}
+                />
+                <button
+                  title="红色"
+                  onMouseDown={e => { e.preventDefault(); execCommand('foreColor', 'red'); setShowColorPicker(false); }}
+                  style={{
+                    width: '20px',
+                    height: '20px',
+                    backgroundColor: 'red',
+                    border: '2px solid white',
+                    borderRadius: '4px',
+                    cursor: 'pointer'
+                  }}
+                />
+              </div>
+            )}
+          </div>
           <button title="撤销" onMouseDown={e => { e.preventDefault(); execCommand('undo'); }} style={{background:'none',border:'none',color:'inherit',cursor:'pointer'}}>&#x21B6;</button>
         </div>
       )}
