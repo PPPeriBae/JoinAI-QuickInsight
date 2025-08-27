@@ -15,6 +15,9 @@ body {
     font-family: "微软雅黑", "Microsoft YaHei", sans-serif;
     background: white;
     counter-reset: page;
+    overflow-x: hidden; /* 防止水平滚动 */
+    width: 100%;
+    max-width: 100%;
 }
 
 /* 每页全局样式 */
@@ -29,6 +32,9 @@ body {
     padding: 40px;
     box-sizing: border-box;
     page-break-after: always;
+    max-width: none;
+    overflow: visible;
+    flex-shrink: 0; /* 防止flexbox压缩 */
 }
 
 /* 首页和尾页特定样式 */
@@ -93,6 +99,13 @@ body {
     font-weight: bold;
     text-align: left;
     box-sizing: border-box;
+}
+
+/* 编辑模式下的subtitle元素约束 */
+.subtitle[contenteditable="true"] {
+    width: 100% !important;
+    margin-left: 0 !important;
+    padding: 10px 20px !important;
 }
 
 /* 内页内容区域 */
@@ -1050,6 +1063,7 @@ export const Preview = ({
         .ppt-container {
           padding: 0;
           width: 100%;
+          align-items: flex-start; /* 改为左对齐 */
         }
       `;
 
@@ -1059,40 +1073,89 @@ export const Preview = ({
             const slides = document.querySelectorAll('.slide');
             if (!slides.length) return;
 
-            // 获取实际可用的预览面板宽度
-            const containerWidth = window.innerWidth;
-            const slideWidth = 1280; // 幻灯片的原始宽度
+            // 获取更精确的容器宽度
+            const iframe = window.parent.document.querySelector('#preview-iframe');
+            const containerWidth = iframe ? iframe.offsetWidth : (document.body.clientWidth || window.innerWidth);
+            const slideWidth = 1280;
             const slideHeight = 720;
             const originalMarginBottom = 40;
+            const leftMargin = 10;
 
-            // 计算缩放比例，让PPT宽度完全填充预览面板
-            const scale = containerWidth / slideWidth;
-
-            slides.forEach(slide => {
-              slide.style.transform = 'scale(' + scale + ')';
-              slide.style.transformOrigin = 'top center'; // 从顶部中心开始缩放
-              slide.style.width = slideWidth + 'px'; // 确保原始宽度
+            // 计算可用宽度（减去左边距）
+            const availableWidth = Math.max(containerWidth - leftMargin, 200); // 最小200px
+            
+            // 计算缩放比例，允许缩放到任意大小
+            const scale = availableWidth / slideWidth;
+            
+            // 强制更新所有slide的样式
+            slides.forEach((slide, index) => {
+              // 清除之前的transform，强制重新应用
+              slide.style.transform = '';
+              slide.style.width = '';
+              slide.style.margin = '';
+              slide.style.marginBottom = '';
               
-              // 动态调整 margin-bottom 来消除缩放后产生的额外空白
-              const scaledHeight = slideHeight * scale;
-              slide.style.marginBottom = -(slideHeight - scaledHeight) + (originalMarginBottom * scale) + 'px';
+              // 延迟一帧后重新应用样式，确保浏览器重新计算
+              requestAnimationFrame(() => {
+                slide.style.transform = 'scale(' + scale + ')';
+                slide.style.transformOrigin = 'top left';
+                slide.style.width = slideWidth + 'px';
+                slide.style.maxWidth = 'none';
+                slide.style.margin = '0 0 ' + (originalMarginBottom * scale) + 'px 0';
+                slide.style.marginBottom = (originalMarginBottom * scale) + 'px';
+              });
             });
 
-            // 确保容器也完全适配
+            // 更新容器样式
             const container = document.querySelector('.ppt-container');
             if (container) {
               container.style.width = '100%';
+              container.style.maxWidth = '100%';
+              container.style.overflowX = 'hidden';
+              container.style.alignItems = 'flex-start';
             }
+
+            // 更新body最小宽度
+            const scaledSlideWidth = slideWidth * scale;
+            document.body.style.minWidth = Math.max(scaledSlideWidth + leftMargin, 220) + 'px';
+            
+            console.log('PPT缩放更新:', {
+              containerWidth,
+              availableWidth,
+              scale: scale.toFixed(3),
+              scaledWidth: scaledSlideWidth.toFixed(0)
+            });
           }
 
-          // 使用 MutationObserver 监视内容变化，AI生成时也能自动缩放
-          const observer = new MutationObserver(scaleSlides);
+          // 使用ResizeObserver监听iframe尺寸变化
+          let resizeObserver;
+          const iframe = window.parent.document.querySelector('#preview-iframe');
+          if (iframe && window.ResizeObserver) {
+            resizeObserver = new ResizeObserver(() => {
+              clearTimeout(window.scaleTimeout);
+              window.scaleTimeout = setTimeout(scaleSlides, 50);
+            });
+            resizeObserver.observe(iframe);
+          }
+
+          // DOM变化监听
+          const observer = new MutationObserver(() => {
+            clearTimeout(window.scaleTimeout);
+            window.scaleTimeout = setTimeout(scaleSlides, 100);
+          });
           observer.observe(document.body, { childList: true, subtree: true });
 
-          window.addEventListener('resize', scaleSlides);
+          // 窗口resize监听（备用）
+          window.addEventListener('resize', () => {
+            clearTimeout(window.resizeTimeout);
+            window.resizeTimeout = setTimeout(scaleSlides, 100);
+          });
           
-          // 初始加载时执行一次
+          // 初始加载时执行
           scaleSlides();
+          
+          // 延迟再执行一次，确保iframe完全加载
+          setTimeout(scaleSlides, 300);
         </script>
       `;
 
@@ -1297,3 +1360,5 @@ export const Preview = ({
     </div>
   );
 };
+
+export default Preview;
