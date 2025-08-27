@@ -148,10 +148,9 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
       );
       
       if (confirmed) {
-        const uiServiceUrl = process.env.NEXT_PUBLIC_UI_SERVICE_URL || "http://localhost:3010";
-        const uiBasePath = process.env.NEXT_PUBLIC_UI_BASE_PATH || "/agentV2/general-agent/vibe-coding";
+        const uiServiceUrl = process.env.NEXT_PUBLIC_UI_SERVICE_URL || "http://localhost:3010/agentV2/general-agent/vibe-coding";
         toast.info("正在跳转到 UI 助手...");
-        window.location.href = `${uiServiceUrl}${uiBasePath}`;
+        window.location.href = uiServiceUrl;
       }
     } else if(newMode === "ppt"){
       const confirmed = window.confirm(
@@ -159,10 +158,9 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
       );
       
       if (confirmed) {
-        const pptServiceUrl = process.env.NEXT_PUBLIC_PPT_SERVICE_URL || "http://localhost:3011";
-        const pptBasePath = process.env.NEXT_PUBLIC_PPT_BASE_PATH || "/agentV2/general-agent/ppt";
+        const pptServiceUrl = process.env.NEXT_PUBLIC_PPT_SERVICE_URL || "http://localhost:3011/agentV2/general-agent/ppt";
         toast.info("正在跳转到 PPT 助手...");
-        window.location.href = `${pptServiceUrl}${pptBasePath}`;
+        window.location.href = pptServiceUrl;
       }
     } else {
       setMode(newMode);

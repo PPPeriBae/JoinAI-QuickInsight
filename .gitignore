@@ -90,8 +90,8 @@ logs/
 */logs/
 
 # 测试文件和结果
-test_result/
-*/test_result/
+test/
+*/test/
 *test*.py
 *test*.js
 *test*.ts

@@ -10,7 +10,7 @@ import logger from './logger';
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || '/agentV2/general-agent/vibe-coding/backend';
 
 // 前端basePath - 用于前端内部路由和资源
-const FRONTEND_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH || '/agentV2/general-agent/ppt';
+const FRONTEND_BASE_PATH = process.env.NEXT_PUBLIC_PPT_BASE_PATH || '/agentV2/general-agent/ppt';
 // 会话管理
 const getSessionId = (): string => {
   if (typeof window === 'undefined') return '';

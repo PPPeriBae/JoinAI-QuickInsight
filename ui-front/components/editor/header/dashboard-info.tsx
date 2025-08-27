@@ -270,11 +270,11 @@ export function DashboardInfo() {
               {/* 模式分布 */}
               <div className="grid grid-cols-2 gap-2">
                 <div className="text-center p-2 bg-blue-50 rounded-md">
-                  <div className="text-xs text-gray-600">UI模式</div>
+                  <div className="text-xs text-gray-600">UI助手</div>
                   <div className="font-bold text-blue-600">{dashboardData.totalCalls.ui.toLocaleString()}</div>
                 </div>
                 <div className="text-center p-2 bg-purple-50 rounded-md">
-                  <div className="text-xs text-gray-600">PPT模式</div>
+                  <div className="text-xs text-gray-600">PPT助手</div>
                   <div className="font-bold text-purple-600">{dashboardData.totalCalls.ppt.toLocaleString()}</div>
                 </div>
               </div>
