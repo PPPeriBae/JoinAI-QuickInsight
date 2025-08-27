@@ -101,6 +101,13 @@ body {
     box-sizing: border-box;
 }
 
+/* 编辑模式下的subtitle元素约束 */
+.subtitle[contenteditable="true"] {
+    width: 100% !important;
+    margin-left: 0 !important;
+    padding: 10px 20px !important;
+}
+
 /* 内页内容区域 */
 .content {
     display: flex;
