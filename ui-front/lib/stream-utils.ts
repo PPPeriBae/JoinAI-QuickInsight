@@ -1,6 +1,7 @@
 /**
  * 流式响应处理工具
  */
+import logger from './logger';
 
 export interface StreamChunk {
   content?: string;
@@ -50,23 +51,38 @@ export async function handleAIStream(
   stream: ReadableStream,
   onContent: (content: string) => void,
   onComplete: (fullContent: string) => void,
-  onError: (error: string) => void
+  onError: (error: string) => void,
+  sessionId?: string,
+  requestId?: string
 ): Promise<void> {
   let fullContent = '';
-  
+
   try {
     for await (const chunk of processEventStream(stream)) {
       if (chunk.error) {
         onError(chunk.error);
         return;
       }
-      
+
       if (chunk.content) {
         fullContent += chunk.content;
         onContent(chunk.content);
       }
-      
+
       if (chunk.done) {
+        // 记录完整的流式响应内容
+        if (sessionId && requestId) {
+          logger.logStreamContent(
+            fullContent,
+            sessionId,
+            requestId,
+            {
+              content_type: 'ui_stream',
+              chunks_count: fullContent.split('\n').length
+            }
+          );
+        }
+
         onComplete(fullContent);
         return;
       }

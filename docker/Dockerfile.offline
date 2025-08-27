@@ -19,6 +19,7 @@ RUN apt-get update && apt-get install -y \
     gnupg \
     supervisor \
     sudo \
+    cron \
     && rm -rf /var/lib/apt/lists/*
 
 # 安装Python相关依赖
@@ -113,12 +114,27 @@ RUN mkdir -p /root/.npm /root/.cache/pip
 COPY docker/scripts-offline/ /app/scripts/
 COPY docker/supervisor/ /etc/supervisor/conf.d/
 
+# 修复supervisor配置文件中的日志路径
+RUN sed -i 's|logfile=/app/logs/supervisord.log|logfile=/app/logs/backend/supervisord.log|g' /etc/supervisor/conf.d/backend.conf && \
+    sed -i 's|--logpath /app/logs/mongodb.log|--logpath /app/logs/mongodb/mongodb.log|g' /etc/supervisor/conf.d/backend.conf && \
+    sed -i 's|stdout_logfile=/app/logs/mongodb.log|stdout_logfile=/app/logs/mongodb/mongodb-stdout.log|g' /etc/supervisor/conf.d/backend.conf && \
+    sed -i 's|stderr_logfile=/app/logs/mongodb.error.log|stderr_logfile=/app/logs/mongodb/mongodb-stderr.log|g' /etc/supervisor/conf.d/backend.conf && \
+    sed -i 's|stdout_logfile=/dev/stdout|stdout_logfile=/app/logs/backend/fastapi.log|g' /etc/supervisor/conf.d/backend.conf && \
+    sed -i 's|stderr_logfile=/dev/stderr|stderr_logfile=/app/logs/backend/fastapi-error.log|g' /etc/supervisor/conf.d/backend.conf
+
 # 同时复制到系统目录，避免被挂载覆盖
 RUN mkdir -p /usr/local/bin/joinai
 COPY docker/scripts-offline/ /usr/local/bin/joinai/
 
 # 设置脚本执行权限
 RUN chmod +x /app/scripts/*.sh && chmod +x /usr/local/bin/joinai/*.sh
+
+# 创建统一的日志目录结构
+RUN mkdir -p /app/logs/backend/status /app/logs/backend/content && \
+    mkdir -p /app/logs/ui-frontend/status /app/logs/ui-frontend/content && \
+    mkdir -p /app/logs/ppt-frontend/status /app/logs/ppt-frontend/content && \
+    mkdir -p /app/logs/mongodb && \
+    chmod -R 755 /app/logs
 
 # ================================
 # 环境配置

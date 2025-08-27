@@ -8,6 +8,7 @@ import time
 import logging
 import uuid
 import shutil
+import asyncio
 from pathlib import Path
 from typing import Optional
 from jinja2 import Template
@@ -22,6 +23,7 @@ from .PPT.juzhi_html2pptx import html2pptx
 
 from app.database import get_database
 from app.services.stats_service import StatsService
+from app.utils.logger import log_llm_request, log_llm_response
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -163,7 +165,26 @@ async def generate_outline(session_dir: str = Form(...),
         async def generate_stream():
             complete_response = ""
             outline = {}
+
+            # 生成请求ID和会话ID用于log追踪
+            import uuid
+            request_id = str(uuid.uuid4())
+            session_id = "ppt_session_" + str(int(time.time()))
+            llm_start_time = time.time()
+
             try:
+                # 记录LLM请求（异步，不阻塞）
+                logger.info(f"[PPT-OUTLINE][LLM-LOG] Recording LLM request: {request_id}")
+                asyncio.create_task(log_llm_request(
+                    model=model,
+                    messages=messages,
+                    session_id=session_id,
+                    request_id=request_id,
+                    temperature=0.3,
+                    max_tokens=16384,
+                    stream=True
+                ))
+
                 # 如果失败重新调用，不超过3次
                 for t in range(3):
                     try:
@@ -191,6 +212,17 @@ async def generate_outline(session_dir: str = Form(...),
                         # 发送完成信号
                         logger.info(f"[PPT-OUTLINE] Stream completed, total length: {len(complete_response)}")
 
+                        # 记录LLM响应（异步，不阻塞）
+                        llm_duration = (time.time() - llm_start_time) * 1000  # 转换为毫秒
+                        logger.info(f"[PPT-OUTLINE][LLM-LOG] Recording LLM response: {request_id}, duration: {llm_duration:.2f}ms")
+                        asyncio.create_task(log_llm_response(
+                            response=complete_response,
+                            duration_ms=llm_duration,
+                            session_id=session_id,
+                            request_id=request_id,
+                            is_stream=True
+                        ))
+
                         break
                     except Exception as e:
                         logger.error(f"[PPT-OUTLINE] 大模型调用出错，tried {t+1} time(s): {str(e)}")
@@ -210,6 +242,17 @@ async def generate_outline(session_dir: str = Form(...),
                 yield f"data: {json.dumps({'done': True})}\n\n"
 
             except Exception as e:
+                # 记录错误响应（异步，不阻塞）
+                llm_duration = (time.time() - llm_start_time) * 1000
+                logger.info(f"[PPT-OUTLINE][LLM-LOG] Recording LLM error response: {request_id}, duration: {llm_duration:.2f}ms")
+                asyncio.create_task(log_llm_response(
+                    response=f"ERROR: {str(e)}",
+                    duration_ms=llm_duration,
+                    session_id=session_id,
+                    request_id=request_id,
+                    is_stream=True
+                ))
+
                 logger.error(f"[PPT-OUTLINE] 大模型大纲生成出错: {str(e)}")
                 yield f"data: {json.dumps({'ok': False, 'error': True, 'message': str(e)})}\n\n"
 
@@ -331,6 +374,9 @@ async def generate_ppt(session_dir: str = Form(...),
     # logger.info(f"[PPT-GENERATE] generate image descriptions success! session_dir={session_dir}")
             
     async def generate_stream():
+        # 生成会话ID用于log追踪
+        session_id = f"ppt_generate_{session_dir.split('/')[-1]}"
+
         try:
             logger.info(f"[PPT-GENERATE] Start Generating PPT... session_dir={session_dir}")
 
@@ -372,7 +418,24 @@ async def generate_ppt(session_dir: str = Form(...),
                     {"role": "user", "content": user_prompt}
                 ]
 
+                # 生成页面请求ID和开始时间
+                page_request_id = f"ppt_page_{i+1}_{uuid.uuid4()}"
+                llm_start_time = time.time()
+
+                # 记录LLM请求（异步，不阻塞）
+                logger.info(f"[PPT-GENERATE][LLM-LOG] Recording LLM request for page {i+1}: {page_request_id}")
+                asyncio.create_task(log_llm_request(
+                    model=model,
+                    messages=messages,
+                    session_id=session_id,
+                    request_id=page_request_id,
+                    temperature=0.3,
+                    max_tokens=16384,
+                    stream=True
+                ))
+
                 # 如果失败重新调用，不超过3次
+                page_response = ""
                 for t in range(3):
                     try:
                         response = await client.chat.completions.create(
@@ -389,10 +452,35 @@ async def generate_ppt(session_dir: str = Form(...),
                                 sse_data = json.dumps({"content": content})
                                 yield f"data: {sse_data}\n\n"
                                 full_html += content
-                        
+                                page_response += content
+
+                        # 记录LLM响应（异步，不阻塞）
+                        llm_duration = (time.time() - llm_start_time) * 1000
+                        logger.info(f"[PPT-GENERATE][LLM-LOG] Recording LLM response for page {i+1}: {page_request_id}, duration: {llm_duration:.2f}ms")
+                        asyncio.create_task(log_llm_response(
+                            response=page_response,
+                            duration_ms=llm_duration,
+                            session_id=session_id,
+                            request_id=page_request_id,
+                            is_stream=True
+                        ))
+
                         break
                     except Exception as e:
                         logger.error(f"[PPT-GENERATE] 大模型调用出错, tried {t+1} time(s): {str(e)}")
+
+                        # 如果是最后一次尝试，记录错误响应
+                        if t == 2:  # 最后一次尝试（0, 1, 2）
+                            llm_duration = (time.time() - llm_start_time) * 1000
+                            logger.info(f"[PPT-GENERATE][LLM-LOG] Recording LLM error response for page {i+1}: {page_request_id}, duration: {llm_duration:.2f}ms")
+                            asyncio.create_task(log_llm_response(
+                                response=f"ERROR: {str(e)}",
+                                duration_ms=llm_duration,
+                                session_id=session_id,
+                                request_id=page_request_id,
+                                is_stream=True
+                            ))
+
                         time.sleep(1)
                         continue
                 # 不退出，直接继续生成结束页

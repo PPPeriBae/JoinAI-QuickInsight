@@ -5,6 +5,7 @@ AI生成路由 - 完全兼容原项目的POST和PUT方法
 import json
 import logging
 import asyncio
+import time
 from typing import Optional, AsyncGenerator
 from fastapi import APIRouter, HTTPException, status
 from fastapi.responses import StreamingResponse
@@ -19,6 +20,7 @@ from app.utils import apply_replacements, get_provider_config
 from app.config import settings
 from app.database import get_database
 from app.services.stats_service import StatsService
+from app.utils.logger import log_llm_request, log_llm_response
 from openai import AsyncOpenAI
 from .juzhi_llm_api import create_openai_client
 
@@ -63,29 +65,49 @@ async def ask_ai(request: AIGenerateRequest):
         async def generate_stream():
             complete_response = ""
 
+            # 生成请求ID和会话ID用于log追踪
+            import uuid
+            request_id = str(uuid.uuid4())
+            session_id = "ai_session_" + str(int(time.time()))
+            llm_start_time = time.time()
+
             try:
+                messages = [
+                    {
+                        "role": "system",
+                        "content": PPT_INITIAL_SYSTEM_PROMPT if request.mode == "ppt" else INITIAL_SYSTEM_PROMPT,
+                    },
+                    {
+                        "role": "user",
+                        "content": (
+                            f"以下是我目前的 Markdown 设计稿:\n\n{request.redesignMarkdown}\n\n请基于此创建一个新的设计。"
+                            if request.redesignMarkdown
+                            else f"以下是我目前的 HTML 代码：\n\n```html\n{request.html}\n```\n\n请基于此创建一个新的设计。"
+                            if request.html
+                            else ""
+                        ) + (
+                            f"\n\n我对新的 HTML 的需求如下：\n{request.prompt}"
+                            if request.prompt
+                            else ""
+                        )
+                    },
+                ]
+
+                # 记录LLM请求（异步，不阻塞）
+                logger.info(f"[ASK-AI][LLM-LOG] Recording LLM request: {request_id}")
+                asyncio.create_task(log_llm_request(
+                    model=request.model,
+                    messages=messages,
+                    session_id=session_id,
+                    request_id=request_id,
+                    temperature=0.3,
+                    max_tokens=16384,
+                    stream=True
+                ))
+
                 openai_stream = await client.chat.completions.create(
                     model=request.model,
-                    messages=[
-                        {
-                            "role": "system",
-                            "content": PPT_INITIAL_SYSTEM_PROMPT if request.mode == "ppt" else INITIAL_SYSTEM_PROMPT,
-                        },
-                        {
-                            "role": "user",
-                            "content": (
-                                f"以下是我目前的 Markdown 设计稿:\n\n{request.redesignMarkdown}\n\n请基于此创建一个新的设计。"
-                                if request.redesignMarkdown
-                                else f"以下是我目前的 HTML 代码：\n\n```html\n{request.html}\n```\n\n请基于此创建一个新的设计。"
-                                if request.html
-                                else ""
-                            ) + (
-                                f"\n\n我对新的 HTML 的需求如下：\n{request.prompt}"
-                                if request.prompt
-                                else ""
-                            )
-                        },
-                    ],
+                    messages=messages,
                     stream=True,
                     temperature=0.3,
                     max_tokens=16384,  # 设置为16K，充分利用DeepSeek V3的token限制
@@ -103,10 +125,34 @@ async def ask_ai(request: AIGenerateRequest):
                     if complete_response.find("</html>") != -1:
                         break
 
+
+
+                # 记录LLM响应（异步，不阻塞）
+                llm_duration = (time.time() - llm_start_time) * 1000  # 转换为毫秒
+                logger.info(f"[ASK-AI][LLM-LOG] Recording LLM response: {request_id}, duration: {llm_duration:.2f}ms")
+                asyncio.create_task(log_llm_response(
+                    response=complete_response,
+                    duration_ms=llm_duration,
+                    session_id=session_id,
+                    request_id=request_id,
+                    is_stream=True
+                ))
+
                 # 发送完成信号
                 yield f"data: {json.dumps({'done': True})}\n\n"
 
             except Exception as e:
+                # 记录错误响应（异步，不阻塞）
+                llm_duration = (time.time() - llm_start_time) * 1000
+                logger.info(f"[ASK-AI][LLM-LOG] Recording LLM error response: {request_id}, duration: {llm_duration:.2f}ms")
+                asyncio.create_task(log_llm_response(
+                    response=f"ERROR: {str(e)}",
+                    duration_ms=llm_duration,
+                    session_id=session_id,
+                    request_id=request_id,
+                    is_stream=True
+                ))
+
                 # 记录日志并通过SSE向前端透传统一的错误结构
                 logger.error(f"[ASK-AI] 大模型出错: {str(e)}")
                 yield f"data: {json.dumps({'ok': False, 'error': True, 'message': str(e)})}\n\n"

@@ -6,6 +6,330 @@
 
 ---
 
+## [5.9.5] - 2025-08-27 - 后端日志文件结构优化 📁
+
+### 🔧 **MongoDB日志文件组织优化**
+- **问题**：MongoDB日志文件混乱，分散在根目录
+  - ❌ 多个重复的MongoDB日志文件：`mongodb.log`和`mongodb.log.xxx`
+  - ❌ 日志文件没有统一的目录结构
+- **修复**：创建专门的MongoDB日志目录
+  - ✅ 创建`./data/logs/mongodb/`子目录
+  - ✅ 所有MongoDB日志统一放在mongodb目录下
+  - ✅ 包括：`mongodb.log`, `mongodb-stdout.log`, `mongodb-stderr.log`
+  - ✅ 清理根目录下的重复日志文件
+
+### 🔧 **FastAPI和Supervisord日志记录修复**
+- **问题**：FastAPI和Supervisord日志文件为空
+  - ❌ `fastapi.log`和`supervisord.log`都是空文件
+  - ❌ 生产模式没有正确使用supervisor管理服务
+  - ❌ `deploy-offline.sh`中缺少`NODE_ENV`环境变量传递
+- **修复**：完善生产模式日志记录
+  - ✅ 修复`deploy-offline.sh`中`NODE_ENV`环境变量传递问题
+  - ✅ 生产模式现在正确使用supervisor管理MongoDB和FastAPI服务
+  - ✅ 更新supervisor配置文件，日志输出到正确的目录
+  - ✅ FastAPI日志记录到`backend/fastapi.log`（包含应用启动、MongoDB连接等信息）
+  - ✅ Supervisord日志记录到`backend/supervisord.log`（包含服务管理信息）
+
+### 🔧 **Dockerfile配置修复**
+- **问题1**：容器内supervisor配置文件使用旧路径，需要重新构建镜像
+  - ❌ 镜像构建时复制的配置文件路径不正确
+  - ❌ 每次启动容器都需要手动修改配置文件
+- **修复1**：在Dockerfile中直接修复supervisor配置
+  - ✅ 在镜像构建时使用`sed`命令修复所有日志路径
+  - ✅ 在镜像构建时创建完整的日志目录结构
+  - ✅ 创建`rebuild-image.sh`脚本，方便重新构建镜像
+
+- **问题2**：后端启动时遇到`crontab: command not found`错误
+  - ❌ Ubuntu 22.04基础镜像中没有安装cron服务
+  - ❌ 定时任务设置失败，影响日志管理
+- **修复2**：在Dockerfile中安装cron服务并优化错误处理
+  - ✅ 在系统依赖中添加`cron`包
+  - ✅ 优化启动脚本中的crontab错误处理
+  - ✅ 添加crontab可用性检查和友好的错误提示
+
+### ✅ **优化结果**
+- **日志结构清晰**：按服务类型组织，MongoDB和Backend分别有独立目录
+- **文件命名规范**：只保留带时间戳的MongoDB日志文件，去除重复文件
+- **内容记录完整**：所有日志文件都有正确的内容记录，不再是空文件
+- **生产模式正常**：supervisor正确管理服务，日志输出到指定位置
+- **镜像配置正确**：重新构建后的镜像包含正确的supervisor配置
+
+---
+
+## [5.9.4] - 2025-08-27 - 统一日志架构完整修复 ✅
+
+### 🔧 **UI前端响应内容日志修复**
+- **问题**：UI前端只记录请求内容日志，缺少响应内容日志
+  - ❌ 流式响应使用`fetch()`绕过了axios响应拦截器
+  - ❌ `logResponseContent()`没有被调用
+- **修复**：在流式响应处理完成后手动记录响应内容
+  - ✅ 修改`generateAI()`返回`{stream, requestId, sessionId}`
+  - ✅ 添加`logStreamResponseContent()`方法
+  - ✅ 在AI响应完成后调用响应内容日志记录
+
+### 🔧 **PPT后端LLM调用日志修复**
+- **问题1**：PPT大纲生成的LLM调用没有日志记录
+  - ❌ 缺少`log_llm_request()`和`log_llm_response()`调用
+- **修复1**：为PPT大纲生成添加LLM日志记录
+  - ✅ 添加LLM请求日志记录（异步，不阻塞）
+  - ✅ 添加LLM响应日志记录（异步，不阻塞）
+  - ✅ 添加错误情况下的LLM响应日志记录
+  - ✅ 导入必要模块（`asyncio`, `log_llm_request`, `log_llm_response`）
+
+- **问题2**：PPT生成过程的LLM调用没有日志记录
+  - ❌ PPT生成时每个页面的LLM调用都没有记录
+  - ❌ 只有前端日志，缺少后端LLM日志
+- **修复2**：为PPT生成的每个页面添加LLM日志记录
+  - ✅ 为每个PPT页面生成独立的请求ID和会话ID
+  - ✅ 记录每个页面的LLM请求和响应（异步，不阻塞）
+  - ✅ 记录页面级别的错误响应和持续时间
+  - ✅ 支持多页面PPT的完整日志追踪
+
+### 🔧 **后续修复**
+- **后端导入错误**：修正PPT后端的`log_llm_request`导入路径
+  - ❌ 错误路径：`from app.services.log_service import`
+  - ✅ 正确路径：`from app.utils.logger import`
+- **UI前端TypeScript错误**：修复`generateAI`返回类型变更导致的编译错误
+  - ❌ 类型不匹配：`{stream, requestId, sessionId}` vs `ReadableStream`
+  - ✅ 正确解构：从返回对象中提取`stream`传递给`handleAIStream`
+
+### ✅ **修复结果**
+- **UI前端日志完整**：现在包含请求状态、请求内容、响应状态、响应内容四种日志
+- **PPT后端LLM日志完整**：
+  - ✅ PPT大纲生成的LLM调用完整记录
+  - ✅ PPT生成过程中每个页面的LLM调用完整记录
+  - ✅ 支持多页面PPT的独立日志追踪
+- **架构统一**：所有前端和后端都使用统一的日志记录机制
+- **性能优化**：LLM日志记录使用异步方式，不阻塞主流程
+- **编译成功**：所有服务都正常启动并运行
+
+---
+
+## [5.9.3] - 2025-08-27 - PPT前端logger重复函数修复 🔧
+
+### 🔧 **PPT前端编译错误修复**
+- **问题**：PPT前端logger.ts中存在重复的函数定义，导致TypeScript编译失败
+  - ❌ 重复的`logOutlineResponse`函数（第115行和第182行）
+  - ❌ 重复的`logResponseContent`函数（第182行和第229行）
+- **修复**：清理重复函数定义，保留原有功能
+  - ✅ 保留第115行的`logOutlineResponse`函数（用于记录大纲JSON响应）
+  - ✅ 保留第229行的`logResponseContent`函数（用于记录一般响应内容）
+  - ✅ 删除第182行的重复函数定义
+
+### ✅ **修复结果**
+- **编译成功**：PPT前端成功构建并启动
+- **服务正常**：所有三个服务（后端、UI前端、PPT前端）都正常运行
+- **功能完整**：保留了所有原有的日志记录功能
+- **架构统一**：PPT前端现在完全兼容统一日志架构
+
+---
+
+## [5.9.2] - 2025-08-27 - 统一日志架构完全修复 ✅
+
+### 🎯 **统一日志根目录架构**
+- **架构重构成功**：实现了统一的日志根目录架构，彻底解决了日志路径混乱问题
+  - ✅ **统一容器映射**：只有后端容器映射日志目录 `data/logs:/app/logs`
+  - ✅ **移除多余映射**：移除了UI前端和PPT前端容器的日志映射
+  - ✅ **路径生成修复**：修复了前端和后端日志路径生成逻辑
+  - ✅ **启动脚本优化**：简化前端启动脚本，统一由后端管理日志目录
+
+### 🏗️ **架构原理**
+- **日志写入统一化**：所有日志文件都由后端容器写入
+  - 前端日志：通过API发送到后端 → 后端写入文件
+  - 后端日志：后端直接写入文件
+  - MongoDB日志：在后端容器中写入文件
+
+### 📊 **完全正确的日志结构**
+```
+data/logs/
+├── backend/                    # 后端服务日志
+│   ├── status/                # API状态日志
+│   └── content/               # API内容日志
+├── ui-frontend/               # UI前端日志（由后端写入）
+│   ├── status/                # 请求/响应状态
+│   └── content/               # 请求/响应内容
+├── ppt-frontend/              # PPT前端日志（由后端写入）
+│   ├── status/
+│   └── content/
+└── mongodb/                   # MongoDB日志
+```
+
+### ✅ **验证成功**
+- **功能测试**：AI请求完全正常，生成蓝色按钮HTML代码
+- **日志生成**：所有日志文件正确生成在目标位置
+- **网络请求**：3个前端日志API调用全部成功（状态+内容+响应）
+- **时间同步**：所有日志文件时间戳一致，证明架构工作正常
+
+---
+
+## [5.9.1] - 2025-08-27 - 日志系统路径修复 🔧
+
+### 🔧 **路径修复**
+- **前端日志路径修复**：解决了前端日志写入错误位置的问题
+  - ✅ **修复前端日志路径**：从错误的 `backend/ui-frontend/` 修正为正确的 `ui-frontend/`
+  - ✅ **添加容器卷映射**：为后端容器添加 `logs-root` 映射，解决跨容器日志写入问题
+  - ✅ **修复启动脚本**：后端、UI前端、PPT前端启动时自动创建完整目录结构
+  - ✅ **修复API客户端**：UI前端和PPT前端正确集成logger，发送日志到后端API
+
+### 📊 **修复成果**
+- **新的正确日志结构**：
+  - ✅ `data/logs/ui-frontend/status/requests-2025-08-27.log` - UI前端请求状态
+  - ✅ `data/logs/ui-frontend/status/responses-2025-08-27.log` - UI前端响应状态
+  - ✅ `data/logs/ui-frontend/content/requests-2025-08-27.log` - UI前端请求内容
+  - ⚠️ 响应内容日志仍需修复
+
+### ⚠️ **待修复问题**
+- **后端日志路径重复**：`backend/backend/` 需要修复
+- **PPT前端路径重复**：`ppt-frontend/ppt-frontend/` 需要修复
+- **响应内容日志缺失**：前端API客户端响应拦截器需要完善
+- **MongoDB日志位置**：应该在独立的 `mongodb/` 目录下
+
+---
+
+## [5.9.0] - 2025-08-27 - 日志架构清理与优化 🧹
+
+### 🧹 **架构清理**
+- **移除旧日志架构**：完全清理了旧的日志架构代码和文件
+  - ✅ **后端清理**：移除了logger.py中的旧架构支持代码
+    - 删除了 `get_legacy_file_path()` 方法
+    - 删除了 `_write_to_legacy_file()` 方法
+    - 简化了 `_flush_buffer()` 方法，只保留新架构写入逻辑
+  - ✅ **前端清理**：移除了前端logger中的向后兼容代码
+    - 清理了UI前端和PPT前端logger的旧环境变量兼容逻辑
+    - 简化了logger构造函数，只保留新的LOG_MODE配置
+  - ✅ **中间件清理**：完全移除了旧的LoggingMiddleware
+    - 从main.py中移除了LoggingMiddleware的导入和使用
+    - 删除了middleware.py中创建旧日志文件的代码
+    - 避免了api-status.log和api-content.log等旧文件的创建
+
+### 📁 **日志文件结构优化**
+- **纯净的新架构**：只生成必要的结构化日志文件
+  - ✅ **后端日志**：
+    - `data/logs/backend/status/llm-requests-2025-08-27.log`
+    - `data/logs/backend/status/llm-responses-2025-08-27.log`
+    - `data/logs/backend/content/llm-requests-2025-08-27.log`
+    - `data/logs/backend/content/llm-responses-2025-08-27.log`
+  - ✅ **前端日志**：
+    - `data/logs/backend/ui-frontend/status/requests-2025-08-27.log`
+    - `data/logs/backend/ui-frontend/status/responses-2025-08-27.log`
+    - `data/logs/backend/ui-frontend/content/requests-2025-08-27.log`
+  - ❌ **不再生成旧文件**：
+    - 不再生成 `api-status.log`、`llm-status.log`、`ui-frontend/status.log` 等旧架构文件
+
+### 🔧 **功能验证**
+- **完整测试通过**：清理后的日志系统功能完全正常
+  - ✅ **前端日志功能**：浏览器控制台正确显示日志，网络请求成功发送
+  - ✅ **后端日志接收**：后端正确接收并处理所有前端日志请求
+  - ✅ **文件生成正确**：只生成新架构的结构化日志文件
+  - ✅ **内容记录完整**：日志内容包含所有必要的状态和内容信息
+
+### 🏗️ **技术改进**
+- **代码简化**：移除了大量冗余的向后兼容代码，提高了代码可维护性
+- **性能优化**：减少了重复的文件写入操作，提高了日志记录效率
+- **架构统一**：统一使用新的结构化日志架构，消除了架构不一致的问题
+
+## [5.8.0] - 2025-08-27 - 前端日志系统修复 🔧
+
+### 🔧 **修复**
+- **前端日志系统完全修复**：解决了UI前端日志功能无法正常工作的问题
+  - ✅ **环境变量配置修复**：在部署脚本中添加了缺失的前端日志环境变量
+    - `NEXT_PUBLIC_LOG_MODE=full`
+    - `NEXT_PUBLIC_LOG_LEVEL=2`
+    - `NEXT_PUBLIC_ENABLE_CONTENT_LOG=true`
+    - `NEXT_PUBLIC_LOG_ENABLED=true`
+  - ✅ **API客户端重构**：修复了fetch方法绕过axios拦截器的问题
+    - 重构了 `generateAI()` 和 `editAI()` 方法，确保所有AI请求都经过日志记录
+    - 添加了完整的请求状态、响应状态和请求内容日志记录
+  - ✅ **日志功能验证**：验证了前端日志系统的完整功能
+    - 浏览器控制台正确显示 `[UI-FRONTEND-STATUS]` 和 `[UI-FRONTEND-CONTENT]` 日志
+    - 网络请求正确发送到 `/api/logs/frontend` 端点
+    - 后端正确接收并处理前端日志请求
+
+### 📁 **日志文件生成**
+- **新架构日志文件**：
+  - `data/logs/backend/ui-frontend/status/requests-2025-08-27.log`
+  - `data/logs/backend/ui-frontend/status/responses-2025-08-27.log`
+  - `data/logs/backend/ui-frontend/content/requests-2025-08-27.log`
+- **旧架构日志文件**（向后兼容）：
+  - `data/logs/backend/ui-frontend/status.log`
+  - `data/logs/backend/ui-frontend/content.log`
+
+### 🏗️ **技术改进**
+- **部署脚本优化**：为UI前端和PPT前端容器添加了完整的日志环境变量配置
+- **日志架构验证**：确认了结构化日志架构的正确性和向后兼容性
+- **错误排查流程**：建立了完整的前端日志问题排查和修复流程
+
+## [5.7.0] - 2025-08-27 - 后端日志架构重构v2.0 🎉
+
+### 🎯 **重大功能**
+- **结构化日志系统完全实现**：按类型、日期、请求/响应分离的完整日志架构
+- **内容日志功能上线**：记录完整的LLM通信内容，支持详细的调试和分析
+- **环境变量优化**：支持 `LOG_MODE=full` 一键切换日志模式
+
+### ✅ **已完成功能**
+- **新的日志架构**：
+  - ✅ **按类型分类**：`status/`（状态日志）和 `content/`（内容日志）目录
+  - ✅ **按日期组织**：文件名包含日期，如 `llm-requests-2025-08-27.log`
+  - ✅ **请求/响应分离**：LLM请求和响应分别记录在不同文件中
+- **状态日志功能**：记录模型、参数、耗时、响应长度等关键信息
+- **内容日志功能**：记录完整的messages数组、参数和响应数据
+- **向后兼容**：保持现有API不变，继续写入旧的日志文件
+- **容器文件挂载**：宿主机和容器内文件完全同步
+
+### 🔧 **技术实现**
+- **LogEntry类扩展**：添加 `content_type` 和日期处理逻辑
+- **AsyncLogger重构**：支持新旧架构并行写入，确保平滑迁移
+- **环境变量支持**：`LOG_MODE` 配置模式，向后兼容旧的环境变量
+- **文件路径优化**：结构化的文件路径生成和目录管理
+
+### 📁 **当前日志架构**
+```
+/data/logs/backend/
+├── status/
+│   ├── llm-requests-2025-08-27.log    # LLM请求状态
+│   └── llm-responses-2025-08-27.log   # LLM响应状态
+├── content/
+│   ├── llm-requests-2025-08-27.log    # LLM请求内容
+│   └── llm-responses-2025-08-27.log   # LLM响应内容
+├── api-status.log                     # 旧架构兼容
+├── llm-status.log                     # 旧架构兼容
+└── mongodb.log.*                      # MongoDB日志
+```
+
+### 🚀 **下一阶段计划**
+- **阶段2**：前端日志系统实现
+- **阶段3**：服务日志整合
+- **阶段4**：MongoDB日志独立
+- **阶段5**：最终验证和优化
+
+---
+
+## [5.6.0] - 2025-08-27 - Log系统v5.0重大修复 🔧
+
+### 🎯 **重大修复**
+- **API状态log功能完全修复**：解决了AI请求卡顿问题，恢复正常的流式响应
+- **智能中间件升级**：新增流式响应识别、UUID请求追踪、同步文件写入
+- **AI功能完全恢复**：修复了流式响应处理，AI生成功能完全正常
+
+### ✅ **已完成功能**
+- **API状态log**：完全正常工作，支持请求/响应记录、流式响应识别、UUID追踪
+- **中间件优化**：使用同步文件写入确保log记录的可靠性，不阻塞流式响应
+- **错误处理增强**：添加详细的错误处理和调试日志
+
+### 🔧 **技术改进**
+- **修复中间件阻塞问题**：解决了异步文件写入导致的AI请求卡顿
+- **优化log写入机制**：使用同步写入确保log记录的及时性和可靠性
+- **增强流式响应处理**：正确识别和处理流式响应，添加`is_streaming`标识
+
+### ⚠️ **待完善功能**
+- **LLM通信log**：代码已添加，需要进一步调试验证
+- **前端log功能**：架构已建立，需要解决环境变量传递问题
+
+### 📊 **修复统计**
+- **核心问题解决**: AI请求卡顿完全修复
+- **log功能恢复**: API状态log完全正常工作
+- **代码质量提升**: 增强错误处理和调试能力
+
 ## [5.5.0] - 2025-08-26 - 原项目重大更新合并 🚀
 
 ### 🎉 **重要更新**

@@ -24,7 +24,7 @@ from app.config import settings
 from app.database import connect_to_mongo, close_mongo_connection
 from app.session import init_session_manager
 from app.scheduler import start_scheduler, stop_scheduler
-from app.middleware import ErrorHandlingMiddleware, LoggingMiddleware
+from app.middleware import ErrorHandlingMiddleware
 
 
 @asynccontextmanager
@@ -62,7 +62,6 @@ app.add_middleware(
 
 # 添加其他中间件
 app.add_middleware(ErrorHandlingMiddleware)
-app.add_middleware(LoggingMiddleware)
 
 
 @app.get("/agentV2/general-agent/vibe-coding/backend")
@@ -85,7 +84,7 @@ async def health_check():
 
 
 # 导入路由
-from app.routers import projects, ai, admin, stats, ppt
+from app.routers import projects, ai, admin, stats, ppt, logs
 
 # 注册路由
 # 修改后
@@ -94,6 +93,7 @@ app.include_router(ai.router, prefix="/agentV2/general-agent/vibe-coding/backend
 app.include_router(admin.router, prefix="/agentV2/general-agent/vibe-coding/backend/api/admin", tags=["管理员"])
 app.include_router(stats.router, prefix="/agentV2/general-agent/vibe-coding/backend/api/stats", tags=["统计"])
 app.include_router(ppt.router, prefix="/agentV2/general-agent/vibe-coding/backend/api/ppt", tags=["PPT生成"])
+app.include_router(logs.router, prefix="/agentV2/general-agent/vibe-coding/backend/api/logs", tags=["日志"])
 
 
 if __name__ == "__main__":

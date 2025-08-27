@@ -4,6 +4,17 @@
 import { useState, useCallback } from 'react';
 import { toast } from 'sonner';
 import apiClient, { AIGenerateRequest } from '@/lib/api-client';
+
+// 获取会话ID的辅助函数
+const getSessionId = (): string => {
+  if (typeof window === 'undefined') return '';
+  let sessionId = localStorage.getItem('joinai_session_id');
+  if (!sessionId) {
+    sessionId = 'session_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+    localStorage.setItem('joinai_session_id', sessionId);
+  }
+  return sessionId;
+};
 import { handleAIStream, cleanAIResponse } from '@/lib/stream-utils';
 
 interface UseAIReturn {
@@ -39,8 +50,9 @@ export function useAI(): UseAIReturn {
     setIsGenerating(true);
 
     try {
-      const stream = await apiClient.generateAI(request);
-      
+      const streamResult = await apiClient.generateAI(request);
+      const { stream, sessionId, requestId } = streamResult;
+
       await handleAIStream(
         stream,
         callbacks.onContent,
@@ -55,7 +67,9 @@ export function useAI(): UseAIReturn {
           } else {
             toast.error(`生成失败: ${error}`);
           }
-        }
+        },
+        sessionId,
+        requestId
       );
     } catch (error: any) {
       if (error.name === 'AbortError') {

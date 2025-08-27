@@ -198,8 +198,9 @@ export function AskAI({
           mode: mode,
           model,
         };
-        const stream = await apiClient.generateAI(requestBody, abortController.signal);
-        if (stream) {
+        const streamResult = await apiClient.generateAI(requestBody, abortController.signal);
+        if (streamResult && streamResult.stream) {
+          const { stream, requestId, sessionId } = streamResult;
           const reader = stream.getReader();
           const decoder = new TextDecoder("utf-8");
           let sseBuffer = "";
@@ -290,6 +291,10 @@ export function AskAI({
               const cleanedHtml = cleanAIResponse(contentResponse);
               console.log("[FINAL-CLEAN] 清理后HTML长度:", cleanedHtml.length);
               console.log("[FINAL-CLEAN] 清理后HTML前200字符:", cleanedHtml.substring(0, 200));
+
+              // 记录响应内容日志
+              apiClient.logStreamResponseContent(cleanedHtml, requestId, sessionId);
+
               setHtml(cleanedHtml);
               onSuccess(cleanedHtml, prompt);
 

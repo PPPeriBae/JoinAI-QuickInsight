@@ -43,6 +43,34 @@ log_success "PPT前端代码挂载检查通过"
 # 进入PPT前端工作目录
 cd /app
 
+# 创建log目录结构并设置权限
+log_info "📁 创建PPT前端log目录结构..."
+mkdir -p /app/logs/status /app/logs/content
+chmod -R 755 /app/logs
+chown -R $(whoami):$(whoami) /app/logs 2>/dev/null || true
+
+# 🎯 根据LOG_MODE自动设置log环境变量
+LOG_MODE=${LOG_MODE:-status}
+
+if [ "$LOG_MODE" = "full" ]; then
+    # 完整log模式
+    export LOG_LEVEL=2
+    export ENABLE_CONTENT_LOG=true
+    export NEXT_PUBLIC_LOG_LEVEL=2
+    export NEXT_PUBLIC_ENABLE_CONTENT_LOG=true
+    log_info "📊 PPT前端Log模式: 完整模式 (记录所有内容)"
+else
+    # 状态log模式（默认）
+    export LOG_LEVEL=1
+    export ENABLE_CONTENT_LOG=false
+    export NEXT_PUBLIC_LOG_LEVEL=1
+    export NEXT_PUBLIC_ENABLE_CONTENT_LOG=false
+    log_info "📊 PPT前端Log模式: 状态模式 (只记录状态信息)"
+fi
+
+export LOG_RETENTION_DAYS=${LOG_RETENTION_DAYS:-30}
+log_info "   - 保留天数: ${LOG_RETENTION_DAYS}"
+
 # 检查预安装的依赖
 if [ -d "node_modules/next" ] && [ -d "node_modules/typescript" ] && [ -d "node_modules/react" ]; then
     log_success "使用预安装的前端依赖"
@@ -69,6 +97,7 @@ log_info "   - API地址: ${NEXT_PUBLIC_API_URL}"
 log_info "   - BasePath: ${NEXT_PUBLIC_PPT_BASE_PATH}"
 log_info "   - 环境: ${NODE_ENV}"
 log_info "   - 工作目录: $(pwd)"
+log_info "   - 日志: 通过API发送到后端统一管理"
 
 # 创建健康检查端点（Pages Router格式，与UI前端保持一致）
 log_info "📋 创建PPT前端健康检查配置..."

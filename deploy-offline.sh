@@ -73,6 +73,11 @@ show_help() {
     echo "  logs-ui-front    - 查看UI前端日志"
     echo "  logs-ppt-front   - 查看PPT前端日志"
     echo ""
+    echo "Log系统管理:"
+    echo "  log-status       - 切换到状态模式（只记录基本信息，生产推荐）"
+    echo "  log-full         - 切换到完整模式（记录所有内容，调试用）"
+    echo "  log-show         - 显示当前log模式"
+    echo ""
     echo "选项:"
     echo "  --no-ppt         - 不启动PPT助手（跳过PPT服务）"
     echo ""
@@ -83,6 +88,8 @@ show_help() {
     echo "  $0 dev --no-ppt      # 开发模式，不包含PPT助手"
     echo "  $0 start-ppt-front   # 仅启动PPT前端"
     echo "  $0 logs-ppt-front    # 查看PPT前端日志"
+    echo "  $0 log-status        # 切换到状态log模式"
+    echo "  $0 log-full          # 切换到完整log模式"
     echo "  $0 stop              # 停止所有服务"
     echo ""
     echo "配置说明:"
@@ -99,6 +106,68 @@ show_help() {
     echo "环境变量控制:"
     echo "  ENABLE_PPT_SERVICE=true   # 启用PPT助手服务（默认）"
     echo "  ENABLE_PPT_SERVICE=false  # 禁用PPT助手服务"
+    echo "  LOG_MODE=status           # 状态log模式（默认）"
+    echo "  LOG_MODE=full             # 完整log模式"
+}
+
+# 显示当前log模式
+show_log_mode() {
+    if [ -f .env ]; then
+        if grep -q "LOG_MODE=full" .env; then
+            log_info "📊 当前log模式: 完整模式 (记录所有内容)"
+            log_info "   - 记录请求/响应的详细内容"
+            log_info "   - 包括LLM完整对话、流式响应等"
+            log_info "   - 适合调试和问题排查"
+        else
+            log_info "📊 当前log模式: 状态模式 (只记录状态信息)"
+            log_info "   - 只记录请求/响应的基本状态信息"
+            log_info "   - 磁盘占用小，性能影响最小"
+            log_info "   - 适合生产环境使用"
+        fi
+    else
+        log_warning ".env文件不存在，使用默认状态模式"
+    fi
+}
+
+# 切换到状态log模式
+switch_to_status_log() {
+    log_info "🔄 切换到状态log模式..."
+
+    if [ ! -f .env ]; then
+        log_error ".env文件不存在"
+        exit 1
+    fi
+
+    # 修改.env文件
+    sed -i.bak 's/LOG_MODE=full/LOG_MODE=status/g' .env
+
+    log_success "✅ 已切换到状态log模式"
+    log_info "📊 状态模式特点:"
+    log_info "   - 只记录请求/响应的基本状态信息"
+    log_info "   - 磁盘占用小，性能影响最小"
+    log_info "   - 适合生产环境使用"
+    log_warning "⚠️  需要重启服务才能生效: $0 restart"
+}
+
+# 切换到完整log模式
+switch_to_full_log() {
+    log_info "🔄 切换到完整log模式..."
+
+    if [ ! -f .env ]; then
+        log_error ".env文件不存在"
+        exit 1
+    fi
+
+    # 修改.env文件
+    sed -i.bak 's/LOG_MODE=status/LOG_MODE=full/g' .env
+
+    log_success "✅ 已切换到完整log模式"
+    log_info "📊 完整模式特点:"
+    log_info "   - 记录所有请求/响应的详细内容"
+    log_info "   - 包括LLM完整对话、流式响应等"
+    log_info "   - 适合调试和问题排查"
+    log_warning "⚠️  磁盘占用较大，建议调试完成后切回状态模式"
+    log_warning "⚠️  需要重启服务才能生效: $0 restart"
 }
 
 # 检查Docker是否可用
@@ -159,6 +228,7 @@ start_backend() {
         -p ${BACKEND_PORT}:${BACKEND_PORT} \
         -p ${MONGODB_PORT}:${MONGODB_PORT} \
         -e SERVICE_MODE=backend \
+        -e NODE_ENV=${NODE_ENV:-development} \
         -e MONGODB_URI=${MONGODB_URI:-mongodb://localhost:${MONGODB_PORT}/joinai-vibe-coding} \
         -e HOST=${BACKEND_HOST:-0.0.0.0} \
         -e PORT=${BACKEND_PORT} \
@@ -192,6 +262,10 @@ start_ui_frontend() {
         -e NEXT_PUBLIC_API_URL=http://localhost:${BACKEND_PORT}/agentV2/general-agent/vibe-coding/backend \
         -e NEXT_PUBLIC_BASE_PATH=/agentV2/general-agent/vibe-coding \
         -e NEXT_TELEMETRY_DISABLED=${NEXT_TELEMETRY_DISABLED:-1} \
+        -e NEXT_PUBLIC_LOG_MODE=${NEXT_PUBLIC_LOG_MODE:-full} \
+        -e NEXT_PUBLIC_LOG_LEVEL=${NEXT_PUBLIC_LOG_LEVEL:-2} \
+        -e NEXT_PUBLIC_ENABLE_CONTENT_LOG=${NEXT_PUBLIC_ENABLE_CONTENT_LOG:-true} \
+        -e NEXT_PUBLIC_LOG_ENABLED=${NEXT_PUBLIC_LOG_ENABLED:-true} \
         -v $(pwd)/ui-front:/app \
         -v $(pwd)/shared/public:/app/public:ro \
         -v $(pwd)/shared/types:/app/types:ro \
@@ -231,6 +305,10 @@ start_ppt_frontend() {
         -e NEXT_PUBLIC_PPT_SERVICE_URL=http://localhost:${PPT_FRONTEND_PORT:-3011} \
         -e NEXT_PUBLIC_PPT_BASE_PATH=${NEXT_PUBLIC_PPT_BASE_PATH:-/agentV2/general-agent/ppt} \
         -e NEXT_TELEMETRY_DISABLED=${NEXT_TELEMETRY_DISABLED:-1} \
+        -e NEXT_PUBLIC_LOG_MODE=${NEXT_PUBLIC_LOG_MODE:-full} \
+        -e NEXT_PUBLIC_LOG_LEVEL=${NEXT_PUBLIC_LOG_LEVEL:-2} \
+        -e NEXT_PUBLIC_ENABLE_CONTENT_LOG=${NEXT_PUBLIC_ENABLE_CONTENT_LOG:-true} \
+        -e NEXT_PUBLIC_LOG_ENABLED=${NEXT_PUBLIC_LOG_ENABLED:-true} \
         -v $(pwd)/ppt-front:/app \
         -v /app/node_modules \
         -v $(pwd)/shared/public:/app/public:ro \
@@ -703,6 +781,15 @@ case "${1:-help}" in
     "logs-ppt")
         log_warning "命令 'logs-ppt' 已更名为 'logs-ppt-front'，请使用新命令"
         show_ppt_logs
+        ;;
+    "log-status")
+        switch_to_status_log
+        ;;
+    "log-full")
+        switch_to_full_log
+        ;;
+    "log-show")
+        show_log_mode
         ;;
     "help"|*)
         show_help

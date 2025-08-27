@@ -3,8 +3,12 @@
 """
 import time
 import logging
+import json
+import os
+import uuid
+from datetime import datetime
 from fastapi import Request, HTTPException
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 
 # 配置日志
@@ -46,19 +50,4 @@ class ErrorHandlingMiddleware(BaseHTTPMiddleware):
             )
 
 
-class LoggingMiddleware(BaseHTTPMiddleware):
-    """请求日志中间件"""
-    
-    async def dispatch(self, request: Request, call_next):
-        start_time = time.time()
-        
-        # 记录请求
-        logger.info(f"Request: {request.method} {request.url}")
-        
-        response = await call_next(request)
-        
-        # 记录响应时间
-        process_time = time.time() - start_time
-        logger.info(f"Response: {response.status_code} - {process_time:.3f}s")
-        
-        return response
+# LoggingMiddleware已移除 - 使用AsyncLogger系统替代

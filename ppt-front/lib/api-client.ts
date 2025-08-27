@@ -3,6 +3,7 @@
  * v4.0.0 无认证会话管理版本
  */
 import axios, { AxiosInstance, AxiosResponse } from 'axios';
+import logger from './logger';
 
 // API基础URL - 支持前后端分离部署
 // 优先使用环境变量，如果未设置则使用默认的相对路径
@@ -80,11 +81,32 @@ class APIClient {
       },
     });
 
-    // 请求拦截器 - 确保会话ID
+    // 请求拦截器 - 确保会话ID + Log记录
     this.client.interceptors.request.use(
       (config) => {
         // 确保每个请求都有会话ID
         config.headers['X-Session-ID'] = this.sessionId;
+
+        // 生成请求ID用于追踪
+        const requestId = `req_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+        config.headers['X-Request-ID'] = requestId;
+
+        // 记录请求状态
+        logger.logRequestStatus(
+          config.url || '',
+          config.method?.toUpperCase() || 'GET',
+          this.sessionId,
+          requestId
+        );
+
+        // 记录请求内容（如果启用）
+        if (config.data) {
+          logger.logRequestContent(config.data, this.sessionId, requestId);
+        }
+
+        // 保存请求开始时间（使用类型断言避免TypeScript错误）
+        (config as any).metadata = { startTime: Date.now(), requestId };
+
         return config;
       },
       (error) => {
@@ -92,10 +114,54 @@ class APIClient {
       }
     );
 
-    // 响应拦截器 - 处理错误
+    // 响应拦截器 - 处理错误 + Log记录
     this.client.interceptors.response.use(
-      (response) => response,
+      (response) => {
+        // 记录响应状态
+        const config = response.config as any;
+        if (config.metadata) {
+          const duration = Date.now() - config.metadata.startTime;
+          const contentLength = JSON.stringify(response.data).length;
+
+          logger.logResponseStatus(
+            config.url || '',
+            response.status,
+            duration,
+            contentLength,
+            this.sessionId,
+            config.metadata.requestId
+          );
+
+          // 记录响应内容（如果启用）
+          if (response.data) {
+            logger.logResponseContent(
+              response.data,
+              this.sessionId,
+              config.metadata.requestId,
+              config.url || '',
+              response.status
+            );
+          }
+        }
+
+        return response;
+      },
       (error) => {
+        // 记录错误响应状态
+        const config = error.config as any;
+        if (config?.metadata) {
+          const duration = Date.now() - config.metadata.startTime;
+
+          logger.logResponseStatus(
+            config.url || '',
+            error.response?.status || 0,
+            duration,
+            0,
+            this.sessionId,
+            config.metadata.requestId
+          );
+        }
+
         // v4.0.0: 无认证架构，移除401处理
         console.error('API请求错误:', error.response?.data || error.message);
         return Promise.reject(error);

@@ -12,6 +12,7 @@ import logging
 logger = logging.getLogger(__name__)
 
 # --- 配置 ---
+# BASE_URL = "http://10.246.162.200:9050/html2pptx/convert-from-string-file" # 哈池网关地址，哈池生产内网用这个URL
 BASE_URL = "http://172.16.251.142:9050/html2pptx/convert-from-string-file"  # 确保这与您启动服务的主机和端口匹配
 TIMEOUT_SECONDS = 60 # 有些转换可能耗时较长
 appid = "mcptools"  # use your appid

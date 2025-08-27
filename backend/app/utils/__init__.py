@@ -1,18 +1,18 @@
 """
-工具函数
+Utils package for JoinAI Vibe Coding backend
 """
 from typing import List, Tuple
-from .prompts import SEARCH_START, DIVIDER, REPLACE_END
+from ..prompts import SEARCH_START, DIVIDER, REPLACE_END
 
 
 def apply_replacements(chunk: str, original_html: str) -> Tuple[str, List[List[int]]]:
     """
     应用搜索替换块到原始HTML
-    
+
     Args:
         chunk: AI返回的包含搜索替换块的内容
         original_html: 原始HTML代码
-        
+
     Returns:
         Tuple[str, List[List[int]]]: (更新后的HTML, 更新的行号列表)
     """
@@ -58,15 +58,15 @@ def apply_replacements(chunk: str, original_html: str) -> Tuple[str, List[List[i
 def get_provider_config(model_value: str = "deepseek-chat") -> dict:
     """
     根据模型名称获取provider配置
-    
+
     Args:
         model_value: 模型名称
-        
+
     Returns:
         dict: provider配置
     """
     import os
-    
+
     # 模型配置映射
     models = {
         "deepseek-chat": {
@@ -88,11 +88,11 @@ def get_provider_config(model_value: str = "deepseek-chat") -> dict:
             "api_key": os.getenv("QWEN_CODER_API_KEY", ""),
         }
     }
-    
+
     config = models.get(model_value)
     if not config:
         # 使用默认配置
         print(f"Model {model_value} not found, using default deepseek")
         config = models["deepseek-chat"]
-    
+
     return config

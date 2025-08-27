@@ -5,6 +5,7 @@
  */
 
 import { parseProgressiveOutline, PartialOutline, ProgressiveParseResult } from "./progressive-parser";
+import pptLogger from "./logger";
 
 // PPT API基础URL - 参考主UI前端的模式
 // 优先使用环境变量，如果未设置则使用默认的相对路径
@@ -64,6 +65,19 @@ export class PPTApiClient {
   }
 
   /**
+   * 获取会话ID
+   */
+  private getSessionId(): string {
+    if (typeof window === 'undefined') return '';
+    let sessionId = localStorage.getItem('joinai_session_id');
+    if (!sessionId) {
+      sessionId = 'session_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+      localStorage.setItem('joinai_session_id', sessionId);
+    }
+    return sessionId;
+  }
+
+  /**
    * 1. 文件上传接口
    * POST /upload
    */
@@ -96,6 +110,17 @@ export class PPTApiClient {
     onChunk?: (data: PPTProgressiveStreamData) => void,
     signal?: AbortSignal
   ): Promise<string> {
+    const sessionId = this.getSessionId();
+    const requestId = `req_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    const startTime = Date.now();
+
+    // 记录请求状态
+    pptLogger.logRequestStatus('/generate_outline', 'POST', sessionId, requestId);
+
+    // 记录请求内容
+    const requestData = { session_dir: sessionDir, model, prompt };
+    pptLogger.logRequestContent(requestData, sessionId, requestId);
+
     const formData = new FormData();
     formData.append('session_dir', sessionDir);
     formData.append('model', model); // CHANGE: Use the provided model
@@ -107,11 +132,23 @@ export class PPTApiClient {
       signal,
     });
 
+    // 记录响应状态
+    const duration = Date.now() - startTime;
+    pptLogger.logResponseStatus(
+      '/generate_outline',
+      response.status,
+      duration,
+      0, // 流式响应，暂时设为0
+      sessionId,
+      requestId
+    );
+
     if (!response.ok) {
       throw new Error(`生成大纲失败: ${response.statusText}`);
     }
 
-    return this.handleProgressiveStreamResponse(response, onChunk);
+    const result = await this.handleProgressiveStreamResponse(response, onChunk, sessionId, requestId);
+    return result;
   }
 
   /**
@@ -125,22 +162,45 @@ export class PPTApiClient {
     onChunk?: (data: PPTStreamData) => void,
     signal?: AbortSignal
   ): Promise<string> {
+    const sessionId = this.getSessionId();
+    const requestId = `req_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    const startTime = Date.now();
+
+    // 记录请求状态
+    pptLogger.logRequestStatus('/generate_ppt', 'POST', sessionId, requestId);
+
+    // 记录请求内容
+    const requestData = { session_dir: sessionDir, model, prompt };
+    pptLogger.logRequestContent(requestData, sessionId, requestId);
+
     const formData = new FormData();
     formData.append('session_dir', sessionDir);
     formData.append('model', model); // CHANGE: Use the provided model
     formData.append('prompt', prompt);
-    
+
     const response = await fetch(`${this.baseUrl}/generate_ppt`, {
       method: 'POST',
       body: formData,
       signal,
     });
 
+    // 记录响应状态
+    const duration = Date.now() - startTime;
+    pptLogger.logResponseStatus(
+      '/generate_ppt',
+      response.status,
+      duration,
+      0, // 流式响应，暂时设为0
+      sessionId,
+      requestId
+    );
+
     if (!response.ok) {
       throw new Error(`生成PPT失败: ${response.statusText}`);
     }
 
-    return this.handleStreamResponse(response, onChunk);
+    const result = await this.handleStreamResponse(response, onChunk, sessionId, requestId);
+    return result;
   }
    /**
    * 3. 修改PPT大纲接口 (新增)
@@ -208,7 +268,9 @@ export class PPTApiClient {
    */
   private async handleStreamResponse(
     response: Response,
-    onChunk?: (data: PPTStreamData) => void
+    onChunk?: (data: PPTStreamData) => void,
+    sessionId?: string,
+    requestId?: string
   ): Promise<string> {
     const reader = response.body?.getReader();
     if (!reader) {
@@ -257,6 +319,10 @@ export class PPTApiClient {
 
               // 检查是否完成
               if (data.done) {
+                // 记录完整的PPT HTML响应
+                if (sessionId && requestId && fullContent) {
+                  pptLogger.logPPTHTMLResponse(fullContent, sessionId, requestId);
+                }
                 return fullContent;
               }
             } catch (e) {
@@ -277,7 +343,9 @@ export class PPTApiClient {
    */
   private async handleProgressiveStreamResponse(
     response: Response,
-    onChunk?: (data: PPTProgressiveStreamData) => void
+    onChunk?: (data: PPTProgressiveStreamData) => void,
+    sessionId?: string,
+    requestId?: string
   ): Promise<string> {
     const reader = response.body?.getReader();
     if (!reader) {
@@ -346,6 +414,16 @@ export class PPTApiClient {
 
               // 检查是否完成
               if (data.done) {
+                // 记录完整的大纲JSON响应
+                if (sessionId && requestId && fullContent) {
+                  try {
+                    const outlineJSON = JSON.parse(fullContent);
+                    pptLogger.logOutlineResponse(outlineJSON, sessionId, requestId);
+                  } catch (e) {
+                    // 如果不是有效JSON，记录原始内容
+                    pptLogger.logRequestContent(fullContent, sessionId, requestId);
+                  }
+                }
                 return fullContent;
               }
             } catch (e) {
