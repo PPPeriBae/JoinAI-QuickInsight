@@ -306,14 +306,18 @@ tr:nth-child(even) {
 
 // 获取基础URL用于iframe中的资源加载
 const getBaseUrl = () => {
+  // PPT前端使用不同的basePath
   const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '/agentV2/general-agent/ppt';
 
   if (typeof window === 'undefined') {
+    // 服务端：使用环境变量或默认值
     const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3011';
+    // 从API URL中提取origin部分
     const origin = baseUrl.replace(/\/agentV2\/.*$/, '') || 'http://localhost:3011';
     return `${origin}${basePath}/`;
   }
 
+  // 客户端：使用window.location
   return `${window.location.origin}${basePath}/`;
 };
 
@@ -428,6 +432,7 @@ const processHtmlForIframe = (html: string, baseUrl: string): string => {
 </html>`;
 };
 
+// 这个简单的HTML字符串将在服务器端和客户端首次渲染时使用，以保证一致性。
 const EMPTY_IFRAME_CONTENT = `<!DOCTYPE html><html><head></head><body></body></html>`;
 
 export const Preview = ({
@@ -462,10 +467,13 @@ export const Preview = ({
   const [isMounted, setIsMounted] = useState(false);
   const [blobUrl, setBlobUrl] = useState<string>('');
   const [isDownloading, setIsDownloading] = useState(false);
+
+  // 使用useState和useEffect确保baseUrl只在客户端设置，避免hydration mismatch
   const [baseUrl, setBaseUrl] = useState('');
   const [isClient, setIsClient] = useState(false);
 
   useEffect(() => {
+    // 只在客户端执行
     setIsClient(true);
     const url = getBaseUrl();
     setBaseUrl(url);
@@ -488,6 +496,18 @@ export const Preview = ({
   useEffect(() => {
     setIsMounted(true);
   }, []);
+
+  // 🔍 调试: 监控sessionDir和pptStatus的变化
+  // useEffect(() => {
+  //   console.log('🔍 Preview组件状态更新:', {
+  //     sessionDir,
+  //     pptStatus,
+  //     hasSessionDir: !!sessionDir,
+  //     isStatusDone: pptStatus === 'done',
+  //     downloadEnabled: !!(sessionDir && pptStatus === 'done'),
+  //     timestamp: new Date().toLocaleTimeString()
+  //   });
+  // }, [sessionDir, pptStatus]);
 
   const [hoveredElement, setHoveredElement] = useState<HTMLElement | null>(null);
   const [isEditMode, setIsEditMode] = useState(false);
@@ -516,7 +536,7 @@ export const Preview = ({
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `presentation-${sessionDir.split('/').pop()}.pptx`;
+      a.download = `presentation-${sessionDir}.pptx`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -539,14 +559,26 @@ export const Preview = ({
     if (!iframeDoc) return;
 
     const performScroll = () => {
-      const targetHeight = Math.max(iframeDoc.documentElement.scrollHeight, iframeDoc.body.scrollHeight);
-      iframeWindow?.scrollTo({ top: targetHeight, behavior: "smooth" });
+      const docEl = iframeDoc.documentElement as HTMLElement | null;
+      const bodyEl = iframeDoc.body as HTMLElement | null;
+      const targetHeight = Math.max(
+        docEl?.scrollHeight || 0,
+        bodyEl?.scrollHeight || 0
+      );
+      
+      // 直接设置scrollTop，确保瞬时滚动
+      if (docEl) docEl.scrollTop = targetHeight;
+      if (bodyEl) (bodyEl as any).scrollTop = targetHeight;
+      
+      // 同时使用scrollTo作为备选方案，但不使用动画
+      try { 
+        iframeWindow?.scrollTo({ top: targetHeight, behavior: "auto" }); 
+      } catch {}
     };
 
-    requestAnimationFrame(() => {
-      performScroll();
-      setTimeout(performScroll, 100);
-    });
+    // 立即执行一次，然后等待下一帧再执行一次确保生效
+    performScroll();
+    requestAnimationFrame(performScroll);
   };
 
   const handleRefreshIframe = () => {
@@ -559,6 +591,17 @@ export const Preview = ({
     } catch (e) {
       lastScrollTop.current = 0;
     }
+
+    const restoreScroll = () => {
+        setTimeout(() => {
+            if (iframeRef.current?.contentWindow) {
+                try {
+                    iframeRef.current.contentWindow.scrollTo(0, lastScrollTop.current);
+                } catch(e) {/* ignore */}
+            }
+            isManualRefresh.current = false;
+        }, 100);
+    };
 
     if (mode === "ui") {
       if (html && baseUrl) {
@@ -592,16 +635,17 @@ export const Preview = ({
     
     const iframe = iframeRef.current;
     const iframeDoc = iframe.contentDocument || iframe.contentWindow?.document;
+
     if (!iframeDoc) return;
 
     // 清除之前的编辑状态
     const existingEditableElements = iframeDoc.querySelectorAll('[data-editable]');
     existingEditableElements.forEach((element: Element) => {
-      const el = element as HTMLElement;
-      el.removeAttribute('contenteditable');
-      el.removeAttribute('data-editable');
+        const el = element as HTMLElement;
+        el.removeAttribute('contenteditable');
+        el.removeAttribute('data-editable');
       el.classList.remove('editable-element', 'editable-selected');
-      el.style.outline = '';
+        el.style.outline = '';
       el.style.minHeight = '';
       el.style.padding = '';
       el.style.borderRadius = '';
@@ -632,7 +676,7 @@ export const Preview = ({
 
         // 悬停效果
         el.addEventListener('mouseenter', () => {
-          if (isEditMode && mode === "ppt") {
+            if (isEditMode && mode === "ppt") {
             el.style.backgroundColor = 'rgba(59, 130, 246, 0.1)';
             el.style.border = '1px dashed rgba(59, 130, 246, 0.5)';
           }
@@ -659,12 +703,12 @@ export const Preview = ({
             }
             
             // 设置新的选择
-            setSelectedElement(el);
+                setSelectedElement(el);
             el.classList.add('editable-selected');
             el.style.backgroundColor = 'rgba(59, 130, 246, 0.2)';
-            el.style.border = '2px solid rgba(59, 130, 246, 0.8)';
+                el.style.border = '2px solid rgba(59, 130, 246, 0.8)';
             
-            // 传递选中元素到AskAI组件
+            // 传递选中元素到AskAI组件（与主项目保持一致）
             if (onClickElement) {
               onClickElement(el);
             }
@@ -672,34 +716,41 @@ export const Preview = ({
             setTimeout(() => {
               el.focus();
             }, 10);
-          }
+            }
         });
 
         // 失去焦点时清除选择
         el.addEventListener('blur', () => {
-          setTimeout(() => {
-            if (!el.contains(iframeDoc.activeElement)) {
+            setTimeout(() => {
+                if (!el.contains(iframeDoc.activeElement)) {
               el.classList.remove('editable-selected');
               el.style.backgroundColor = '';
-              el.style.border = '';
+                    el.style.border = '';
               setSelectedElement(null);
-            }
-          }, 100);
+                }
+            }, 100);
         });
         
         // 键盘快捷键
         el.addEventListener('keydown', (e: KeyboardEvent) => {
           if (isEditMode && mode === "ppt") {
+            // Ctrl+B 加粗
             if (e.ctrlKey && e.key === 'b') {
               e.preventDefault();
               execCommand('bold');
-            } else if (e.ctrlKey && e.key === 'i') {
+            }
+            // Ctrl+I 斜体
+            else if (e.ctrlKey && e.key === 'i') {
               e.preventDefault();
               execCommand('italic');
-            } else if (e.ctrlKey && e.key === 'u') {
+            }
+            // Ctrl+U 下划线
+            else if (e.ctrlKey && e.key === 'u') {
               e.preventDefault();
               execCommand('underline');
-            } else if (e.ctrlKey && e.key === 'z') {
+            }
+            // Ctrl+Z 撤销
+            else if (e.ctrlKey && e.key === 'z') {
               e.preventDefault();
               execCommand('undo');
             }
@@ -722,16 +773,16 @@ export const Preview = ({
 
     // 选择变化监听
     iframeDoc.addEventListener('selectionchange', () => {
-      const sel = iframeDoc.getSelection();
-      if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
-        setSelectionRange(sel.getRangeAt(0).cloneRange());
-      } else {
-        setSelectionRange(null);
-      }
+        const sel = iframeDoc.getSelection();
+        if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
+            setSelectionRange(sel.getRangeAt(0).cloneRange());
+        } else {
+            setSelectionRange(null);
+        }
     });
   };
 
-  // 富文本操作
+  // 富文本操作 (PPT模式)
   const execCommand = (command: string, value?: string) => {
     if (!iframeRef?.current || mode !== "ppt") return;
     const iframe = iframeRef.current;
@@ -741,8 +792,8 @@ export const Preview = ({
 
     const sel = iframeWin.getSelection();
     if (selectionRange && sel) {
-      sel.removeAllRanges();
-      sel.addRange(selectionRange);
+        sel.removeAllRanges();
+        sel.addRange(selectionRange);
     }
 
     iframeWin.document.execCommand(command, false, value);
@@ -754,20 +805,23 @@ export const Preview = ({
     }
   };
   
-  // UI模式事件监听
+  // add event listener to the iframe to track hovered elements (UI模式)
   const handleMouseOver = (event: MouseEvent) => {
     if (iframeRef?.current) {
       const iframeDocument = iframeRef.current.contentDocument;
       if (iframeDocument) {
-        const targetElement = event.target as HTMLElement;
-        if (hoveredElement !== targetElement && targetElement !== iframeDocument.body) {
-          setHoveredElement(targetElement);
+      const targetElement = event.target as HTMLElement;
+        if (
+          hoveredElement !== targetElement &&
+          targetElement !== iframeDocument.body
+        ) {
+        setHoveredElement(targetElement);
           targetElement.classList.add("hovered-element");
         } else {
           return setHoveredElement(null);
         }
       }
-    }
+      }
   };
   
   const handleMouseOut = () => {
@@ -778,7 +832,7 @@ export const Preview = ({
     if (iframeRef?.current) {
       const iframeDocument = iframeRef.current.contentDocument;
       if (iframeDocument) {
-        const targetElement = event.target as HTMLElement;
+      const targetElement = event.target as HTMLElement;
         if (targetElement !== iframeDocument.body) {
           onClickElement?.(targetElement);
         }
@@ -786,6 +840,7 @@ export const Preview = ({
     }
   };
   
+  // UI模式的事件监听
   useUpdateEffect(() => {
     const cleanupListeners = () => {
       if (iframeRef?.current?.contentDocument) {
@@ -800,11 +855,12 @@ export const Preview = ({
       const iframeDocument = iframeRef.current.contentDocument;
       if (iframeDocument) {
         cleanupListeners();
+
         if (isEditableModeEnabled) {
           iframeDocument.addEventListener("mouseover", handleMouseOver);
           iframeDocument.addEventListener("mouseout", handleMouseOut);
           iframeDocument.addEventListener("click", handleClick);
-        }
+    }
       }
     }
 
@@ -817,10 +873,11 @@ export const Preview = ({
     }
   }, [isEditMode, mode, iframeRef]);
 
-  // PPT模式下AI生成时自动滚动
+  // PPT模式下AI生成时自动滚动到最新内容
   useEffect(() => {
     if (!isManualRefresh.current && prevHtml.current !== html && isAiWorking) {
-      setTimeout(scrollToBottom, 100);
+      // 立即滚动，无延迟
+      scrollToBottom();
     }
     prevHtml.current = html;
   }, [isAiWorking, html]);
@@ -838,21 +895,23 @@ export const Preview = ({
       
       if (mode === "ppt") {
         setupEditMode();
-        if (isAiWorking) {
-          setTimeout(() => {
-            scrollToBottom();
-          }, 200);
-        } else {
-          iframeDocument.body.scrollIntoView({
-            block: "end",
-            inline: "nearest", 
-            behavior: "smooth",
-          });
-        }
-      } else {
+        // 如果AI正在生成PPT，则自动滚动到最新内容
         if (isAiWorking) {
           scrollToBottom();
         } else {
+          // 非AI生成时，直接滚动到底部，无动画
+          const docEl = iframeDocument.documentElement;
+          const bodyEl = iframeDocument.body;
+          const targetHeight = Math.max(docEl?.scrollHeight || 0, bodyEl?.scrollHeight || 0);
+          if (docEl) docEl.scrollTop = targetHeight;
+          if (bodyEl) (bodyEl as any).scrollTop = targetHeight;
+        }
+      } else {
+        // UI 模式：与 PPT 模式保持一致的滚动策略
+        if (isAiWorking) {
+          scrollToBottom();
+        } else {
+          // 到顶部
           requestAnimationFrame(() => {
             const docEl = iframeDocument.documentElement;
             docEl.scrollTop = 0;
@@ -860,8 +919,9 @@ export const Preview = ({
         }
       }
 
-      // 拦截链接跳转
+      // 拦截所有 <a> 跳转，仅替换 iframe 内右侧 preview 的页面内容为“返回”按钮页
       try {
+        // 若之前已绑定，先移除旧监听，避免重复绑定
         const prevHandler = (iframeWindow as any).__linkClickInterceptor as ((e: MouseEvent) => void) | undefined;
         if (prevHandler) {
           iframeDocument.removeEventListener("click", prevHandler, true);
@@ -873,9 +933,11 @@ export const Preview = ({
           const anchor = (target as HTMLElement).closest("a[href]") as HTMLAnchorElement | null;
           if (!anchor) return;
 
+          // 拦截所有 a 标签的默认跳转
           e.preventDefault();
           e.stopPropagation();
 
+          // 备份当前页面 body 内容与滚动位置
           const previousBodyHTML = iframeDocument.body.innerHTML;
           (iframeWindow as any).__previewBackupBodyHTML = previousBodyHTML;
           const scrollY = Math.max(
@@ -885,6 +947,7 @@ export const Preview = ({
           );
           (iframeWindow as any).__previewBackupScrollTop = scrollY;
 
+          // 将页面替换为仅含“返回”按钮的简易界面（不创建全局遮罩，不影响外部 UI）
           iframeDocument.body.innerHTML = "";
 
           const container = iframeDocument.createElement("div");
@@ -895,6 +958,7 @@ export const Preview = ({
           container.style.background = "#f9fafb";
           container.style.padding = "24px";
 
+          // 居中卡片
           const card = iframeDocument.createElement("div");
           card.style.width = "50%";
           card.style.maxWidth = "720px";
@@ -908,6 +972,7 @@ export const Preview = ({
           card.style.flexDirection = "column";
           card.style.gap = "16px";
 
+          // 提示文案
           const message = iframeDocument.createElement("div");
           message.textContent = "主页面已生成完毕。目前系统暂不支持嵌套页面生成功能，如需实现页面跳转，请通过编辑超链接方式手动设置。";
           message.style.fontSize = "16px";
@@ -915,6 +980,7 @@ export const Preview = ({
           message.style.color = "#111827";
           message.style.fontWeight = "600";
 
+          // 底部操作区
           const actions = iframeDocument.createElement("div");
           actions.style.display = "flex";
           actions.style.justifyContent = "flex-end";
@@ -947,9 +1013,10 @@ export const Preview = ({
         iframeDocument.addEventListener("click", handleLinkClick, true);
         (iframeWindow as any).__linkClickInterceptor = handleLinkClick;
       } catch (err) {
-        // 安静失败
+        // 安静失败，避免影响其他逻辑
       }
       
+      // 如果是手动刷新，恢复滚动位置
       if (isManualRefresh.current) {
         try { 
           iframeWindow.scrollTo(0, lastScrollTop.current); 
@@ -997,7 +1064,7 @@ export const Preview = ({
             const slideWidth = 1280;
             const slideHeight = 720;
             const originalMarginBottom = 40;
-            
+
             // 左侧留10px边距，右侧不限制
             const availableWidth = containerWidth - 10;
             const scale = Math.min(availableWidth / slideWidth, 1);
@@ -1014,14 +1081,15 @@ export const Preview = ({
               slide.style.marginBottom = (originalMarginBottom * scale) + 'px';
             });
 
+            // 确保容器也完全适配
             const container = document.querySelector('.ppt-container');
             if (container) {
               container.style.width = '100%';
               container.style.maxWidth = '100%';
               container.style.overflowX = 'hidden';
               container.style.alignItems = 'flex-start'; /* 确保左对齐 */
-            }
-            
+          }
+
             // 设置body的最小宽度，确保内容不被压缩
             const scaledSlideWidth = slideWidth * scale;
             document.body.style.minWidth = (scaledSlideWidth + 10) + 'px'; /* 加上左边距 */
@@ -1066,12 +1134,15 @@ export const Preview = ({
     return processHtmlForIframe('', baseUrl);
   }, [isMounted, mode, html, blobUrl, isClient, baseUrl]);
 
+  
+
   return (
     <div
       ref={ref}
       className={classNames(
         "w-full border-l border-border h-full relative z-0 flex items-center justify-center",
         isMounted && {
+          // 为 UI 和 PPT 模式添加内边距（与主项目保持一致）
           "lg:p-4": currentTab !== "preview" && (mode === "ui" || mode === "ppt"),
           "max-lg:h-0": currentTab === "chat",
           "max-lg:h-full": currentTab === "preview",
@@ -1126,8 +1197,10 @@ export const Preview = ({
           isMounted && {
             "pointer-events-none": isResizing || isAiWorking,
             "cursor-text": mode === "ppt" && isEditMode && !isResizing && !isAiWorking,
+            // 移动设备样式（UI 和 PPT 模式通用）
             "lg:max-w-md lg:mx-auto lg:!rounded-[42px] lg:border-[8px] lg:border-border lg:shadow-2xl lg:h-[80dvh] lg:max-h-[996px]":
               device === "mobile" && (mode === "ui" || mode === "ppt"),
+            // 桌面设备样式（UI 和 PPT 模式通用）
             "lg:border-[8px] lg:border-border lg:shadow-2xl lg:rounded-[24px]":
               currentTab !== "preview" && device === "desktop" && (mode === "ui" || mode === "ppt"),
           }
@@ -1175,6 +1248,14 @@ export const Preview = ({
                 : "bg-gray-50 border-gray-300 text-gray-400 cursor-not-allowed dark:bg-gray-950 dark:border-gray-700 dark:text-gray-500"
             )}
             onClick={sessionDir && pptStatus === 'done' ? downloadPPT : () => {
+              // 🔍 调试日志：检查下载按钮不可用的原因
+              console.log('⚠️ 下载按钮不可用，状态检查:', {
+                sessionDir,
+                pptStatus,
+                hasSessionDir: !!sessionDir,
+                isStatusDone: pptStatus === 'done',
+                downloadEnabled: !!(sessionDir && pptStatus === 'done')
+              });
               if (!sessionDir) {
                 toast.warning('请先生成PPT');
               } else if (pptStatus !== 'done') {
@@ -1187,6 +1268,7 @@ export const Preview = ({
               pptStatus !== 'done' ? "请等待PPT生成完成" : 
               "下载PPT"
             }
+            
           >
             <TbDownload />
             {isDownloading ? '下载中...' : '下载'}
