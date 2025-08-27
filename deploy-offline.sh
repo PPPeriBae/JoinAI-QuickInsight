@@ -227,10 +227,10 @@ start_backend() {
         --network ${NETWORK_NAME} \
         -p ${BACKEND_PORT}:${BACKEND_PORT} \
         -p ${MONGODB_PORT}:${MONGODB_PORT} \
+        --env-file .env \
         -e SERVICE_MODE=backend \
         -e NODE_ENV=${NODE_ENV:-development} \
         -e PORT=${BACKEND_PORT} \
-        --env-file .env \
         -v $(pwd)/backend:/app/backend \
         -v $(pwd)/data/db:/data/db \
         -v $(pwd)/data/logs:/app/logs \
@@ -253,6 +253,7 @@ start_ui_frontend() {
         --name ${UI_FRONTEND_CONTAINER} \
         --network ${NETWORK_NAME} \
         -p ${FRONTEND_PORT}:${FRONTEND_PORT} \
+        --env-file .env \
         -e SERVICE_MODE=frontend \
         -e NODE_ENV=${NODE_ENV:-production} \
         -e PORT=${FRONTEND_PORT} \
@@ -287,6 +288,7 @@ start_ppt_frontend() {
         --name ${PPT_FRONTEND_CONTAINER} \
         --network ${NETWORK_NAME} \
         -p ${PPT_FRONTEND_PORT:-3011}:${PPT_FRONTEND_PORT:-3011} \
+        --env-file .env \
         -e SERVICE_MODE=ppt-frontend \
         -e NODE_ENV=${NODE_ENV:-production} \
         -e PORT=${PPT_FRONTEND_PORT:-3011} \
@@ -299,6 +301,10 @@ start_ppt_frontend() {
         -v joinai-ppt-frontend-cache:/app/.next \
         --restart unless-stopped \
         ${IMAGE_NAME}:${IMAGE_TAG}
+
+    # 修复挂载脚本的执行权限
+    sleep 2
+    docker exec ${PPT_FRONTEND_CONTAINER} chmod +x /usr/local/bin/joinai/start-ppt-frontend.sh 2>/dev/null || true
 
     log_success "PPT助手前端服务启动完成 - 端口: ${PPT_FRONTEND_PORT:-3011}"
     return 0
