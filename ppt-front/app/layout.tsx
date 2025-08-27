@@ -1,14 +1,11 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import "./globals.css";
-import { Inter } from "next/font/google";
 import AppContext from "@/components/contexts/app-context";
 import TanstackProvider from "@/components/providers/tanstack-query-provider";
 import { Toaster } from "@/components/ui/sonner";
 import MY_TOKEN_KEY from "@/lib/get-cookie-name";
 import { apiServer } from "@/lib/api";
-
-const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: "聚智氛围编程 | PPT助手",
@@ -57,7 +54,7 @@ export default async function RootLayout({
   const data = await getMe();
   return (
     <html lang="zh-CN">
-      <body className={inter.className}>
+      <body className="font-sans antialiased">
         <TanstackProvider>
           <AppContext me={data}>
             {children}

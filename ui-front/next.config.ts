@@ -13,6 +13,8 @@ const nextConfig: NextConfig = {
   },
   // 支持独立输出，用于Docker部署
   output: 'standalone',
+  // 禁用Google Fonts优化，避免网络依赖
+  optimizeFonts: false,
   webpack(config, options) {
     const { isServer } = options;
     config.module.rules.push({
