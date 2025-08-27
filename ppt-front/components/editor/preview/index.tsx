@@ -314,7 +314,7 @@ tr:nth-child(even) {
 // 获取基础URL用于iframe中的资源加载
 const getBaseUrl = () => {
   // PPT前端使用不同的basePath
-  const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '/agentV2/general-agent/ppt';
+  const basePath = process.env.NEXT_PUBLIC_PPT_BASE_PATH || '/agentV2/general-agent/ppt';
 
   if (typeof window === 'undefined') {
     // 服务端：使用环境变量或默认值

@@ -3,13 +3,16 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 
 // 版本信息数据
 const VERSION_INFO = {
-  version: "v2.1.3",
-  buildDate: "2024-01-15",
-  content: `🤖 多AI模型支持 - DeepSeek V3、Qwen3 Coder等主流模型
-    🎨 双模式生成 - 支持UI界面和PPT演示文稿生成
-    ⚡ 流式响应 - 实时显示AI生成过程
-    🔄 增量编辑 - 支持对现有代码进行局部修改`,
-  upcoming: `💥 PPT 助手即将发布！`,
+  version: "v1.0.0",
+  buildDate: "2025-08-28",
+  content: `🎉 聚智PPT助手正式上线！！！
+    ✅ 任意文档生成大纲
+    ✅ 大纲生成移动样式PPT，前端渲染预览
+    ✅ 在线简单编辑
+    ✅ 无损HTML2PPT转换，下载至本地文件`,
+  upcoming: `💥 带图片生成 
+    💥 复杂编辑功能
+    💥 更多样式支持`,
 };
 
 export function VersionInfo() {
@@ -32,7 +35,7 @@ export function VersionInfo() {
             </div>
           </div>
           <div>
-            <div className="font-medium mb-1">即将上线：</div>
+            <div className="font-medium mb-1">敬请期待：</div>
             <div className="text-xs leading-relaxed whitespace-pre-line pl-5">
               {VERSION_INFO.upcoming}
             </div>
