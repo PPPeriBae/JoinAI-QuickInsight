@@ -11,6 +11,7 @@ import shutil
 from pathlib import Path
 from typing import Optional
 from jinja2 import Template
+import asyncio
 
 from fastapi import APIRouter, HTTPException, File, UploadFile, Form
 from fastapi.responses import StreamingResponse, FileResponse
@@ -19,6 +20,7 @@ from .juzhi_llm_api import create_openai_client
 from .PPT.file_utils import extract_text_and_images
 from .PPT.prompt_utils import get_prompt
 from .PPT.juzhi_html2pptx import html2pptx
+from .PPT.html_validator import validate_html_content
 
 from app.database import get_database
 from app.services.stats_service import StatsService
@@ -172,7 +174,7 @@ async def generate_outline(session_dir: str = Form(...),
                             messages=messages,
                             stream=True,
                             temperature=0.3,
-                            max_tokens=16384,  # 设置为16K，充分利用DeepSeek V3的token限制
+                            # max_tokens=16384,  # 设置为16K，充分利用DeepSeek V3的token限制
                         )
                         
                         logger.info(f"[PPT-OUTLINE] Stream created, starting to yield data")
@@ -243,7 +245,6 @@ async def generate_img_desc(session_dir: str,
         return {}
     
     img_desc = {}
-    client = create_openai_client(model)
      
     img_prompt = get_prompt("images")
     for img_file in img_dir.glob("*.png"):
@@ -256,13 +257,14 @@ async def generate_img_desc(session_dir: str,
                     {"role": "system", "content": img_prompt['system']},
                     {"role": "user", "content": user_content}
                 ]
-
+            
+            client = create_openai_client(model)
             response = await client.chat.completions.create(
                 model=model,
                 messages=messages,
                 stream=True,
                 temperature=0.3,
-                max_tokens=16384
+                # max_tokens=16384
             )
 
             full_content = ""
@@ -357,8 +359,6 @@ async def generate_ppt(session_dir: str = Form(...),
             
             outline_pages = outline.get("pages", [])
 
-            client = create_openai_client(model)
-
             for i, page in enumerate(outline_pages):
                 page = f"页码{i+1}\n{page}"
                 logger.info(f"[PPT-GENERATE] Generating PPT page: {page}")
@@ -371,26 +371,44 @@ async def generate_ppt(session_dir: str = Form(...),
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": user_prompt}
                 ]
-
+                
                 # 如果失败重新调用，不超过3次
-                for t in range(3):
+                max_retries = 3
+                for t in range(max_retries):
+                    # 每次调用重新生成鉴权，以免过期
+                    client = create_openai_client(model)
+                    # 每页HTML
+                    page_html = ""
+                   
                     try:
                         response = await client.chat.completions.create(
                             model=model,
                             messages=messages,
                             stream=True,
                             temperature=0.3,
-                            max_tokens=16384
+                            # max_tokens=16384
                         )
                         async for chunk in response:
                             content = chunk.choices[0].delta.content or ""
                             if content:
                                 # 输出SSE格式的数据
-                                sse_data = json.dumps({"content": content})
-                                yield f"data: {sse_data}\n\n"
-                                full_html += content
+                                # sse_data = json.dumps({"content": content})
+                                # yield f"data: {sse_data}\n\n"
+                                # full_html += content
+                                page_html += content
                         
-                        break
+                        # 检查page_html是否合法
+                        is_valid, errors = validate_html_content(page_html)
+                        if is_valid:
+                            full_html += page_html
+                            # 每页输出一次html代码
+                            yield f"data: {json.dumps({'content': page_html})}\n\n"
+                            break
+                        else:
+                            logger.warning(f"[PPT-GENERATE] 生成的HTML不合法: {errors}")
+                            # 重新生成该页HTML
+                            continue
+                            
                     except Exception as e:
                         logger.error(f"[PPT-GENERATE] 大模型调用出错, tried {t+1} time(s): {str(e)}")
                         time.sleep(1)
@@ -445,7 +463,6 @@ async def download_ppt(session_dir: str = Form(...)):
         with open(ppt_html_file_path, "r", encoding="utf-8") as f:
             html_content = f.read()
         # html2pptx是同步函数，在异步环境中需要在线程池中运行
-        import asyncio
         result = await asyncio.get_event_loop().run_in_executor(
             None, html2pptx, html_content, Path(session_dir) / "result.pptx"
         )
