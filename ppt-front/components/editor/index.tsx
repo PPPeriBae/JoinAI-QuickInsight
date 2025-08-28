@@ -76,6 +76,9 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
       // 🔧 修复1: 在重置前保存当前PPT状态到历史记录 - 只有PPT状态为done时才保存
       if (mode === "ppt" && pptStatus === 'done' && (outline.length > 0 || sessionDir)) {
         const currentHistory = [...htmlHistory];
+        // 查找是否已存在相同sessionDir的记录
+        const existingIndex = sessionDir ? currentHistory.findIndex(item => item.sessionDir === sessionDir) : -1;
+  
         const historyItem: HtmlHistory = {
           html: html,
           createdAt: new Date(),
@@ -85,10 +88,17 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
           sessionDir: sessionDir,
           pptStatus: pptStatus,
         };
-        currentHistory.unshift(historyItem);
+        if (existingIndex !== -1) {
+          // 如果找到相同sessionDir的记录，更新该记录
+          currentHistory[existingIndex] = historyItem;
+          toast.info('已更新当前PPT的历史记录');
+        } else {
+          // 如果没有找到相同sessionDir的记录，添加新记录
+          currentHistory.unshift(historyItem);
+          toast.info('已保存当前完成的PPT到历史记录');
+        }
         setHtmlHistory(currentHistory);
         // console.log('💾 已保存重置前的完成状态PPT到历史记录');
-        toast.info('已保存当前完成的PPT到历史记录');
       } else if (mode === "ppt" && pptStatus !== 'done' && (outline.length > 0 || sessionDir || pptStatus !== 'idle')) {
         // console.log('⚠️ PPT未完成，跳过历史记录保存', { pptStatus, outlineLength: outline.length, sessionDir });
         toast.info('PPT未生成，将直接重置页面');

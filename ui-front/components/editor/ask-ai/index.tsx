@@ -112,7 +112,8 @@ export function AskAI({
   const [hasAsked, setHasAsked] = useState(false);
   const [previousPrompt, setPreviousPrompt] = useState("");
   const [provider, setProvider] = useLocalStorage("provider", "auto");
-  const [model, setModel] = useLocalStorage("model", MODELS[0].value);
+  //const [model, setModel] = useLocalStorage("model", MODELS[0].value);
+  const [model, setModel] = useLocalStorage("model", "Qwen3-235B_sort1"); // 默认为Qwen3-235B_sort1模型
   const [openProvider, setOpenProvider] = useState(false);
   const [providerError, setProviderError] = useState("");
   const [openProModal, setOpenProModal] = useState(false);

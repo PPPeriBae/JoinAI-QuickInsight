@@ -272,7 +272,7 @@ export const TreeOutlineEditor: React.FC<TreeOutlineEditorProps> = ({
     // console.log('🚀 添加章节按钮被点击');
     const newNode: TreeNode = {
       id: generateId(),
-      title: '新建章节',
+      title: '新建页面',
       children: [],
       expanded: false, // 新增根节点默认不展开
       level: 1
@@ -304,7 +304,7 @@ export const TreeOutlineEditor: React.FC<TreeOutlineEditorProps> = ({
           className="flex items-center gap-1 h-7 px-2 text-xs bg-green-50 border-green-300 hover:bg-green-100 dark:bg-green-950 dark:border-green-700 dark:hover:bg-green-900"
         >
           <Plus className="h-3 w-3 text-black-700 dark:text-white-300" />
-          <span className="text-black-700 dark:text-green-300 font-medium">添加章节</span>
+          <span className="text-black-700 dark:text-green-300 font-medium">添加页面</span>
         </Button>
       </div>
       
@@ -340,8 +340,8 @@ export const TreeOutlineEditor: React.FC<TreeOutlineEditorProps> = ({
           <div className="p-3 min-h-full">
             {data.length === 0 ? (
               <div className="text-center text-muted-foreground py-8">
-                <p className="text-sm">暂无大纲内容</p>
-                <p className="text-xs mt-2 opacity-70">点击"添加章节"开始创建大纲</p>
+                <p className="text-sm">暂无页面内容</p>
+                <p className="text-xs mt-2 opacity-70">点击"添加页面"开始创建PPT页面</p>
               </div>
             ) : (
               <div className="space-y-1">
