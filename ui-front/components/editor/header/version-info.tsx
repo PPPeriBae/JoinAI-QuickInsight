@@ -3,7 +3,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 
 // 版本信息数据
 const VERSION_INFO = {
-  version: "v1.0.0",
+  version: "v0.2.0",
   buildDate: "2025-08-28",
   content: `✅ 版本更新看板 - 查看当前版本更新亮点
     ✅ 访问量看板 - 查看访问量统计，含近七日折线图

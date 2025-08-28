@@ -3,7 +3,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 
 // 版本信息数据
 const VERSION_INFO = {
-  version: "v1.0.0",
+  version: "v0.2.0",
   buildDate: "2025-08-28",
   content: `🎉 聚智PPT助手正式上线！！！
     ✅ 任意文档生成大纲
