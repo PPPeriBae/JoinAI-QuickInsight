@@ -116,12 +116,12 @@ export function History({
                         })}
                     </span>
                     {mode === "ppt" && item.outline && (
-                      <span className="text-blue-600 dark:text-blue-400">
+                      <span className="text-blue-600 dark:text-blue-400 text-[10px]">
                         📋 包含大纲
                       </span>
                     )}
                     {mode === "ppt" && item.sessionDir && (
-                      <span className="text-green-600 dark:text-green-400">
+                      <span className="text-green-600 dark:text-green-400 text-[10px]">
                         📦 可下载
                       </span>
                     )}
