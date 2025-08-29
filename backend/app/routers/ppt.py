@@ -140,8 +140,6 @@ async def generate_outline(session_dir: str = Form(...),
         except Exception as stats_error:
             logger.error(f"[STATS] Exception while recording stats: {str(stats_error)}", exc_info=True)
         
-        # 调用真实AI API进行编辑
-        client = create_openai_client(model)
         # 生成大纲  
         outline_prompt = get_prompt("outline")
 
@@ -169,9 +167,8 @@ async def generate_outline(session_dir: str = Form(...),
             outline = {}
 
             # 生成请求ID和会话ID用于log追踪
-            import uuid
-            request_id = str(uuid.uuid4())
-            session_id = "ppt_session_" + str(int(time.time()))
+            session_id = f"ppt_outline_{session_dir.split('/')[-1]}"
+            request_id = f"ppt_outline_{session_dir.split('/')[-1]}"
             llm_start_time = time.time()
 
             try:
@@ -187,9 +184,13 @@ async def generate_outline(session_dir: str = Form(...),
                     stream=True
                 ))
 
+                # 记录生成中止原因
+                finish_reason = "finish_reason"
                 # 如果失败重新调用，不超过3次
-                for t in range(3):
+                max_retries = 3
+                for t in range(max_retries):
                     try:
+                        client = create_openai_client(model)
                         openai_stream = await client.chat.completions.create(
                             model=model,
                             messages=messages,
@@ -201,6 +202,8 @@ async def generate_outline(session_dir: str = Form(...),
                         logger.info(f"[PPT-OUTLINE] Stream created, starting to yield data")
                         
                         async for chunk in openai_stream:
+                            # 记录中止原因
+                            finish_reason = chunk.choices[0].finish_reason
                             content = chunk.choices[0].delta.content or ""
                             if content:
                                 # 输出SSE格式的数据
@@ -222,6 +225,7 @@ async def generate_outline(session_dir: str = Form(...),
                             duration_ms=llm_duration,
                             session_id=session_id,
                             request_id=request_id,
+                            finish_reason=finish_reason,
                             is_stream=True
                         ))
 
@@ -252,6 +256,7 @@ async def generate_outline(session_dir: str = Form(...),
                     duration_ms=llm_duration,
                     session_id=session_id,
                     request_id=request_id,
+                    finish_reason=finish_reason,
                     is_stream=True
                 ))
 
@@ -419,7 +424,7 @@ async def generate_ppt(session_dir: str = Form(...),
                 ]
 
                 # 生成页面请求ID和开始时间
-                page_request_id = f"ppt_page_{i+1}_{uuid.uuid4()}"
+                page_request_id = f"ppt_page_{i+1}"
                 llm_start_time = time.time()
 
                 # 记录LLM请求（异步，不阻塞）
@@ -440,6 +445,8 @@ async def generate_ppt(session_dir: str = Form(...),
                 for t in range(max_retries):
                     # 每次调用重新生成鉴权，以免过期
                     client = create_openai_client(model)
+                    # 记录生成结束原因
+                    finish_reason = "finish_reason"
                     # 每页HTML
                     page_html = ""
                     try:
@@ -451,6 +458,7 @@ async def generate_ppt(session_dir: str = Form(...),
                             # max_tokens=16384
                         )
                         async for chunk in response:
+                            finish_reason = chunk.choices[0].finish_reason
                             content = chunk.choices[0].delta.content or ""
                             if content:
                                 page_html += content
@@ -471,6 +479,7 @@ async def generate_ppt(session_dir: str = Form(...),
                                 duration_ms=llm_duration,
                                 session_id=session_id,
                                 request_id=page_request_id,
+                                finish_reason=finish_reason,
                                 is_stream=True
                             ))
 
@@ -491,6 +500,7 @@ async def generate_ppt(session_dir: str = Form(...),
                                 duration_ms=llm_duration,
                                 session_id=session_id,
                                 request_id=page_request_id,
+                                finish_reason=finish_reason,
                                 is_stream=True
                             ))
 
