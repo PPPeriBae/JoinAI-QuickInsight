@@ -250,6 +250,9 @@ class AsyncLogger:
         if LOG_LEVEL < 1:
             return
 
+        message_length = 0
+        for m in messages:
+            message_length += len(m["content"])
         # 状态log
         status_entry = LogEntry(
             timestamp=datetime.utcnow().isoformat(),
@@ -260,6 +263,7 @@ class AsyncLogger:
             content_type='status',
             model=model,
             message_count=len(messages),
+            message_length=message_length,
             **kwargs
         )
         await self._add_to_buffer(status_entry)
@@ -275,6 +279,7 @@ class AsyncLogger:
                 content_type='content',
                 model=model,
                 messages=messages,
+                message_length=message_length,
                 **kwargs
             )
             await self._add_to_buffer(content_entry)
@@ -287,6 +292,7 @@ class AsyncLogger:
                              duration_ms: float,
                              session_id: str,
                              request_id: str,
+                             finish_reason: Optional[str],
                              is_stream: bool = False):
         """记录LLM响应"""
         if LOG_LEVEL < 1:
@@ -302,6 +308,7 @@ class AsyncLogger:
             content_type='status',
             duration_ms=duration_ms,
             is_stream=is_stream,
+            finish_reason=finish_reason,
             response_length=len(str(response)) if response else 0
         )
         await self._add_to_buffer(status_entry)
@@ -316,6 +323,7 @@ class AsyncLogger:
                 entry_type='response',
                 content_type='content',
                 response=response,
+                finish_reason=finish_reason,
                 is_stream=is_stream
             )
             await self._add_to_buffer(content_entry)
@@ -399,5 +407,5 @@ async def log_api_response_content(content: Any, session_id: str, request_id: st
 async def log_llm_request(model: str, messages: List[Dict], session_id: str, request_id: str, **kwargs):
     await api_logger.log_llm_request(model, messages, session_id, request_id, **kwargs)
 
-async def log_llm_response(response: Any, duration_ms: float, session_id: str, request_id: str, is_stream: bool = False):
-    await api_logger.log_llm_response(response, duration_ms, session_id, request_id, is_stream)
+async def log_llm_response(response: Any, duration_ms: float, session_id: str, request_id: str, finish_reason: Optional[str], is_stream: bool = False):
+    await api_logger.log_llm_response(response, duration_ms, session_id, request_id, finish_reason, is_stream)
