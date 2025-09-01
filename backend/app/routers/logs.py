@@ -11,7 +11,7 @@ from datetime import datetime, date
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from typing import Any, Dict
-
+import traceback
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
@@ -78,5 +78,5 @@ async def receive_frontend_log(request: FrontendLogRequest):
         return {"status": "success", "message": "Log received", "path": log_path}
 
     except Exception as e:
-        logger.error(f"Failed to write frontend log: {e}")
+        logger.error(f"Failed to write frontend log: {e}",exc_info=True)
         raise HTTPException(status_code=500, detail="Failed to write log")
