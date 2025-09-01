@@ -35,7 +35,7 @@ async def ask_ai(request: AIGenerateRequest):
     完全兼容原项目的POST方法
     """
     try:
-        logger.info(f"[ASK-AI] Received request:{request} prompt='{request.prompt}', mode='{request.mode}'")
+        logger.info(f"[ASK-AI] Received request: prompt='{request.prompt}', mode='{request.mode}'")
 
         # 记录API调用统计
         try:

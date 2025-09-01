@@ -11,7 +11,6 @@ from datetime import datetime, date
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from typing import Any, Dict
-import traceback
 logger = logging.getLogger(__name__)
 
 router = APIRouter()

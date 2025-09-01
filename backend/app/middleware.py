@@ -23,7 +23,6 @@ class ErrorHandlingMiddleware(BaseHTTPMiddleware):
             response = await call_next(request)
             return response
         except HTTPException as e:
-            logger.error(f"错误处理中间件,request:{request}")
             logger.error(f"HTTPException error: {str(e)}",exc_info=True)
             return JSONResponse(
                 status_code=e.status_code,
@@ -37,7 +36,6 @@ class ErrorHandlingMiddleware(BaseHTTPMiddleware):
                 }
             )
         except Exception as e:
-            logger.error(f"错误处理中间件,request:{request}")
             logger.error(f"Unhandled error: {str(e)}",exc_info=True)
             return JSONResponse(
                 status_code=500,
