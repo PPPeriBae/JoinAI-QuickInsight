@@ -6,6 +6,84 @@
 
 ---
 
+## [1.0.2] - 2025-09-04 - Docker脚本文件补充上传 📦
+
+### 📦 **Docker部署文件完善**
+- **修复.gitignore配置**: 添加 `!docker/scripts-offline/*.sh` 规则，允许Docker脚本文件被Git跟踪
+- **补充缺失的脚本文件**: 将之前被忽略的Docker部署脚本文件添加到仓库
+  - ✅ `docker/scripts-offline/log-cleanup.sh` - 日志清理脚本，定期清理过期日志文件
+  - ✅ `docker/scripts-offline/start-backend.sh` - 后端服务启动脚本，包含FastAPI和MongoDB启动逻辑
+  - ✅ `docker/scripts-offline/start-frontend.sh` - UI前端启动脚本，启动Next.js应用
+  - ✅ `docker/scripts-offline/start.sh` - 主启动脚本，协调所有服务的启动顺序
+
+### 🔧 **问题修复**
+- **Git忽略规则优化**: 之前的 `*.sh` 规则过于宽泛，导致重要的Docker脚本被忽略
+- **部署完整性保证**: 确保Docker离线部署所需的所有脚本文件都能正确上传到GitHub
+- **文件权限保持**: 脚本文件保持可执行权限（755）
+
+### 🎯 **影响范围**
+- **Docker部署**: 现在可以完整地从GitHub克隆项目并进行Docker部署
+- **离线环境**: 所有离线部署所需的脚本文件都已包含在仓库中
+- **CI/CD**: 自动化部署流程可以正确访问所有必需的脚本文件
+
+### 📁 **影响文件**
+- `.gitignore` - 添加Docker脚本文件的例外规则
+- `docker/scripts-offline/log-cleanup.sh` - 新增日志清理脚本
+- `docker/scripts-offline/start-backend.sh` - 新增后端启动脚本
+- `docker/scripts-offline/start-frontend.sh` - 新增前端启动脚本
+- `docker/scripts-offline/start.sh` - 新增主启动脚本
+
+---
+
+## [1.0.1] - 2025-09-01 - test_models.py PPT生成测试增强 🔧
+
+### 🔧 **测试脚本重构**
+- **直接LLM测试功能**: 新增 `test_model_with_direct_llm()` 函数，直接调用LLM API进行PPT生成测试
+- **提示词一致性**: 使用与 `ppt.py` 完全相同的提示词模板和生成逻辑
+  - ✅ 导入 `get_prompt("outline")` 和 `get_prompt("ppt")` 获取标准提示词
+  - ✅ 使用 `Template().render()` 进行提示词渲染
+  - ✅ 采用相同的系统提示词和用户提示词结构
+- **异步调用架构**: 完全采用与 `ppt.py` 相同的异步调用方式
+  - ✅ 使用 `create_openai_client()` 创建客户端
+  - ✅ 采用 `await client.chat.completions.create()` 异步流式调用
+  - ✅ 实现相同的重试机制（最多3次）
+- **异常响应记录**: 集成完整的日志记录系统
+  - ✅ 导入 `log_llm_request` 和 `log_llm_response` 函数
+  - ✅ 记录每个LLM请求的详细信息（模型、消息、会话ID、请求ID等）
+  - ✅ 记录每个LLM响应的持续时间和内容长度
+  - ✅ 异步记录异常响应，不阻塞主流程
+
+### 🧪 **测试功能增强**
+- **双重测试模式**: 同时进行HTTP API测试和直接LLM测试
+  - 📡 **HTTP API测试**: 原有的通过后端API接口进行的测试
+  - 🔧 **直接LLM测试**: 新增的直接调用LLM API的测试，绕过HTTP层
+- **详细错误分析**: 提供更精确的问题定位
+  - ✅ 区分HTTP API层面问题和LLM调用层面问题
+  - ✅ 对比两种测试方式的成功率，快速定位问题根源
+  - ✅ 详细的页面级别成功率统计（如 `SUCCESS_model_3_5` 表示5页中3页成功）
+
+### 🔧 **技术实现细节**
+- **模块导入**: 正确导入后端模块
+  - `from app.routers.juzhi_llm_api import create_openai_client`
+  - `from app.routers.PPT.prompt_utils import get_prompt`
+  - `from app.utils.logger import log_llm_request, log_llm_response`
+- **异步函数结构**:
+  - `test_model_with_direct_llm()` - 主测试函数
+  - `test_outline_generation()` - 大纲生成测试
+  - `test_ppt_generation()` - PPT生成测试
+  - `main_async()` - 异步主函数
+- **日志追踪**: 使用UUID生成唯一的请求ID和会话ID，便于日志追踪和问题排查
+
+### 🎯 **使用场景**
+- **问题定位**: 当PPT生成出现问题时，可以通过对比两种测试方式快速定位是HTTP API问题还是LLM调用问题
+- **性能分析**: 直接LLM测试可以排除网络和HTTP处理的影响，更准确地测试LLM性能
+- **调试支持**: 详细的日志记录帮助开发者分析每个步骤的执行情况
+
+### 📁 **影响文件**
+- `test_models.py` - 完全重构，新增直接LLM测试功能，保持与ppt.py的一致性
+
+---
+
 ## [1.0.0] - 2025-08-27 - JoinAI Stable 稳定版本发布 🎉
 
 ### 🎯 **稳定版本里程碑**
