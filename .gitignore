@@ -109,6 +109,7 @@ dev.sh
 start-frontend.sh
 *.sh
 !deploy-offline.sh
+!docker/scripts-offline/*.sh
 
 # 说明文档和临时文件
 README_PPT.md
