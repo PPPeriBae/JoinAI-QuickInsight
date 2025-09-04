@@ -296,7 +296,7 @@ export const TreeOutlineEditor: React.FC<TreeOutlineEditorProps> = ({
       {/* <div className="flex items-center justify-between p-3 border-b border-gray-300 dark:border-gray-600 bg-card rounded-t-lg shrink-0 relative z-10"> */}
       <div className="flex items-center justify-between p-3 border-b border-border bg-card rounded-t-lg shrink-0 relative z-10">
 
-        <h3 className="text-700 font-medium text-muted-foreground">大纲编辑器</h3>
+        <h3 className="text-700 font-medium text-muted-foreground">内容编辑器</h3>
         <Button
           variant="outline"
           size="sm"

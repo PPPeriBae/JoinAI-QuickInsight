@@ -20,7 +20,7 @@ body {
     page-break-after: always;
     }
     
-    /* 首页和尾页特定样式 */
+    /* 封面页和尾页特定样式 */
     .cover-container {
         display: flex;
         flex-direction: column;
@@ -30,7 +30,7 @@ body {
         margin-bottom: 40px;
     }
     
-    /* 首页主标题和尾页结语 */
+    /* 封面页主标题和尾页结语 */
     .cover-title {
         font-size: 36pt;
         font-weight: bold;
@@ -41,7 +41,7 @@ body {
         text-shadow: 1px 1px 3px rgba(0,0,0,0.1);
     }
     
-    /* 首页副标题，如公司、部门、汇报人等 */
+    /* 封面页副标题，如公司、部门、汇报人等 */
     .cover-subtitle {
         text-align: center;
         font-size: 18pt;
@@ -51,7 +51,7 @@ body {
         width: 100%;
     }
     
-    /* 首页日期 */
+    /* 封面页日期 */
     .cover-date {
         font-size: 16pt;
         color: rgb(58, 61, 58);
