@@ -75,7 +75,7 @@ async def ask_ai(request: AIGenerateRequest):
                 messages = [
                     {
                         "role": "system",
-                        "content": PPT_INITIAL_SYSTEM_PROMPT if request.mode == "ppt" else INITIAL_SYSTEM_PROMPT,
+                        "content": INITIAL_SYSTEM_PROMPT,
                     },
                     {
                         "role": "user",
