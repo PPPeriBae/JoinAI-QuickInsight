@@ -26,55 +26,63 @@ def get_signature(host, date, request_line, api_secret):
         raise ValueError("apiSecret is empty")
     
     signing_str = f"host: {host}\ndate: {date}\n{request_line}"
+    logger.debug(f"\n--signing string:---------------------------------------\n{signing_str}\n--signing string:---------------------------------------")
     print(f"\n--signing string:---------------------------------------\n{signing_str}\n--signing string:---------------------------------------")
-    
-    digest = hmac.new(
-        api_secret.encode('utf-8'),
-        signing_str.encode('utf-8'),
-        hashlib.sha256
-    ).digest()
-    
-    signature = base64.b64encode(digest).decode('utf-8')
-    print(f"signature:{signature}")
-    return signature
+    try:
+        digest = hmac.new(
+            api_secret.encode('utf-8'),
+            signing_str.encode('utf-8'),
+            hashlib.sha256
+        ).digest()
+        signature = base64.b64encode(digest).decode('utf-8')
+        logger.debug(f"Generated signature: {signature}")
+        return signature
+    except Exception as e:
+        logger.error(f"Error generating signature: {str(e)}", exc_info=True)
+        raise
 
 def get_client(request_url, api_key, api_secret, model_id, model_source, trace_id):
-    # Generate authorization
-    http_method = "POST"
-    http_request_url = request_url.replace("ws://", "http://").replace("wss://", "https://")
-    api_key_key = "hmac api_key"
-    
-    parsed_url = urlparse(http_request_url)
-    host = parsed_url.hostname
-    
-    # Generate GMT date string
-    date_str = datetime.now(timezone.utc).strftime('%a, %d %b %Y %H:%M:%S GMT')
-    
-    # Construct request line
-    path = parsed_url.path
-    request_line = f"{http_method} {path} HTTP/1.1"
-    
-    # Generate signature
-    signature = get_signature(host, date_str, request_line, api_secret)
-    
-    # Build auth string
-    auth_string = (
-        f'{api_key_key}=\"{api_key}\", algorithm=\"hmac-sha256\", '
-        f'headers=\"host date request-line\", signature=\"{signature}\", '
-        f'modelId=\"{model_id}\", modelSource=\"{model_source}\", '
-        f'traceId=\"{trace_id}\", host=\"{host}\", '
-        f'date=\"{date_str}\", request-line=\"{request_line}\"'
-    )
-    
-    auth_base64 = base64.b64encode(auth_string.encode('utf-8')).decode('utf-8')
-    #authorization = f"Bearer {auth_base64}"
-    #print(f"authorization的值: {authorization}")
-    
-    # openAI 
-    print(f"base_url的值: {request_url}")
-    print(f"api_key的值: {auth_base64}")
-    client = AsyncOpenAI(api_key=auth_base64, base_url=request_url)
-    return client
+    try:
+        # Generate authorization
+        http_method = "POST"
+        http_request_url = request_url.replace("ws://", "http://").replace("wss://", "https://")
+        api_key_key = "hmac api_key"
+        
+        parsed_url = urlparse(http_request_url)
+        host = parsed_url.hostname
+        
+        # Generate GMT date string
+        date_str = datetime.now(timezone.utc).strftime('%a, %d %b %Y %H:%M:%S GMT')
+        
+        # Construct request line
+        path = parsed_url.path
+        request_line = f"{http_method} {path} HTTP/1.1"
+        
+        # Generate signature
+        signature = get_signature(host, date_str, request_line, api_secret)
+        
+        # Build auth string
+        auth_string = (
+            f'{api_key_key}=\"{api_key}\", algorithm=\"hmac-sha256\", '
+            f'headers=\"host date request-line\", signature=\"{signature}\", '
+            f'modelId=\"{model_id}\", modelSource=\"{model_source}\", '
+            f'traceId=\"{trace_id}\", host=\"{host}\", '
+            f'date=\"{date_str}\", request-line=\"{request_line}\"'
+        )
+        
+        auth_base64 = base64.b64encode(auth_string.encode('utf-8')).decode('utf-8')
+        #authorization = f"Bearer {auth_base64}"
+        #print(f"authorization的值: {authorization}")
+        
+        # openAI 
+        print(f"base_url的值: {request_url}")
+        print(f"api_key的值: {auth_base64}")
+        client = AsyncOpenAI(api_key=auth_base64, base_url=request_url)
+        logger.info(f"[Creating OpenAI client] URL: {request_url}, Model ID: {model_id}, Host: {host}")
+        return client
+    except Exception as e:
+        logger.error(f"Error creating OpenAI client: {str(e)}", exc_info=True)
+        raise
 
 def get_provider_config(model_value: str = "deepseek-chat") -> dict:
     """
@@ -142,18 +150,22 @@ def get_provider_config(model_value: str = "deepseek-chat") -> dict:
 
 def create_openai_client(model_value: str = "Deepseek-V3") -> AsyncOpenAI:
     """创建OpenAI客户端"""
-    config = get_provider_config(model_value)
-    logger.info(f"[ASK-AI] Using provider: {config['name']}, baseUrl: {config['base_url']}, model: {model_value}, api_key: {config['api_key']}, api_secret: {config['api_secret']}, model_id: {config['model_id']}")
+    try:
+        config = get_provider_config(model_value)
+        logger.info(f"[ASK-AI] Using provider: {config['name']}, baseUrl: {config['base_url']}, model: {model_value}")
 
-    client = get_client(
-        request_url=config["base_url"],
-        api_key=config["api_key"],
-        api_secret=config["api_secret"],
-        model_id=config["model_id"],
-        model_source="public",
-        trace_id=getUUID()
-    )
-    return client
+        client = get_client(
+            request_url=config["base_url"],
+            api_key=config["api_key"],
+            api_secret=config["api_secret"],
+            model_id=config["model_id"],
+            model_source="public",
+            trace_id=getUUID()
+        )
+        return client
+    except Exception as e:
+        logger.error(f"Error creating OpenAI client for model {model_value}: {str(e)}", exc_info=True)
+        raise
 
 
 async def test_client():
@@ -176,7 +188,7 @@ async def test_client():
         return response
 
     except Exception as e:
-        print(f"❌ API调用失败: {str(e)}")
+        print(f"❌ API调用失败: {str(e)}", exc_info=True)
         return None
 
 if __name__ == "__main__":

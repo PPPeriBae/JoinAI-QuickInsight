@@ -16,12 +16,16 @@ import asyncio
 
 from fastapi import APIRouter, HTTPException, File, UploadFile, Form
 from fastapi.responses import StreamingResponse, FileResponse
-
+# 本地
 from .juzhi_llm_api import create_openai_client
+# 生产
+# from .juzhi_llm_api_shengchan import create_openai_client
 from .PPT.file_utils import extract_text_and_images
 from .PPT.prompt_utils import get_prompt
 from .PPT.juzhi_html2pptx import html2pptx
 from .PPT.html_validator import validate_html_content
+from .PPT.outline_validator import JsonValidator
+
 
 from app.database import get_database
 from app.services.stats_service import StatsService
@@ -46,8 +50,7 @@ async def upload_ppt(file: UploadFile = File(...),
     Returns:
         dict: 包含处理结果的响应
     """
-    try:
-
+    try:   
         # 检查文件类型
         if not file.filename:
             raise HTTPException(status_code=400, detail="文件名不能为空")
@@ -82,7 +85,7 @@ async def upload_ppt(file: UploadFile = File(...),
         with open(file_path, "wb") as f:
             f.write(file_content)
         
-        logger.info(f"[PPT-UPLOAD] File saved to '{file_path}'")
+        logger.info(f"[PPT-UPLOAD] [SID:{session_id}]File saved to '{file_path}'")
         
         # 根据文件后缀调用相应的提取函数
         # 使用extract_text_and_images函数同时提取文本和图片
@@ -102,7 +105,7 @@ async def upload_ppt(file: UploadFile = File(...),
         }
         
     except Exception as e:
-        logger.error(f"文件上传处理失败: {str(e)}")
+        logger.error(f"[PPT-UPLOAD][SID:{session_id}] 文件上传处理失败: {str(e)}",exc_info=True)
         raise HTTPException(status_code=500, detail=f"文件处理失败: {str(e)}")
 
 
@@ -120,8 +123,10 @@ async def generate_outline(session_dir: str = Form(...),
     Returns:
         StreamingResponse: 流式响应
     """
+    # 从session_dir中提取session_id简记为sid，用于跟踪完整的数据链路，避免与大模型的log冲突
+    sid = session_dir.split("/")[-1]
     try:
-        logger.info(f"[PPT-OUTLINE] Generating outline... session_dir={session_dir}, model={model}, prompt={prompt}")
+        logger.info(f"[PPT-OUTLINE] [SID:{sid}] Generating outline... session_dir={session_dir}, model={model}, prompt={prompt}")
         
         # 记录API调用统计
         try:
@@ -136,7 +141,7 @@ async def generate_outline(session_dir: str = Form(...),
                 if not stats_result:
                     logger.warning(f"[STATS] Failed to record stats for mode: ppt")
             else:
-                logger.error("[STATS] Database is None, cannot record stats")
+                logger.error("[STATS] Database is None, cannot record stats",exc_info=True)
         except Exception as stats_error:
             logger.error(f"[STATS] Exception while recording stats: {str(stats_error)}", exc_info=True)
         
@@ -160,10 +165,10 @@ async def generate_outline(session_dir: str = Form(...),
             {"role": "user", "content": user_prompt}
         ]
 
-        logger.info(f"[PPT-OUTLINE] Calling AI API for outline generation")
+        logger.info(f"[PPT-OUTLINE] [SID:{sid}]  Calling AI API for outline generation")
 
         async def generate_stream():
-            complete_response = ""
+            complete_response = "" 
             outline = {}
 
             # 生成请求ID和会话ID用于log追踪
@@ -173,7 +178,7 @@ async def generate_outline(session_dir: str = Form(...),
 
             try:
                 # 记录LLM请求（异步，不阻塞）
-                logger.info(f"[PPT-OUTLINE][LLM-LOG] Recording LLM request: {request_id}")
+                logger.info(f"[PPT-OUTLINE][LLM-LOG][SID:{sid}]  Recording LLM request: {request_id}")
                 asyncio.create_task(log_llm_request(
                     model=model,
                     messages=messages,
@@ -199,7 +204,7 @@ async def generate_outline(session_dir: str = Form(...),
                             # max_tokens=16384,  # 设置为16K，充分利用DeepSeek V3的token限制
                         )
                         
-                        logger.info(f"[PPT-OUTLINE] Stream created, starting to yield data")
+                        logger.info(f"[PPT-OUTLINE][SID:{sid}]  Stream created, starting to yield data")
                         
                         async for chunk in openai_stream:
                             # 记录中止原因
@@ -212,14 +217,22 @@ async def generate_outline(session_dir: str = Form(...),
                                 complete_response += content
                         
                         # 解析json
-                        outline = json.loads(complete_response)
-
+                        is_valid, parsed_data = JsonValidator.validate(complete_response)
+                        if not is_valid:
+                            if t < max_retries - 1:  # 前两次失败，继续重试
+                                logger.warning(f"[PPT-OUTLINE][SID:{sid}] JSON解析失败,重试第 {t+2} 次 , 原始json前100字符为: {str(complete_response)[:100]} , 原始json长度 : {len(complete_response)} ")
+                                time.sleep(1)
+                            else:  # 第三次失败，抛异常
+                                raise HTTPException(status_code=500, detail=f"大纲内容校验失败(3次尝试均失败)")
+                        # 如果校验成功，parsed_data就是解析后的数据
+                        outline =  parsed_data
+                        
                         # 发送完成信号
-                        logger.info(f"[PPT-OUTLINE] Stream completed, total length: {len(complete_response)}")
+                        logger.info(f"[PPT-OUTLINE][SID:{sid}] Stream completed, total length: {len(outline)}")
 
                         # 记录LLM响应（异步，不阻塞）
                         llm_duration = (time.time() - llm_start_time) * 1000  # 转换为毫秒
-                        logger.info(f"[PPT-OUTLINE][LLM-LOG] Recording LLM response: {request_id}, duration: {llm_duration:.2f}ms")
+                        logger.info(f"[PPT-OUTLINE][LLM-LOG][SID:{sid}]  Recording LLM response: {request_id}, duration: {llm_duration:.2f}ms ,finish_reason: {finish_reason}")
                         asyncio.create_task(log_llm_response(
                             response=complete_response,
                             duration_ms=llm_duration,
@@ -228,10 +241,9 @@ async def generate_outline(session_dir: str = Form(...),
                             finish_reason=finish_reason,
                             is_stream=True
                         ))
-
                         break
                     except Exception as e:
-                        logger.error(f"[PPT-OUTLINE] 大模型调用出错，tried {t+1} time(s): {str(e)}")
+                        logger.error(f"[PPT-OUTLINE][SID:{sid}] 大模型调用出错，tried {t+1} time(s): {str(e)}",exc_info=True)
                         time.sleep(1)
                         continue
                 
@@ -243,14 +255,14 @@ async def generate_outline(session_dir: str = Form(...),
                 with open(outline_file_path, "w", encoding="utf-8") as f:
                     json.dump(outline, f, ensure_ascii=False, indent=4)
                 
-                logger.info(f"[PPT-OUTLINE] Outline saved to '{outline_file_path}'")
+                logger.info(f"[PPT-OUTLINE][SID:{sid}] Outline saved to '{outline_file_path}'")
 
                 yield f"data: {json.dumps({'done': True})}\n\n"
 
             except Exception as e:
                 # 记录错误响应（异步，不阻塞）
                 llm_duration = (time.time() - llm_start_time) * 1000
-                logger.info(f"[PPT-OUTLINE][LLM-LOG] Recording LLM error response: {request_id}, duration: {llm_duration:.2f}ms")
+                logger.info(f"[PPT-OUTLINE][LLM-LOG][SID:{sid}]  Recording LLM error response: {request_id}, duration: {llm_duration:.2f}ms, finish_reason: {finish_reason}")
                 asyncio.create_task(log_llm_response(
                     response=f"ERROR: {str(e)}",
                     duration_ms=llm_duration,
@@ -260,7 +272,7 @@ async def generate_outline(session_dir: str = Form(...),
                     is_stream=True
                 ))
 
-                logger.error(f"[PPT-OUTLINE] 大模型大纲生成出错: {str(e)}")
+                logger.error(f"[PPT-OUTLINE][SID:{sid}] 大模型大纲生成出错: {str(e)}",exc_info=True)
                 yield f"data: {json.dumps({'ok': False, 'error': True, 'message': str(e)})}\n\n"
 
         return StreamingResponse(
@@ -274,7 +286,7 @@ async def generate_outline(session_dir: str = Form(...),
         )
           
     except Exception as e:
-        logger.error(f"生成PPT大纲失败: {str(e)}")
+        logger.error(f"[PPT-OUTLINE][SID:{sid}] 生成PPT大纲失败: {str(e)}",exc_info=True)
         raise HTTPException(status_code=500, detail=f"生成PPT大纲失败: {str(e)}")
 
 
@@ -288,6 +300,8 @@ async def generate_img_desc(session_dir: str,
     return:
         dict: 图片提示词字典，键为图片路径，值为描述
     """
+    # 从session_dir中提取session_id简记为sid，用于跟踪完整的数据链路，避免与大模型的log冲突
+    sid = session_dir.split("/")[-1]
     img_dir = Path(session_dir) / "images"
     if not img_dir.exists():
         return {}
@@ -324,7 +338,7 @@ async def generate_img_desc(session_dir: str,
             # TODO image路径需要修改为前端服务路径
             img_desc[f"{img_dir}/{img_file.name}"] = full_content
         except Exception as e:
-            logger.warning(f"[PPT-GENERATE] Failed to generate image description for {img_dir}/{img_file.name}: {str(e)}")
+            logger.warning(f"[PPT-GENERATE][SID:{sid}] Failed to generate image description for {img_dir}/{img_file.name}: {str(e)}")
             continue
     return img_desc
 
@@ -343,6 +357,8 @@ async def generate_ppt(session_dir: str = Form(...),
     Returns:
         StreamingResponse: 流式响应
     """
+    # 从session_dir中提取session_id简记为sid，用于跟踪完整的数据链路，避免与大模型的log冲突
+    sid = session_dir.split("/")[-1]
     try:
         outline_file_path = Path(session_dir) / "outline.json"
         if not outline_file_path.exists():
@@ -350,7 +366,7 @@ async def generate_ppt(session_dir: str = Form(...),
         with open(outline_file_path, "r", encoding="utf-8") as f:
             outline = json.load(f)
     except Exception as e:
-        logger.error(f"读取PPT大纲失败: {str(e)}")
+        logger.error(f"PPT-GENERATE][SID:{sid}]读取PPT大纲失败: {str(e)}",exc_info=True)
         raise HTTPException(status_code=500, detail=f"读取PPT大纲失败: {str(e)}")
     
     # 记录API调用统计
@@ -366,11 +382,11 @@ async def generate_ppt(session_dir: str = Form(...),
             if not stats_result:
                 logger.warning(f"[STATS] Failed to record stats for mode: ppt")
         else:
-            logger.error("[STATS] Database is None, cannot record stats")
+            logger.error("[STATS] Database is None, cannot record stats",exc_info=True)
     except Exception as stats_error:
         logger.error(f"[STATS] Exception while recording stats: {str(stats_error)}", exc_info=True)
     
-    logger.info(f"[PPT-GENERATE] Read outline success! session_dir={session_dir}, prompt={prompt}")
+    logger.info(f"[PPT-GENERATE][SID:{sid}] Read outline success! session_dir={session_dir}, prompt={prompt}")
 
     # 构建图片提示词
     image_desc = {}
@@ -385,7 +401,7 @@ async def generate_ppt(session_dir: str = Form(...),
         session_id = f"ppt_generate_{session_dir.split('/')[-1]}"
 
         try:
-            logger.info(f"[PPT-GENERATE] Start Generating PPT... session_dir={session_dir}")
+            logger.info(f"[PPT-GENERATE][SID:{sid}] Start Generating PPT... session_dir={session_dir}")
 
             # 按照大纲分页生成PPT的HTML
             full_html = ""
@@ -412,7 +428,7 @@ async def generate_ppt(session_dir: str = Form(...),
 
             for i, page in enumerate(outline_pages):
                 page = f"页码{i+1}\n{page}"
-                logger.info(f"[PPT-GENERATE] Generating PPT page: {page}")
+                logger.info(f"[PPT-GENERATE][SID:{sid}] Generating PPT page: {page}")
 
                 user_prompt = Template(ppt_prompt['user']).render(content=input_text, image_desc=image_desc, outline=page)
                 if prompt:
@@ -428,7 +444,7 @@ async def generate_ppt(session_dir: str = Form(...),
                 llm_start_time = time.time()
 
                 # 记录LLM请求（异步，不阻塞）
-                logger.info(f"[PPT-GENERATE][LLM-LOG] Recording LLM request for page {i+1}: {page_request_id}")
+                logger.info(f"[PPT-GENERATE][LLM-LOG][SID:{sid}] Recording LLM request for page {i+1}: {page_request_id}")
                 asyncio.create_task(log_llm_request(
                     model=model,
                     messages=messages,
@@ -473,7 +489,7 @@ async def generate_ppt(session_dir: str = Form(...),
 
                             # 记录LLM响应（异步，不阻塞）
                             llm_duration = (time.time() - llm_start_time) * 1000
-                            logger.info(f"[PPT-GENERATE][LLM-LOG] Recording LLM response for page {i+1}: {page_request_id}, duration: {llm_duration:.2f}ms")
+                            logger.info(f"[PPT-GENERATE][LLM-LOG][SID:{sid}] Recording LLM response for page {i+1}: {page_request_id}, duration: {llm_duration:.2f}ms,finish_reason: {finish_reason}")
                             asyncio.create_task(log_llm_response(
                                 response=page_response,
                                 duration_ms=llm_duration,
@@ -485,16 +501,16 @@ async def generate_ppt(session_dir: str = Form(...),
 
                             break
                         else:
-                            logger.warning(f"[PPT-GENERATE] 生成的HTML不合法: {errors}")
+                            logger.warning(f"[PPT-GENERATE][SID:{sid}] 生成的HTML不合法: {errors}")
                             # 重新生成该页HTML
                             continue
                     except Exception as e:
-                        logger.error(f"[PPT-GENERATE] 大模型调用出错, tried {t+1} time(s): {str(e)}")
+                        logger.error(f"[PPT-GENERATE][SID:{sid}] 大模型调用出错, tried {t+1} time(s): {str(e)}",exc_info=True)
 
                         # 如果是最后一次尝试，记录错误响应
                         if t == max_retries - 1:  # 最后一次尝试
                             llm_duration = (time.time() - llm_start_time) * 1000
-                            logger.info(f"[PPT-GENERATE][LLM-LOG] Recording LLM error response for page {i+1}: {page_request_id}, duration: {llm_duration:.2f}ms")
+                            logger.info(f"[PPT-GENERATE][LLM-LOG][SID:{sid}] Recording LLM error response for page {i+1}: {page_request_id}, duration: {llm_duration:.2f}ms,finish_reason: {finish_reason}")
                             asyncio.create_task(log_llm_response(
                                 response=f"ERROR: {str(e)}",
                                 duration_ms=llm_duration,
@@ -521,11 +537,11 @@ async def generate_ppt(session_dir: str = Form(...),
                 f.write(full_html)
 
             # 发送完成信号
-            logger.info(f"[PPT-GENERATE] PPT HTML stream completed, total length: {len(full_html)}")
+            logger.info(f"[PPT-GENERATE][SID:{sid}] PPT HTML stream completed, total length: {len(full_html)}")
             yield f"data: {json.dumps({'done': True})}\n\n"
 
         except Exception as e:
-            logger.error(f"[PPT-GENERATE] PPT生成出错: {str(e)}")
+            logger.error(f"[PPT-GENERATE][SID:{sid}] PPT生成出错: {str(e)}",exc_info=True)
             yield f"data: {json.dumps({'ok': False, 'error': True, 'message': str(e)})}\n\n"
 
     return StreamingResponse(
@@ -548,6 +564,9 @@ async def download_ppt(session_dir: str = Form(...)):
     Returns:
         FileResponse: 文件响应
     """
+    # 从session_dir中提取session_id简记为sid，用于跟踪完整的数据链路，避免与大模型的log冲突
+    sid = session_dir.split("/")[-1]
+
     try:
         ppt_html_file_path = Path(session_dir) / "result.html"
         if not ppt_html_file_path.exists():
@@ -563,7 +582,7 @@ async def download_ppt(session_dir: str = Form(...)):
             raise HTTPException(status_code=500, detail="PPT转换失败")
         return FileResponse(Path(session_dir) / "result.pptx")
     except Exception as e:
-        logger.error(f"下载PPT失败: {str(e)}")
+        logger.error(f"[PPT-DOWNLOAD][SID:{sid}]下载PPT失败: {str(e)}",exc_info=True)
         raise HTTPException(status_code=500, detail=f"下载PPT失败: {str(e)}")
 
 
@@ -592,7 +611,7 @@ async def cleanup_session(session_dir: str):
             return {"message": "会话文件夹不存在或已被删除", "session_dir": session_dir}
             
     except Exception as e:
-        logger.error(f"[SESSION-CLEANUP] Failed to delete session {session_dir}: {str(e)}")
+        logger.error(f"[SESSION-CLEANUP] Failed to delete session {session_dir}: {str(e)}",exc_info=True)
         raise HTTPException(status_code=500, detail=f"删除会话文件夹失败: {str(e)}")
 
 @router.post("/modify_outline")
@@ -605,10 +624,13 @@ async def modify_outline(session_dir: str = Form(...), outline: str = Form(...))
     Returns:
         dict: 修改结果
     """
+    # 从session_dir中提取session_id
+    sid = session_dir.split("/")[-1]
     try:
         outline_file_path = Path(session_dir) / "outline.json"
         if not outline_file_path.exists():
             raise HTTPException(status_code=400, detail="outline.json文件不存在")
+
 
         # 先校验 outline 是否是合法 JSON
         try:
@@ -620,11 +642,12 @@ async def modify_outline(session_dir: str = Form(...), outline: str = Form(...))
         with open(outline_file_path, "w", encoding="utf-8") as f:
             json.dump(outline_data, f, ensure_ascii=False, indent=2)
 
-    except HTTPException:
+    except HTTPException as e:
+        # 重新抛出业务异常
         raise
     except Exception as e:
-        logger.error(f"修改PPT大纲失败: {str(e)}")
+        logger.error(f"[PPT-MODIFY][SID:{sid}] 修改PPT大纲失败: {str(e)}",exc_info=True)
         raise HTTPException(status_code=500, detail=f"修改PPT大纲失败: {str(e)}")
 
-    logger.info(f"[PPT-MODIFY] 修改outline成功! session_dir={session_dir}")
+    logger.info(f"[PPT-MODIFY][SID:{sid}],修改outline成功! session_dir={session_dir}")
     return {"status": "success", "message": "outline修改成功", "outline": outline_data}

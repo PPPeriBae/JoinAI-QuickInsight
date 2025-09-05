@@ -18,12 +18,12 @@ logger = logging.getLogger(__name__)
 
 class ErrorHandlingMiddleware(BaseHTTPMiddleware):
     """错误处理中间件"""
-    
     async def dispatch(self, request: Request, call_next):
         try:
             response = await call_next(request)
             return response
         except HTTPException as e:
+            logger.error(f"HTTPException error: {str(e)}",exc_info=True)
             return JSONResponse(
                 status_code=e.status_code,
                 content={
@@ -36,7 +36,7 @@ class ErrorHandlingMiddleware(BaseHTTPMiddleware):
                 }
             )
         except Exception as e:
-            logger.error(f"Unhandled error: {str(e)}")
+            logger.error(f"Unhandled error: {str(e)}",exc_info=True)
             return JSONResponse(
                 status_code=500,
                 content={

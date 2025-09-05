@@ -70,7 +70,7 @@ async def ask_ai(request: AIGenerateRequest):
             request_id = str(uuid.uuid4())
             session_id = "ai_session_" + str(int(time.time()))
             llm_start_time = time.time()
-
+            logger.info(f"[ASK-AI][STREAM] Starting stream generation - Request ID: {request_id}, Session ID: {session_id}")
             try:
                 messages = [
                     {
@@ -113,8 +113,11 @@ async def ask_ai(request: AIGenerateRequest):
                     max_tokens=16384,  # 设置为16K，充分利用DeepSeek V3的token限制
                 )
                 
-
+                # 记录生成中止原因
+                finish_reason = "finish_reason"
                 async for chunk in openai_stream:
+                    # 记录中止原因
+                    finish_reason = chunk.choices[0].finish_reason
                     content = chunk.choices[0].delta.content or ""
                     if content:
                         # 输出SSE格式的数据
@@ -129,12 +132,13 @@ async def ask_ai(request: AIGenerateRequest):
 
                 # 记录LLM响应（异步，不阻塞）
                 llm_duration = (time.time() - llm_start_time) * 1000  # 转换为毫秒
-                logger.info(f"[ASK-AI][LLM-LOG] Recording LLM response: {request_id}, duration: {llm_duration:.2f}ms")
+                logger.info(f"[ASK-AI][LLM-LOG] Recording LLM response: {request_id}, duration: {llm_duration:.2f}ms,finish_reason={finish_reason}")
                 asyncio.create_task(log_llm_response(
                     response=complete_response,
                     duration_ms=llm_duration,
                     session_id=session_id,
                     request_id=request_id,
+                    finish_reason=finish_reason,
                     is_stream=True
                 ))
 
@@ -144,17 +148,18 @@ async def ask_ai(request: AIGenerateRequest):
             except Exception as e:
                 # 记录错误响应（异步，不阻塞）
                 llm_duration = (time.time() - llm_start_time) * 1000
-                logger.info(f"[ASK-AI][LLM-LOG] Recording LLM error response: {request_id}, duration: {llm_duration:.2f}ms")
+                logger.error(f"[ASK-AI][LLM-LOG] Recording LLM error response: {request_id}, duration: {llm_duration:.2f}ms,finish_reason={finish_reason}",exc_info=True)
                 asyncio.create_task(log_llm_response(
                     response=f"ERROR: {str(e)}",
                     duration_ms=llm_duration,
                     session_id=session_id,
                     request_id=request_id,
+                    finish_reason=finish_reason,
                     is_stream=True
                 ))
 
                 # 记录日志并通过SSE向前端透传统一的错误结构
-                logger.error(f"[ASK-AI] 大模型出错: {str(e)}")
+                logger.error(f"[ASK-AI] 大模型出错: {str(e)}",exc_info=True)
                 yield f"data: {json.dumps({'ok': False, 'error': True, 'message': str(e)})}\n\n"
 
         return StreamingResponse(
@@ -169,7 +174,7 @@ async def ask_ai(request: AIGenerateRequest):
 
     except Exception as e:
         # 统一错误结构并记录日志
-        logger.error(f"[ASK-AI] Error: {str(e)}")
+        logger.error(f"[ASK-AI] Error: {str(e)}",exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail={
@@ -262,7 +267,7 @@ async def edit_ai(request: AIEditRequest):
         
     except Exception as error:
         # 统一错误结构并记录日志
-        logger.error(f"[ASK-AI][PUT] Error: {str(error)}")
+        logger.error(f"[ASK-AI][PUT] Error: {str(error)}", exc_info=True)
         if "exceeded your monthly included credits" in str(error) or "insufficient quota" in str(error):
             raise HTTPException(
                 status_code=402,
@@ -279,5 +284,4 @@ async def edit_ai(request: AIEditRequest):
                 "message": str(error) or "An error occurred while processing your request.",
                 "openSelectProvider": True,
             }
-        )
-        
+        )        
