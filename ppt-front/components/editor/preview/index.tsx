@@ -8,6 +8,309 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { htmlTagToText } from "@/lib/html-tag-to-text";
 import { createPPTApiClient } from "@/lib/ppt-api";
 
+const CSS_CONTENT = `
+body {
+    margin: 0;
+    padding: 0;
+    font-family: "微软雅黑", "Microsoft YaHei", sans-serif;
+    background: white;
+    counter-reset: page;
+    overflow-x: hidden; /* 防止水平滚动 */
+    width: 100%;
+    max-width: 100%;
+}
+
+/* 每页全局样式 */
+.slide {
+    position: relative;
+    width: 1280px;
+    height: 720px;
+    margin: 0 auto 40px auto;
+    background-image: url("/agentV2/general-agent/ppt/slide_background.png");
+    background-size: cover;
+    background-position: center;
+    padding: 40px;
+    box-sizing: border-box;
+    page-break-after: always;
+    max-width: none;
+    overflow: visible;
+    flex-shrink: 0; /* 防止flexbox压缩 */
+}
+
+/* 首页和尾页特定样式 */
+.cover-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    margin-top: 160px;
+    margin-bottom: 40px;
+}
+
+/* 首页主标题和尾页结语 */
+.cover-title {
+    font-size: 36pt;
+    font-weight: bold;
+    color:rgb(0, 112, 191);
+    text-align: center;
+    margin-bottom: 60px;
+    line-height: 1.3;
+    text-shadow: 1px 1px 3px rgba(0,0,0,0.1);
+}
+
+/* 首页副标题，如公司、部门、汇报人等 */
+.cover-subtitle {
+    text-align: center;
+    font-size: 18pt;
+    color: rgb(58, 61, 58);
+    margin-bottom: 15px;
+    line-height: 1.5;
+    width: 100%;
+}
+
+/* 首页日期 */
+.cover-date {
+    font-size: 16pt;
+    color: rgb(58, 61, 58);
+    margin-top: 80px;
+    width: 100%;
+    text-align: center;
+}
+
+/* 内页标题 */
+.title {
+    font-size: 28pt;
+    font-weight: bold;
+    color: rgb(0, 112, 191);
+    text-align: left;
+}
+
+/* 内页内容简介 */
+.subtitle {
+    display: block;
+    width: calc(100% + 80px);
+    margin-left: -40px;
+    margin-top: 25px;
+    margin-bottom: 40px;
+    padding: 10px 40px;
+    background-color: rgb(245, 249, 252);
+    color: rgb(0, 112, 191);
+    font-size: 16pt;
+    font-weight: bold;
+    text-align: left;
+    box-sizing: border-box;
+}
+
+/* 编辑模式下的subtitle元素约束 */
+.subtitle[contenteditable="true"] {
+    width: 100% !important;
+    margin-left: 0 !important;
+    padding: 10px 20px !important;
+}
+
+/* 内页内容区域 */
+.content {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+    justify-content: space-between;
+}
+
+/* 内页目录样式 */
+.toc {
+    flex: 1;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100%;
+}
+
+.toc-list {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 65%;
+    width: 100%;
+    align-items: center;
+}
+
+.toc-list li {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    width: 50%;
+}
+
+.toc-list .num {
+    color: white;
+    font-size: 28px;
+    font-weight: bold;
+    text-align: center;
+    background-color: rgb(128, 128, 128);
+    width: 100px;
+    padding: 10px 0;
+    border-radius: 4px;
+    margin-right: 20px; 
+}
+
+.toc-list .text {
+    color: white;
+    font-size: 28px;
+    font-weight: bold;
+    text-align: center;
+    background-color: rgb(128, 128, 128);
+    width: 500px;
+    padding: 10px 0;
+    border-radius: 4px;
+}
+
+.toc-list li.current .num,
+.toc-list li.current .text {
+    background-color: rgb(0, 112, 192);
+}
+
+/* 内页文本栏样式 */
+.column {
+    background-color: rgba(255, 255, 255, 0.9);
+    border: 1px solid #ccc;
+    padding: 20px;
+    box-sizing: border-box;
+    position: relative;
+    margin-top: 30px;
+}
+
+/* 文本栏标题 */
+.column-title {
+    background-color: #0070c0;
+    color: white;
+    font-size: 14pt;
+    font-weight: bold;
+    padding: 5px 15px;
+    position: absolute;
+    top: -18px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 70%;
+    text-align: center;
+    box-sizing: border-box;
+    z-index: 10;
+}
+
+/* 横向双栏布局 */
+.hstack-double > .column,
+.hstack-double > .vstack {
+    flex: 1 1 calc(48% - 10px);
+    max-width: calc(48% - 10px);
+}
+
+/* 横向三栏布局 */
+.hstack-triple > .column,
+.hstack-triple > .vstack {
+    flex: 1 1 calc(31% - 7px);
+    max-width: calc(31% - 7px);
+}
+
+/* 横向四栏布局 */
+.hstack-quad > .column,
+.hstack-quad > .vstack {
+    flex: 1 1 calc(23% - 5px);
+    max-width: calc(23% - 5px);
+}
+
+/* 纵向布局 */
+.vstack > .column,
+.vstack > .highlight-box {
+    flex: 1;
+    max-width: 100%;
+    display: flex;
+    flex-direction: column;
+}
+
+/* 表格样式 */
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 20px 0;
+}
+th {
+    font-size: 14pt;
+    background-color: #0070c0;
+    color: white;
+    padding: 12px;
+    text-align: center;
+}
+td {
+    font-size: 12pt;
+    padding: 12px;
+    border-bottom: 1px solid #ddd;
+}
+tr:nth-child(even) {
+    background-color: rgb(245, 249, 252);
+}
+
+/* 文本栏内容小标题 */
+.item-title {
+    font-size: 12pt;
+    font-weight: bold;
+    margin-top: 10px;
+}
+
+/* 文本栏内容正文 */
+.text-gray {
+    color: rgb(58, 61, 58);
+    font-size: 12pt;
+    line-height: 1.5;
+    margin-top: 10px;
+}
+
+/* 关键数据、结论等使用强调样式 */
+.red {
+    color: rgb(192, 0, 0);
+    font-weight: bold;
+}
+
+.highlight-box {
+    font-size: 12pt;
+    color: rgb(58, 61, 58);
+    background: rgb(245, 249, 252);
+    padding: 20px;
+    border-radius: 8px;
+    border: 1px dashed #0070c0;
+    margin: 20px 0;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.image {
+    max-width: 100%; 
+    max-height: 100%; 
+    object-fit: contain;
+    display: block; 
+    margin: 10px auto; 
+}
+
+/* 页码 */
+.page-number { 
+    position: absolute;
+    bottom: 20px;
+    right: 30px;
+    font-size: 10pt;
+    color: rgb(140, 193, 33);
+}
+
+@media print {
+    .slide {
+        page-break-after: always;
+    }
+}
+
+@page {
+    size: 1280px 720px;
+    margin: 0;
+}
+`;
+
 // 获取基础URL用于iframe中的资源加载
 const getBaseUrl = () => {
   // PPT前端使用不同的basePath
@@ -25,144 +328,100 @@ const getBaseUrl = () => {
   return `${window.location.origin}${basePath}/`;
 };
 
-// 创建完整的HTML内容用于Blob URL
-const createFullHtmlContent = (html: string, baseUrl: string, mode: string): string => {
-  if (mode === 'ppt') {
-    const pptStyles = `
-      body {
-        margin: 0;
-        padding: 0;
-        background-color: #525659; /* Dark background for contrast */
-      }
-      .ppt-container {
-        padding: 0;
-        width: 100%;
-        align-items: flex-start;
-      }
-    `;
-
-    const scaleScript = `
-      <script>
-        function scaleSlides() {
-          const slides = document.querySelectorAll('.slide');
-          if (!slides.length) return;
-
-          // 获取更精确的容器宽度
-          const iframe = window.parent.document.querySelector('#preview-iframe');
-          const containerWidth = iframe ? iframe.offsetWidth : (document.body.clientWidth || window.innerWidth);
-          const slideWidth = 1280;
-          const slideHeight = 720;
-          const originalMarginBottom = 40;
-          const leftMargin = 10;
-
-          // 计算可用宽度（减去左边距）
-          const availableWidth = Math.max(containerWidth - leftMargin, 200); // 最小200px
-          
-          // 计算缩放比例，允许缩放到任意大小
-          const scale = availableWidth / slideWidth;
-          
-          // 强制更新所有slide的样式
-          slides.forEach((slide, index) => {
-            // 清除之前的transform，强制重新应用
-            slide.style.transform = '';
-            slide.style.width = '';
-            slide.style.margin = '';
-            slide.style.marginBottom = '';
-            
-            // 延迟一帧后重新应用样式，确保浏览器重新计算
-            requestAnimationFrame(() => {
-              slide.style.transform = 'scale(' + scale + ')';
-              slide.style.transformOrigin = 'top left';
-              slide.style.width = slideWidth + 'px';
-              slide.style.maxWidth = 'none';
-              slide.style.margin = '0 0 ' + (originalMarginBottom * scale) + 'px 0';
-              slide.style.marginBottom = (originalMarginBottom * scale) + 'px';
-            });
-          });
-
-          // 更新容器样式
-          const container = document.querySelector('.ppt-container');
-          if (container) {
-            container.style.width = '100%';
-            container.style.maxWidth = '100%';
-            container.style.overflowX = 'hidden';
-            container.style.alignItems = 'flex-start';
-          }
-
-          // 更新body最小宽度
-          const scaledSlideWidth = slideWidth * scale;
-          document.body.style.minWidth = Math.max(scaledSlideWidth + leftMargin, 220) + 'px';
-          
-          console.log('PPT缩放更新:', {
-            containerWidth,
-            availableWidth,
-            scale: scale.toFixed(3),
-            scaledWidth: scaledSlideWidth.toFixed(0)
-          });
-        }
-
-        // 使用ResizeObserver监听iframe尺寸变化
-        let resizeObserver;
-        const iframe = window.parent.document.querySelector('#preview-iframe');
-        if (iframe && window.ResizeObserver) {
-          resizeObserver = new ResizeObserver(() => {
-            clearTimeout(window.scaleTimeout);
-            window.scaleTimeout = setTimeout(scaleSlides, 50);
-          });
-          resizeObserver.observe(iframe);
-        }
-
-        // DOM变化监听
-        const observer = new MutationObserver(() => {
-          clearTimeout(window.scaleTimeout);
-          window.scaleTimeout = setTimeout(scaleSlides, 100);
-        });
-        observer.observe(document.body, { childList: true, subtree: true });
-
-        // 窗口resize监听（备用）
-        window.addEventListener('resize', () => {
-          clearTimeout(window.resizeTimeout);
-          window.resizeTimeout = setTimeout(scaleSlides, 100);
-        });
-        
-        // 初始加载时执行
-        scaleSlides();
-        
-        // 延迟再执行一次，确保iframe完全加载
-        setTimeout(scaleSlides, 300);
-      </script>
-    `;
-
-    return `<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <base href="${baseUrl}">
-    <link rel="stylesheet" href="assets/style.css">
-    <style>
-      ${pptStyles}
-    </style>
-    <title>Preview</title>
-</head>
-<body>
-    <div class="ppt-container">${html}</div>
-    ${scaleScript}
-</body>
-</html>`;
+const obfuscateCSS = (css: string): { css: string, classMap: Record<string, string> } => {
+  const classMap: Record<string, string> = {};
+  let counter = 0;
+  
+  const generateObfuscatedName = () => {
+    const chars = 'abcdefghijklmnopqrstuvwxyz';
+    let result = '';
+    let num = counter++;
+    do {
+      result = chars[num % 26] + result;
+      num = Math.floor(num / 26);
+    } while (num > 0);
+    return result;
+  };
+  
+  const classNames = new Set<string>();
+  const classRegex = /\.([a-zA-Z][\w-]*)/g;
+  let match;
+  while ((match = classRegex.exec(css)) !== null) {
+    classNames.add(match[1]);
   }
   
-  // UI模式的简单处理
+  classNames.forEach(className => {
+    if (!classMap[className]) {
+      classMap[className] = generateObfuscatedName();
+    }
+  });
+  
+  let obfuscatedCSS = css;
+  Object.entries(classMap).forEach(([original, obfuscated]) => {
+    const regex = new RegExp(`\\.${original}\\b`, 'g');
+    obfuscatedCSS = obfuscatedCSS.replace(regex, `.${obfuscated}`);
+  });
+  
+  obfuscatedCSS = obfuscatedCSS
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\s+/g, ' ')
+    .replace(/\s*{\s*/g, '{')
+    .replace(/;\s*/g, ';')
+    .replace(/}\s*/g, '}')
+    .trim();
+    
+  return { css: obfuscatedCSS, classMap };
+};
+
+const obfuscateHTML = (html: string, classMap: Record<string, string>): string => {
+  let obfuscatedHTML = html;
+  
+  Object.entries(classMap).forEach(([original, obfuscated]) => {
+    const classRegex = new RegExp(`(class\\s*=\\s*["'])([^"']*)\\b${original}\\b([^"']*)(["'])`, 'g');
+    obfuscatedHTML = obfuscatedHTML.replace(classRegex, (match, prefix, beforeClass, afterClass, suffix) => {
+      const updatedClasses = beforeClass.replace(new RegExp(`\\b${original}\\b`, 'g'), obfuscated) + 
+                           afterClass.replace(new RegExp(`\\b${original}\\b`, 'g'), obfuscated);
+      return prefix + updatedClasses + suffix;
+    });
+  });
+  
+  return obfuscatedHTML;
+};
+
+const processHtmlForIframe = (html: string, baseUrl: string): string => {
+  const PROTECTION_METHOD = 'obfuscate';
+  let protectedCSS = '';
+  let classMap: Record<string, string> = {};
+  
+  switch (PROTECTION_METHOD) {
+    case 'obfuscate':
+      const obfuscated = obfuscateCSS(CSS_CONTENT);
+      protectedCSS = `<style>${obfuscated.css}</style>`;
+      classMap = obfuscated.classMap;
+      break;
+    default:
+      protectedCSS = `<style>${CSS_CONTENT}</style>`;
+  }
+
   if (html.includes('<!DOCTYPE html>')) {
-    if (html.includes('<base ')) {
-      return html;
+    let processedHTML = html;
+    if (PROTECTION_METHOD === 'obfuscate') {
+      processedHTML = obfuscateHTML(html, classMap);
+    }
+    if (processedHTML.includes('<base ')) {
+      return processedHTML.replace(/<link\s+rel="stylesheet"[^>]*href="style\.css"[^>]*>/g, protectedCSS);
     }
     const baseTag = `<base href="${baseUrl}">`;
-    if (html.includes('<head>')) {
-      return html.replace('<head>', `<head>\n    ${baseTag}`);
-    } else if (html.includes('<head ')) {
-      return html.replace(/(<head[^>]*>)/, `$1\n    ${baseTag}`);
+    if (processedHTML.includes('<head>')) {
+      return processedHTML.replace('<head>', `<head>\n    ${baseTag}`).replace(/<link\s+rel="stylesheet"[^>]*href="style\.css"[^>]*>/g, protectedCSS);
+    } else if (processedHTML.includes('<head ')) {
+      return processedHTML.replace(/(<head[^>]*>)/, `$1\n    ${baseTag}`).replace(/<link\s+rel="stylesheet"[^>]*href="style\.css"[^>]*>/g, protectedCSS);
     }
+  }
+
+  let finalHTML = html;
+  if (PROTECTION_METHOD === 'obfuscate') {
+    finalHTML = obfuscateHTML(html, classMap);
   }
 
   return `<!DOCTYPE html>
@@ -171,31 +430,17 @@ const createFullHtmlContent = (html: string, baseUrl: string, mode: string): str
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <base href="${baseUrl}">
+    ${protectedCSS}
     <title>Preview</title>
 </head>
 <body>
-    ${html}
+    ${finalHTML}
 </body>
 </html>`;
 };
 
-// 空白iframe内容
-const EMPTY_IFRAME_CONTENT = `<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Preview</title>
-</head>
-<body>
-    <div style="display: flex; align-items: center; justify-content: center; height: 100vh; font-family: system-ui, -apple-system, sans-serif; color: #6b7280;">
-        <div style="text-align: center;">
-            <div style="font-size: 48px; margin-bottom: 16px;">📄</div>
-            <div>等待内容生成...</div>
-        </div>
-    </div>
-</body>
-</html>`;
+// 这个简单的HTML字符串将在服务器端和客户端首次渲染时使用，以保证一致性。
+const EMPTY_IFRAME_CONTENT = `<!DOCTYPE html><html><head></head><body></body></html>`;
 
 export const Preview = ({
   html,
@@ -241,43 +486,17 @@ export const Preview = ({
     setBaseUrl(url);
   }, [mode]);
 
-  // 🔥 核心修改：完全使用Blob URL，移除srcdoc
   useEffect(() => {
-    if (!isMounted || !isClient || !baseUrl) return;
+    if (!isMounted) return;
 
-    if (html) {
-      // 创建完整的HTML内容
-      const fullHtmlContent = createFullHtmlContent(html, baseUrl, mode);
-      
-      // 创建Blob URL
-      const blob = new Blob([fullHtmlContent], { type: 'text/html' });
+    if (mode === "ui" && html && isClient && baseUrl) {
+      const processedHtml = processHtmlForIframe(html, baseUrl);
+      const blob = new Blob([processedHtml], { type: 'text/html' });
       const url = URL.createObjectURL(blob);
-      
-      // 清理旧的Blob URL
-      if (blobUrl) {
-        URL.revokeObjectURL(blobUrl);
-      }
-      
       setBlobUrl(url);
-      
-      // 清理函数
-      return () => {
-        URL.revokeObjectURL(url);
-      };
+      return () => URL.revokeObjectURL(url);
     } else {
-      // 如果没有HTML内容，使用空白页面
-      const blob = new Blob([EMPTY_IFRAME_CONTENT], { type: 'text/html' });
-      const url = URL.createObjectURL(blob);
-      
-      if (blobUrl) {
-        URL.revokeObjectURL(blobUrl);
-      }
-      
-      setBlobUrl(url);
-      
-      return () => {
-        URL.revokeObjectURL(url);
-      };
+      setBlobUrl('');
     }
   }, [html, mode, isMounted, isClient, baseUrl]);
 
@@ -285,14 +504,17 @@ export const Preview = ({
     setIsMounted(true);
   }, []);
 
-  // 清理 Blob URL
-  useEffect(() => {
-    return () => {
-      if (blobUrl) {
-        URL.revokeObjectURL(blobUrl);
-      }
-    };
-  }, []);
+  // 🔍 调试: 监控sessionDir和pptStatus的变化
+  // useEffect(() => {
+  //   console.log('🔍 Preview组件状态更新:', {
+  //     sessionDir,
+  //     pptStatus,
+  //     hasSessionDir: !!sessionDir,
+  //     isStatusDone: pptStatus === 'done',
+  //     downloadEnabled: !!(sessionDir && pptStatus === 'done'),
+  //     timestamp: new Date().toLocaleTimeString()
+  //   });
+  // }, [sessionDir, pptStatus]);
 
   const [hoveredElement, setHoveredElement] = useState<HTMLElement | null>(null);
   const [isEditMode, setIsEditMode] = useState(false);
@@ -367,10 +589,9 @@ export const Preview = ({
     requestAnimationFrame(performScroll);
   };
 
-  // 🔥 修改：手动刷新iframe - 仅使用Blob URL方式
   const handleRefreshIframe = () => {
     isManualRefresh.current = true;
-    if (!iframeRef?.current || !html || !baseUrl) return;
+    if (!iframeRef?.current) return;
 
     const iframe = iframeRef.current;
     try {
@@ -379,32 +600,31 @@ export const Preview = ({
       lastScrollTop.current = 0;
     }
 
-    // 重新创建Blob URL
-    const fullHtmlContent = createFullHtmlContent(html, baseUrl, mode);
-    const blob = new Blob([fullHtmlContent], { type: 'text/html' });
-    const newUrl = URL.createObjectURL(blob);
-
-    // 清理旧的Blob URL
-    if (blobUrl) {
-      URL.revokeObjectURL(blobUrl);
-    }
-
-    // 设置新的Blob URL
-    setBlobUrl(newUrl);
-
-    // 恢复滚动位置
     const restoreScroll = () => {
-      setTimeout(() => {
-        if (iframeRef.current?.contentWindow) {
-          try {
-            iframeRef.current.contentWindow.scrollTo(0, lastScrollTop.current);
-          } catch(e) {/* ignore */}
-        }
-        isManualRefresh.current = false;
-      }, 100);
+        setTimeout(() => {
+            if (iframeRef.current?.contentWindow) {
+                try {
+                    iframeRef.current.contentWindow.scrollTo(0, lastScrollTop.current);
+                } catch(e) {/* ignore */}
+            }
+            isManualRefresh.current = false;
+        }, 100);
     };
 
-    restoreScroll();
+    if (mode === "ui") {
+      if (html && baseUrl) {
+        const processedHtml = processHtmlForIframe(html, baseUrl);
+        const blob = new Blob([processedHtml], { type: 'text/html' });
+        const newUrl = URL.createObjectURL(blob);
+        if (blobUrl) URL.revokeObjectURL(blobUrl);
+        setBlobUrl(newUrl);
+      }
+    } else {
+      iframe.srcdoc = EMPTY_IFRAME_CONTENT;
+      setTimeout(() => {
+        iframe.srcdoc = finalSrcDoc || EMPTY_IFRAME_CONTENT;
+      }, 10);
+    }
   };
 
   const toggleEditMode = () => {
@@ -722,7 +942,7 @@ export const Preview = ({
         }
       }
 
-      // 拦截所有 <a> 跳转，仅替换 iframe 内右侧 preview 的页面内容为"返回"按钮页
+      // 拦截所有 <a> 跳转，仅替换 iframe 内右侧 preview 的页面内容为“返回”按钮页
       try {
         // 若之前已绑定，先移除旧监听，避免重复绑定
         const prevHandler = (iframeWindow as any).__linkClickInterceptor as ((e: MouseEvent) => void) | undefined;
@@ -750,7 +970,7 @@ export const Preview = ({
           );
           (iframeWindow as any).__previewBackupScrollTop = scrollY;
 
-          // 将页面替换为仅含"返回"按钮的简易界面（不创建全局遮罩，不影响外部 UI）
+          // 将页面替换为仅含“返回”按钮的简易界面（不创建全局遮罩，不影响外部 UI）
           iframeDocument.body.innerHTML = "";
 
           const container = iframeDocument.createElement("div");
@@ -830,6 +1050,140 @@ export const Preview = ({
       }
     }
   };
+  
+  const finalSrcDoc = useMemo(() => {
+    if (!isMounted || !isClient) return EMPTY_IFRAME_CONTENT;
+    if (mode === 'ppt') {
+      const pptStyles = `
+        body {
+          margin: 0;
+          padding: 0;
+          background-color: #525659; /* Dark background for contrast */
+        }
+        .ppt-container {
+          padding: 0;
+          width: 100%;
+          align-items: flex-start; /* 改为左对齐 */
+        }
+      `;
+
+      const scaleScript = `
+        <script>
+          function scaleSlides() {
+            const slides = document.querySelectorAll('.slide');
+            if (!slides.length) return;
+
+            // 获取更精确的容器宽度
+            const iframe = window.parent.document.querySelector('#preview-iframe');
+            const containerWidth = iframe ? iframe.offsetWidth : (document.body.clientWidth || window.innerWidth);
+            const slideWidth = 1280;
+            const slideHeight = 720;
+            const originalMarginBottom = 40;
+            const leftMargin = 10;
+
+            // 计算可用宽度（减去左边距）
+            const availableWidth = Math.max(containerWidth - leftMargin, 200); // 最小200px
+            
+            // 计算缩放比例，允许缩放到任意大小
+            const scale = availableWidth / slideWidth;
+            
+            // 强制更新所有slide的样式
+            slides.forEach((slide, index) => {
+              // 清除之前的transform，强制重新应用
+              slide.style.transform = '';
+              slide.style.width = '';
+              slide.style.margin = '';
+              slide.style.marginBottom = '';
+              
+              // 延迟一帧后重新应用样式，确保浏览器重新计算
+              requestAnimationFrame(() => {
+                slide.style.transform = 'scale(' + scale + ')';
+                slide.style.transformOrigin = 'top left';
+                slide.style.width = slideWidth + 'px';
+                slide.style.maxWidth = 'none';
+                slide.style.margin = '0 0 ' + (originalMarginBottom * scale) + 'px 0';
+                slide.style.marginBottom = (originalMarginBottom * scale) + 'px';
+              });
+            });
+
+            // 更新容器样式
+            const container = document.querySelector('.ppt-container');
+            if (container) {
+              container.style.width = '100%';
+              container.style.maxWidth = '100%';
+              container.style.overflowX = 'hidden';
+              container.style.alignItems = 'flex-start';
+            }
+
+            // 更新body最小宽度
+            const scaledSlideWidth = slideWidth * scale;
+            document.body.style.minWidth = Math.max(scaledSlideWidth + leftMargin, 220) + 'px';
+            
+            console.log('PPT缩放更新:', {
+              containerWidth,
+              availableWidth,
+              scale: scale.toFixed(3),
+              scaledWidth: scaledSlideWidth.toFixed(0)
+            });
+          }
+
+          // 使用ResizeObserver监听iframe尺寸变化
+          let resizeObserver;
+          const iframe = window.parent.document.querySelector('#preview-iframe');
+          if (iframe && window.ResizeObserver) {
+            resizeObserver = new ResizeObserver(() => {
+              clearTimeout(window.scaleTimeout);
+              window.scaleTimeout = setTimeout(scaleSlides, 50);
+            });
+            resizeObserver.observe(iframe);
+          }
+
+          // DOM变化监听
+          const observer = new MutationObserver(() => {
+            clearTimeout(window.scaleTimeout);
+            window.scaleTimeout = setTimeout(scaleSlides, 100);
+          });
+          observer.observe(document.body, { childList: true, subtree: true });
+
+          // 窗口resize监听（备用）
+          window.addEventListener('resize', () => {
+            clearTimeout(window.resizeTimeout);
+            window.resizeTimeout = setTimeout(scaleSlides, 100);
+          });
+          
+          // 初始加载时执行
+          scaleSlides();
+          
+          // 延迟再执行一次，确保iframe完全加载
+          setTimeout(scaleSlides, 300);
+        </script>
+      `;
+
+      return `
+        <!DOCTYPE html>
+        <html lang="zh-CN">
+        <head>
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <base href="${baseUrl}">
+            <style>
+              ${pptStyles}
+              ${CSS_CONTENT}
+            </style>
+            <title>Preview</title>
+        </head>
+        <body>
+            <div class="ppt-container">${html}</div>
+            ${scaleScript}
+        </body>
+        </html>
+      `;
+    }
+    if (blobUrl) return undefined;
+    return processHtmlForIframe('', baseUrl);
+  }, [isMounted, mode, html, blobUrl, isClient, baseUrl]);
+
+  
 
   return (
     <div
@@ -859,7 +1213,6 @@ export const Preview = ({
       {mode === "ppt" && isEditMode && (<div className="absolute top-3 left-3 bg-blue-500 text-white text-xs px-2 py-1 rounded-md flex items-center gap-1 z-20"><TbPointer />编辑模式</div>)}
       {mode === "ppt" && showShortcuts && isEditMode && (<div className="absolute bottom-16 lg:bottom-20 right-3 lg:right-5 bg-popover text-popover-foreground text-xs px-3 py-2 rounded-md z-20 max-w-xs"><div className="font-semibold mb-2">快捷键:</div><div className="grid grid-cols-1 gap-1"><div>Ctrl+B: 加粗</div><div>Ctrl+I: 斜体</div><div>Ctrl+U: 下划线</div><div>Ctrl+Z: 撤销</div></div></div>)}
 
-      {/* 🔥 核心修改：完全移除srcdoc，只使用src */}
       <iframe
         id="preview-iframe"
         ref={iframeRef}
@@ -877,10 +1230,9 @@ export const Preview = ({
               currentTab !== "preview" && device === "desktop" && (mode === "ui" || mode === "ppt"),
           }
         )}
-        src={blobUrl || undefined}
-        // 🔥 完全移除srcdoc属性
+        src={isMounted && blobUrl ? blobUrl : undefined}
+        srcDoc={finalSrcDoc}
         onLoad={handleIframeLoad}
-        allow="clipboard-read; clipboard-write"
       />
 
       {mode === "ppt" && (
@@ -906,35 +1258,34 @@ export const Preview = ({
             </Tooltip>
           </TooltipProvider>
           {isEditMode && (<button className="bg-secondary shadow-md text-secondary-foreground text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border border-border hover:bg-secondary/80 transition-all duration-100 cursor-pointer" onClick={() => setShowShortcuts(!showShortcuts)} title="显示快捷键"><TbKeyboard />快捷键</button>)}
-          {/* <button className="bg-card shadow-md text-card-foreground text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border border-border hover:brightness-150 transition-all duration-100 cursor-pointer" onClick={handleRefreshIframe}><TbReload />刷新</button> */}
           <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button 
-                  className={classNames(
-                    "shadow-md text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border transition-all duration-100",
-                    sessionDir && pptStatus === 'done' 
-                      ? "bg-green-50 border-green-300 hover:bg-green-100 text-green-700 dark:bg-green-950 dark:border-green-700 dark:hover:bg-green-900 dark:text-green-300 cursor-pointer opacity-100" 
-                      : "bg-card border-border text-card-foreground cursor-not-allowed opacity-50"
-                  )}
-                  onClick={sessionDir && pptStatus === 'done' ? downloadPPT : () => {
-                    if (!sessionDir) {
-                      toast.warning('请先生成PPT');
-                    } else if (pptStatus !== 'done') {
-                      toast.warning('请等待PPT生成完成');
-                    }
-                  }}
-                  disabled={isDownloading || !sessionDir || pptStatus !== 'done'}
-                >
-                  <TbDownload />
-                  {isDownloading ? '下载中...' : '下载'}
-                </button>
-              </TooltipTrigger>
-              <TooltipContent align="start" className="bg-popover text-xs text-popover-foreground py-1 px-2 rounded-md -translate-y-0.5">
-                <p>{!sessionDir ? "请先生成PPT" : pptStatus !== 'done' ? "请等待PPT生成完成" : "下载PPT"}</p>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button 
+                      className={classNames(
+                        "shadow-md text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border transition-all duration-100",
+                        sessionDir && pptStatus === 'done' 
+                          ? "bg-green-50 border-green-300 hover:bg-green-100 text-green-700 dark:bg-green-950 dark:border-green-700 dark:hover:bg-green-900 dark:text-green-300 cursor-pointer opacity-100" 
+                          : "bg-card border-border text-card-foreground cursor-not-allowed opacity-50"
+                      )}
+                      onClick={sessionDir && pptStatus === 'done' ? downloadPPT : () => {
+                        if (!sessionDir) {
+                          toast.warning('请先生成PPT');
+                        } else if (pptStatus !== 'done') {
+                          toast.warning('请等待PPT生成完成');
+                        }
+                      }}
+                      disabled={isDownloading || !sessionDir || pptStatus !== 'done'}
+                    >
+                      <TbDownload />
+                      {isDownloading ? '下载中...' : '下载'}
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent align="start" className="bg-popover text-xs text-popover-foreground py-1 px-2 rounded-md -translate-y-0.5">
+                    <p>{!sessionDir ? "请先生成PPT" : pptStatus !== 'done' ? "请等待PPT生成完成" : "下载PPT"}</p>
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
         </div>
       )}
       
