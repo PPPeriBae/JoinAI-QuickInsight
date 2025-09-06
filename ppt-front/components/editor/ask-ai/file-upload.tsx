@@ -94,9 +94,13 @@ export function FileUpload({ mode, disabled = false, onFileUpload }: FileUploadP
           className="bg-popover text-xs text-popover-foreground py-1 px-2 rounded-md -translate-y-0.5"
         >
           {isPPTMode 
-            ? "支持 PDF, DOCX, DOC, TXT, MD (最大30MB)" 
+            ? "支持 PDF, DOC, TXT(最大30MB)" 
             : "仅在 PPT 模式下可用"
           }
+          {/* {isPPTMode 
+            ? "支持 PDF, DOCX, DOC, TXT, MD (最大30MB)" 
+            : "仅在 PPT 模式下可用"
+          } */}
         </TooltipContent>
       </Tooltip>
 

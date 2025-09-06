@@ -203,7 +203,7 @@ export class PPTApiClient {
     return result;
   }
    /**
-   * 3. 修改PPT大纲接口 (新增)
+   * 3. 修改PPT大纲接口 
    * POST /modify_outline
    */
   async modifyOutline(sessionDir: string, outline: string): Promise<ModifyOutlineResponse> {
@@ -261,6 +261,26 @@ export class PPTApiClient {
     if (!response.ok) {
       throw new Error(`清理Session失败: ${response.statusText}`);
     }
+  }
+
+   /**
+   * 6. 获取大纲接口
+   * GET /get_outline
+   */
+  async getOutline(sessionDir: string): Promise<{ outline: string }> {
+    const formData = new FormData();
+    formData.append('session_dir', sessionDir);
+
+    const response = await fetch(`${this.baseUrl}/get_outline`, {
+      method: 'POST',
+      body: formData,
+    });
+
+    if (!response.ok) {
+      throw new Error(`获取大纲失败: ${response.statusText}`);
+    }
+
+    return response.json();
   }
 
   /**

@@ -190,7 +190,7 @@ export function AskAI({
   const [hasAsked, setHasAsked] = useState(false);
   const [previousPrompt, setPreviousPrompt] = useState("");
   const [provider, setProvider] = useLocalStorage("provider", "auto");
-  const [model, setModel] = useLocalStorage("model", "Qwen3-235B_sort1");
+  const [model, setModel] = useLocalStorage("model", "qwen3_coder");
   const [openProvider, setOpenProvider] = useState(false);
   const [providerError, setProviderError] = useState("");
   const [openProModal, setOpenProModal] = useState(false);
@@ -215,35 +215,7 @@ export function AskAI({
   const [pptHtml, setPptHtml] = useState<string>('');
   // 在 AskAI 组件的状态定义区域，和其他 useState 一起
   const [isDownloading, setIsDownloading] = useState(false);
-  
-  // 重置所有状态的函数
-  // const resetAll = () => {
-  //   setPrompt('');
-  //   setHasAsked(false);
-  //   setPreviousPrompt('');
-  //   setThink(undefined);
-  //   setOpenThink(false);
-  //   setIsThinking(true);
-  //   setIsFollowUp(false);
-  //   setUploadedFileContent('');
-  //   setUploadedFile(null);
-  //   setPptStage('upload');
-  //   setOutlineData([]);
-  //   setRawOutlineText('');
-  //   setOriginalOutlineJSON(null);
-  //   setCurrentSession(null);
-  //   setPptHtml('');
-  //   setIsGeneratingPPT(false);
-  //   setPptProgress({ stage: '', progress: 0 });
-  // };
-  
-  // 在组件挂载时设置resetRef
-  // useEffect(() => {
-  //   if (resetRef) {
-  //     resetRef.current = resetAll;
-  //   }
-  // }, [resetRef]);
-  // 将这个函数定义移动到组件顶部，紧接着其他 state 定义之后
+
   const resetAll = useCallback(() => {
     setPrompt('');
     setHasAsked(false);
@@ -289,80 +261,51 @@ export function AskAI({
     setCurrentSession(null);
   };
 
-  // 新的PPT生成流程：1. 上传文件并生成大纲
-  // const generateOutlineFromFile = async () => {
-  //   if (!uploadedFile) {
-  //     toast.error('请先上传文件');
-  //     return;
-  //   }
-
-  //   setIsGeneratingPPT(true);
-  //   setPptStage('outline');
-  //   setPptProgress({ stage: '上传文件并生成大纲', progress: 0 });
-
-  //   try {
-  //     const apiClient = createPPTApiClient();
-      
-  //     // 1. 上传文件
-  //     setPptProgress({ stage: '上传文件', progress: 25 });
-  //     const uploadResult = await apiClient.uploadFile(uploadedFile, prompt);
-      
-  //     setCurrentSession({
-  //       sessionDir: uploadResult.session_dir,
-  //       prompt: uploadResult.prompt
-  //     });
-
-  //     // 2. 生成大纲
-  //     setPptProgress({ stage: '生成大纲', progress: 50 });
-  //     let outlineContent = '';
-      
-  //     await apiClient.generateOutline(
-  //       uploadResult.session_dir,
-  //       prompt,
-  //       model as string, // Pass the selected model
-  //       (data: any) => {
-  //         if (data.content) {
-  //           outlineContent += data.content;
-  //           setPptProgress({ stage: '生成大纲', progress: 75 });
-  //         }
-  //       }
-  //     );
-  //     console.log('outlineContent====>', outlineContent);
-  //     // 3. 解析大纲为树形结构
-  //     setRawOutlineText(outlineContent);
-  //     console.log('Outline JSON====>', outlineContent);
-  //     try {
-  //       const outlineJSON = JSON.parse(outlineContent);
-  //       console.log('Outline JSON====>', outlineJSON);
-  //       setOriginalOutlineJSON(outlineJSON); // 保存原始JSON数据
-  //       const treeData = parseOutlineToTree(outlineJSON);
-  //       setOutlineData(treeData);
-  //       setOutline(treeData);
-  //       setUserEditedOutline?.(treeData);
-  //     } catch (error) {
-  //       console.warn('大纲不是有效的JSON格式，尝试作为文本解析:', error);
-  //       const treeData = parseOutlineToTree(outlineContent);
-  //       setOutlineData(treeData);
-  //       setOutline(treeData);
-  //       setUserEditedOutline?.(treeData);
-  //     }
-      
-  //     setPptProgress({ stage: '大纲生成完成', progress: 100 });
-  //     setPptStage('editing');
-  //     setPptStatus('outlining');
-      
-  //     toast.success('大纲生成完成，请上方编辑器中修改大纲，并点击确认提交');
-      
-  //   } catch (error: any) {
-  //     console.error('生成大纲失败:', error);
-  //     toast.error(`生成大纲失败: ${error.message}`);
-  //     setPptStage('upload');
-  //   } finally {
-  //     setIsGeneratingPPT(false);
-  //     setPptProgress({ stage: '', progress: 0 });
-  //   }
-  // };
 const generateOutlineFromFile = async () => {
+    // 🔧 修改1: 如果已经有sessionDir（从历史记录恢复），则直接使用它而不是创建新的
+    if (sessionDir && !uploadedFile) {
+      toast.info('使用已恢复的会话');
+      setIsGeneratingPPT(true);
+      setPptStage('outline');
+      setPptProgress({ stage: '恢复会话数据', progress: 50 });
+      
+      try {
+        const apiClient = createPPTApiClient();
+        
+        // 直接获取已存在的大纲数据
+        const outlineResult = await apiClient.getOutline(sessionDir);
+        const outlineContent = outlineResult.outline;
+        
+        setRawOutlineText(outlineContent);
+        const outlineJSON = cleanAndParseOutline(outlineContent);
+
+        if (outlineJSON) {
+          setOriginalOutlineJSON(outlineJSON);
+          const treeData = parseOutlineToTree(outlineJSON);
+          
+          setOutlineData(treeData);
+          setOutline(treeData);
+          setUserEditedOutline?.(treeData);
+          
+          setPptProgress({ stage: '会话恢复完成', progress: 100 });
+          setPptStage('editing');
+          setPptStatus('outlining');
+          
+          toast.success('会话已恢复，请继续编辑大纲');
+        } else {
+          throw new Error("无法解析已保存的大纲");
+        }
+      } catch (error: any) {
+        console.error('恢复会话失败:', error);
+        toast.error(`恢复会话失败: ${error.message}`);
+        setPptStage('upload');
+        setPptStatus('idle');
+      } finally {
+        setIsGeneratingPPT(false);
+        setPptProgress({ stage: '', progress: 0 });
+      }
+      return;
+    }
     if (!uploadedFile) {
       toast.error('请先上传文件');
       return;
@@ -1031,7 +974,8 @@ const generateOutlineFromFile = async () => {
         </div>
         <div className="flex items-center justify-between gap-2 px-4 pb-3">
           <div className="flex-1 flex items-center justify-start gap-1.5">
-              <Tooltip>
+            {/* 编辑模式和局部修改模式暂时隐藏，目前不支持这个功能 */}
+              {/* <Tooltip>
                 <TooltipTrigger asChild>
                   <Button
                     size="xs"
@@ -1058,7 +1002,7 @@ const generateOutlineFromFile = async () => {
                 >
                   选择您想修改的元素，或直接说明需求。
                 </TooltipContent>
-              </Tooltip>
+              </Tooltip> */}
           </div>
           <div className="flex items-center justify-end gap-2">
             <History 
@@ -1130,7 +1074,8 @@ const generateOutlineFromFile = async () => {
           open={openProModal}
           onClose={() => setOpenProModal(false)}
         />
-          <div className="absolute top-0 right-0 -translate-y-[calc(100%+8px)] select-none text-xs text-muted-foreground flex items-center justify-center gap-2 bg-card border-2 border-border/60 dark:border-border rounded-md p-1 pr-2.5 shadow-sm dark:shadow-none hover:border-border dark:hover:border-border transition-all duration-200">
+         {/* 编辑模式和局部修改模式暂时隐藏，目前不支持这个功能 */}
+          {/* <div className="absolute top-0 right-0 -translate-y-[calc(100%+8px)] select-none text-xs text-muted-foreground flex items-center justify-center gap-2 bg-card border-2 border-border/60 dark:border-border rounded-md p-1 pr-2.5 shadow-sm dark:shadow-none hover:border-border dark:hover:border-border transition-all duration-200">
             <label
               htmlFor="diff-patch-checkbox"
               className="flex items-center gap-1.5 cursor-pointer"
@@ -1157,7 +1102,7 @@ const generateOutlineFromFile = async () => {
               )}
             </label>
             <FollowUpTooltip />
-          </div>
+          </div> */}
       </div>
     </div>
   );
