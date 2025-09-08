@@ -6,6 +6,38 @@
 
 ---
 
+## [1.0.3] - 2025-09-08 - 上游项目更新合并 🔄
+
+### 🔄 **上游项目同步**
+- **合并原项目最新更新**: 同步来自 `oosk-hu/joinai-vibe-coding` 的最新功能改进
+- **PPT历史回溯bug修复**: 修复PPT历史记录回溯功能的相关问题
+- **UI组件优化**: 隐藏未开发完成的功能组件，提升用户体验
+- **提示词优化**: 将大纲编辑器相关提示词改为内容编辑器，更准确描述功能
+
+### 🆕 **新增功能**
+- **获取大纲接口**: 新增PPT大纲获取API接口，支持更灵活的大纲管理
+- **PPT前端组件增强**: 优化PPT前端的文件上传、编辑器和预览组件
+
+### 🔧 **技术改进**
+- **后端API扩展**: `backend/app/routers/ppt.py` 新增大纲获取相关接口
+- **前端组件重构**: 优化PPT前端多个核心组件的代码结构
+- **API客户端完善**: `ppt-front/lib/ppt-api.ts` 增强API调用功能
+
+### 📁 **影响文件**
+- `backend/app/routers/ppt.py` - 新增获取大纲接口
+- `ppt-front/components/editor/ask-ai/file-upload.tsx` - 文件上传组件优化
+- `ppt-front/components/editor/ask-ai/index.tsx` - AI交互组件重构
+- `ppt-front/components/editor/index.tsx` - 主编辑器组件改进
+- `ppt-front/components/editor/preview/index.tsx` - 预览组件优化
+- `ppt-front/lib/ppt-api.ts` - API客户端功能扩展
+
+### 🎯 **合并信息**
+- **上游提交**: 3个新提交 (3f99943, 3c57e5c, df10bdc)
+- **合并方式**: Fast-forward 快进合并，无冲突
+- **同步状态**: 本地和fork仓库已同步到最新版本
+
+---
+
 ## [1.0.2] - 2025-09-04 - Docker脚本文件补充上传 📦
 
 ### 📦 **Docker部署文件完善**
