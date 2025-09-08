@@ -651,3 +651,33 @@ async def modify_outline(session_dir: str = Form(...), outline: str = Form(...))
 
     logger.info(f"[PPT-MODIFY][SID:{sid}],修改outline成功! session_dir={session_dir}")
     return {"status": "success", "message": "outline修改成功", "outline": outline_data}
+
+@router.post("/get_outline")
+async def get_outline(session_dir: str = Form(...)):
+    """
+    获取PPT大纲
+    Args:
+        session_dir: 会话目录
+    Returns:
+        dict: 包含大纲内容的响应
+    """
+    # 从session_dir中提取session_id
+    sid = session_dir.split("/")[-1]
+    try:
+        outline_file_path = Path(session_dir) / "outline.json"
+        if not outline_file_path.exists():
+            raise HTTPException(status_code=400, detail="outline.json文件不存在")
+
+        # 读取大纲文件
+        with open(outline_file_path, "r", encoding="utf-8") as f:
+            outline_content = json.load(f)
+
+        logger.info(f"[PPT-GET-OUTLINE][SID:{sid}] 获取大纲成功! session_dir={session_dir}")
+        return {"outline": outline_content}
+        
+    except HTTPException as e:
+        # 重新抛出业务异常
+        raise
+    except Exception as e:
+        logger.error(f"[PPT-GET-OUTLINE][SID:{sid}] 获取PPT大纲失败: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"获取PPT大纲失败: {str(e)}")

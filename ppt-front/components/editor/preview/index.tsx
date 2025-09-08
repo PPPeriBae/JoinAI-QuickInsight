@@ -4,7 +4,7 @@ import { useMemo, useState, useRef, useEffect } from "react";
 import classNames from "classnames";
 import { toast } from "sonner";
 import { TbReload, TbEdit, TbEye, TbPointer, TbKeyboard, TbBold, TbItalic, TbUnderline, TbPalette, TbDownload } from "react-icons/tb";
-
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { htmlTagToText } from "@/lib/html-tag-to-text";
 import { createPPTApiClient } from "@/lib/ppt-api";
 
@@ -1237,42 +1237,55 @@ export const Preview = ({
 
       {mode === "ppt" && (
         <div className="absolute bottom-3 lg:bottom-5 right-3 lg:right-5 flex gap-2 z-20">
-          <button className={classNames("shadow-md text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border transition-all duration-100 cursor-pointer", { "bg-blue-600 border-blue-500 hover:bg-blue-700 text-white": isEditMode, "bg-card border-border hover:brightness-150 text-card-foreground": !isEditMode })} onClick={toggleEditMode}>
-            {isEditMode ? <TbEye /> : <TbEdit />}
-            {isEditMode ? "预览" : "编辑"}
-          </button>
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button 
+                  className={classNames(
+                    "shadow-md text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border transition-all duration-100 cursor-not-allowed opacity-50",
+                    { "bg-blue-600 border-blue-500 hover:bg-blue-700 text-white": isEditMode, "bg-card border-border hover:brightness-150 text-card-foreground": !isEditMode }
+                  )}
+                  onClick={toggleEditMode} 
+                  disabled={true}
+                >
+                  {isEditMode ? <TbEye /> : <TbEdit />}
+                  {isEditMode ? "预览" : "编辑"}
+                </button>
+              </TooltipTrigger>
+              <TooltipContent align="start" className="bg-popover text-xs text-popover-foreground py-1 px-2 rounded-md -translate-y-0.5">
+                <p>正在紧急开发中...</p>
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
           {isEditMode && (<button className="bg-secondary shadow-md text-secondary-foreground text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border border-border hover:bg-secondary/80 transition-all duration-100 cursor-pointer" onClick={() => setShowShortcuts(!showShortcuts)} title="显示快捷键"><TbKeyboard />快捷键</button>)}
-          <button 
-            className={classNames(
-              "shadow-md text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border transition-all duration-100 cursor-pointer",
-              sessionDir && pptStatus === 'done' ? "bg-green-50 border-green-300 hover:bg-green-100 text-green-700 dark:bg-green-950 dark:border-green-700 dark:hover:bg-green-900 dark:text-green-300" : "bg-gray-50 border-gray-300 text-gray-400 cursor-not-allowed dark:bg-gray-950 dark:border-gray-700 dark:text-gray-500"
-            )}
-            onClick={sessionDir && pptStatus === 'done' ? downloadPPT : () => {
-              // 🔍 调试日志：检查下载按钮不可用的原因
-              console.log('⚠️ 下载按钮不可用，状态检查:', {
-                sessionDir,
-                pptStatus,
-                hasSessionDir: !!sessionDir,
-                isStatusDone: pptStatus === 'done',
-                downloadEnabled: !!(sessionDir && pptStatus === 'done')
-              });
-              if (!sessionDir) {
-                toast.warning('请先生成PPT');
-              } else if (pptStatus !== 'done') {
-                toast.warning('请等待PPT生成完成');
-              }
-            }}
-            disabled={isDownloading || !sessionDir || pptStatus !== 'done'}
-            title={
-              !sessionDir ? "需要先生成PPT" : 
-              pptStatus !== 'done' ? "请等待PPT生成完成" : 
-              "下载PPT"
-            }
-            
-          >
-            <TbDownload />
-            {isDownloading ? '下载中...' : '下载'}
-          </button>
+          <TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button 
+                      className={classNames(
+                        "shadow-md text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border transition-all duration-100",
+                        sessionDir && pptStatus === 'done' 
+                          ? "bg-green-50 border-green-300 hover:bg-green-100 text-green-700 dark:bg-green-950 dark:border-green-700 dark:hover:bg-green-900 dark:text-green-300 cursor-pointer opacity-100" 
+                          : "bg-card border-border text-card-foreground cursor-not-allowed opacity-50"
+                      )}
+                      onClick={sessionDir && pptStatus === 'done' ? downloadPPT : () => {
+                        if (!sessionDir) {
+                          toast.warning('请先生成PPT');
+                        } else if (pptStatus !== 'done') {
+                          toast.warning('请等待PPT生成完成');
+                        }
+                      }}
+                      disabled={isDownloading || !sessionDir || pptStatus !== 'done'}
+                    >
+                      <TbDownload />
+                      {isDownloading ? '下载中...' : '下载'}
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent align="start" className="bg-popover text-xs text-popover-foreground py-1 px-2 rounded-md -translate-y-0.5">
+                    <p>{!sessionDir ? "请先生成PPT" : pptStatus !== 'done' ? "请等待PPT生成完成" : "下载PPT"}</p>
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
         </div>
       )}
       
