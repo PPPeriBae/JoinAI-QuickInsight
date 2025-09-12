@@ -37,6 +37,39 @@ logger = logging.getLogger(__name__)
 supported_extensions = ['.pdf', '.docx', '.txt']
 
 
+def filter_cover_pages(pages, session_id=None):
+    """
+    过滤掉可能的首页/封面页，避免重复生成首页
+
+    Args:
+        pages: 大纲页面列表
+        session_id: 会话ID，用于日志记录
+
+    Returns:
+        list: 过滤后的页面列表
+    """
+    cover_keywords = [
+        "封面", "首页", "标题页", "目录", "cover", "title page",
+        "封面页", "目录页", "导言", "前言", "开场", "介绍页"
+    ]
+    filtered_pages = []
+
+    for page in pages:
+        page_title = page.get("title", "").lower()
+        is_cover_page = any(keyword.lower() in page_title for keyword in cover_keywords)
+
+        if not is_cover_page:
+            filtered_pages.append(page)
+        else:
+            if session_id:
+                logger.info(f"[PPT-GENERATE][SID:{session_id}] 跳过疑似首页: {page.get('title')}")
+
+    if session_id:
+        logger.info(f"[PPT-GENERATE][SID:{session_id}] 过滤前页面数: {len(pages)}, 过滤后页面数: {len(filtered_pages)}")
+
+    return filtered_pages
+
+
 @router.post("/upload")
 async def upload_ppt(file: UploadFile = File(...),
                      prompt: Optional[str] = Form(default="")):
@@ -425,6 +458,9 @@ async def generate_ppt(session_dir: str = Form(...),
                 input_text = f.read()
             
             outline_pages = outline.get("pages", [])
+
+            # 过滤掉可能的首页/封面页，避免重复生成首页
+            outline_pages = filter_cover_pages(outline_pages, sid)
 
             for i, page in enumerate(outline_pages):
                 page = f"页码{i+1}\n{page}"
