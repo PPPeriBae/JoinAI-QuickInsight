@@ -34,6 +34,10 @@ export interface PPTProgressiveStreamData extends PPTStreamData {
   partialOutline?: PartialOutline;
   completedPages?: number;
   isOutlineComplete?: boolean;
+  // 重试相关字段
+  retry?: boolean;
+  attempt?: number;
+  resetState?: boolean;
 }
 
 // v2.0.0: 移除PPTApiConfig接口，不再需要外部传入baseUrl
@@ -359,6 +363,53 @@ export class PPTApiClient {
   }
 
   /**
+   * 智能检测内容异常（用于检测流式中断导致的内容问题）
+   */
+  private detectContentAnomaly(content: string): boolean {
+    try {
+      // 1. 检测真正的异常：完整JSON对象后还有新的JSON开始
+      // 匹配 } 后跟 { 的模式，这表示一个JSON对象结束后又开始了新的JSON对象
+      const completeJsonRegex = /\}\s*\{/g;
+      const matches = content.match(completeJsonRegex);
+      if (matches && matches.length > 0) {
+        console.warn('🚨 检测到完整JSON后还有新的JSON开始，可能是重试导致的内容重复');
+        return true;
+      }
+
+      // 2. 检测异常的内容长度（超过预期的JSON大小）
+      // 正常的PPT大纲JSON不应该超过50KB
+      if (content.length > 50000) {
+        console.warn('🚨 检测到异常的内容长度，可能是重复累积导致的');
+        return true;
+      }
+
+      // 3. 检测括号严重不平衡（调整阈值，更宽松一些）
+      const braceBalance = (str: string) => {
+        let count = 0;
+        for (const char of str) {
+          if (char === '{') count++;
+          else if (char === '}') count--;
+        }
+        return count;
+      };
+
+      const balance = braceBalance(content);
+
+      // 如果括号严重不平衡（超过10个未闭合的括号），可能是异常
+      // 调整阈值从5到10，减少正常流式传输时的误判
+      if (Math.abs(balance) > 10) {
+        console.warn('🚨 检测到严重的括号不平衡，可能是流式中断导致的');
+        return true;
+      }
+
+      return false;
+    } catch (e) {
+      console.warn('内容异常检测失败:', e);
+      return false;
+    }
+  }
+
+  /**
    * 处理渐进式流式响应（用于大纲生成）
    */
   private async handleProgressiveStreamResponse(
@@ -403,9 +454,34 @@ export class PPTApiClient {
                 throw new Error(data.message || '生成过程中发生错误');
               }
 
+              // 检查重试通知
+              if ((data as any).retry) {
+                console.log(`🔄 收到重试通知: ${data.message}`);
+                // 重置状态
+                fullContent = '';
+                lastCompletedPages = 0;
+
+                // 通知前端重置状态
+                if (onChunk) {
+                  onChunk({
+                    ...data,
+                    resetState: true,
+                    retry: true,
+                    attempt: (data as any).attempt
+                  } as PPTProgressiveStreamData);
+                }
+                continue;
+              }
+
               // 累积内容
               if (data.content) {
                 fullContent += data.content;
+
+                // 智能检测内容异常
+                if (this.detectContentAnomaly(fullContent)) {
+                  console.warn('🚨 检测到内容异常，可能是流式中断导致的');
+                  // 可以在这里添加额外的处理逻辑
+                }
 
                 // 尝试渐进式解析
                 const parseResult = parseProgressiveOutline(fullContent);
