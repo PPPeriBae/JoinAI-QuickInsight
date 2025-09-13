@@ -159,3 +159,12 @@ next-env.d.ts
 output/
 .bash_history
 __pycache__
+
+# 忽略带特定后缀的提示词文件（个人定制版本）
+*_lq.yaml
+*_lq.html
+*_lq.css
+*_xy.yaml
+*_xy.html
+*_xy.css
+test_retry_mechanism.py

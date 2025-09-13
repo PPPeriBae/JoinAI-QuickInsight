@@ -337,6 +337,34 @@ const generateOutlineFromFile = async () => {
         prompt,
         model as string,
         (data: any) => {
+          //  console.log('🎯 收到大纲生成数据:', data);
+
+          // 🔄 处理重试通知
+          if (data.resetState || data.retry) {
+            console.log('🔄 处理重试状态重置');
+
+            // 重置所有相关状态
+            setOutlineData([]);
+            setOutline([]);
+            lastDisplayedPages = 0;
+            outlineContent = ''; // 重置累积内容
+
+            // 显示重试提示
+            const retryMessage = data.message || `正在重新生成大纲（第${data.attempt || 1}次尝试）`;
+            toast.info(retryMessage, {
+              id: 'outline-retry',
+              duration: 3000
+            });
+
+            // 更新进度显示
+            setPptProgress({
+              stage: retryMessage,
+              progress: 20
+            });
+
+            return; // 不执行后续的渐进式显示逻辑
+          }
+
           if (data.content) {
             outlineContent += data.content;
           }
@@ -404,11 +432,22 @@ const generateOutlineFromFile = async () => {
         console.error("无法解析的大纲内容:", outlineContent);
         throw new Error("无法解析的大纲内容");
       }
-      
+
     } catch (error: any) {
       // 统一处理所有错误（API错误 或 解析错误）
       console.error('生成大纲失败:', error);
-      toast.error(error.message || '生成大纲失败，请稍后重试');
+
+      // 清理重试相关的toast
+      toast.dismiss('outline-retry');
+      toast.dismiss('progressive-outline');
+
+      // 根据错误类型显示不同的提示
+      if (error.message?.includes('流式中断') || error.message?.includes('重试')) {
+        toast.error('大纲生成多次重试失败，请稍后再试或检查网络连接');
+      } else {
+        toast.error(error.message || '生成大纲失败，请稍后重试');
+      }
+
       // 重置状态，让用户可以重新开始
       setPptStage('upload');
       setPptStatus('idle');
