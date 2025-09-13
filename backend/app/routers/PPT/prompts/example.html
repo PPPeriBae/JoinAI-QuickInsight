@@ -1,29 +1,77 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>通用幻灯片模板</title>
-  <link rel="stylesheet" type="text/css" href="style.css">
-</head>
-<body>
-
-  <!-- 参考版式：左右结构双栏 -->
+ 
+  <!-- 参考版式：双栏 -->
   <div class="slide">
-    <div class="title">双栏示例</div>
-    <div class="subtitle">单排双文本栏</div>
+    <div class="title">标题</div>
+    <div class="subtitle">摘要</div>
     <div class="content hstack-double">
       <div class="column">
-        <div class="column-title">左栏标题</div>
-        <div class="item-title">● <span class="red">突出内容</span></div><!-- 突出内容示例，使用red突出强调 -->
-        <div class="text-gray">说明文字……</div>
-        <div class="highlight-box">重点内容</div><!-- 重点内容示例，使用highlight-box高亮强调 -->
+        <div class="column-title">文本栏标题</div>
+        <div class="item-title">文本栏小标题</div>
+        <div class="text-gray">正文</div>
       </div>
       <div class="column">
-        <div class="column-title">右栏标题</div>
-        <div class="item-title">● 示例内容</div>
-        <div class="text-gray">说明文字……</div>
-        <!-- 表格示例 -->
+        <div class="column-title">文本栏标题</div>
+      </div>
+    </div>
+    <div class="page-number">页码</div>
+  </div>
+
+  <!-- 参考版式：三栏 -->
+  <div class="slide">
+    <div class="title"></div>
+    <div class="subtitle"></div>
+    <div class="content hstack-triple">
+      <div class="column">
+        <div class="column-title"></div>
+        <div class="item-title"></div>
+        <div class="text-gray"></div>
+      </div>
+      <div class="column">
+        <div class="column-title"></div>
+      </div>
+      <div class="column">
+        <div class="column-title"></div>
+      </div>
+    </div>
+    <div class="page-number"></div>
+  </div>
+
+  <!-- 参考版式：四栏 -->
+  <div class="slide">
+    <div class="title"></div>
+    <div class="subtitle"></div>
+    <div class="content hstack-double">
+      <div class="vstack">
+        <div class="column">
+          <div class="column-title"></div>
+          <div class="text-gray"></div>
+        </div>
+        <div class="column">
+          <div class="column-title"></div>
+          <div class="text-gray"></div>
+        </div>
+      </div>
+      <div class="vstack">
+        <div class="column">
+          <div class="column-title"></div>
+          <div class="text-gray"></div>
+        </div>
+        <div class="column">
+          <div class="column-title"></div>
+          <div class="text-gray"></div>
+        </div>
+      </div>
+    </div>
+    <div class="page-number"></div>
+  </div>
+
+  <!-- 表格/标红/强调样式 -->
+  <div class="slide">
+    <div class="title"></div>
+    <div class="subtitle"></div>
+    <div class="content hstack-double">
+      <div class="column">
+        <div class="column-title"></div>
         <table>
           <tr>
               <th>表头1</th>
@@ -44,130 +92,15 @@
             <td>3</td>
             <td>-</td>
             <td>-</td>
-        </tr>
-      </table>
+          </tr>
+        </table>
+        <div class="highlight-box">关键结论</div>
+      </div>
+      <div class="column">
+        <div class="column-title"></div>
+        <div class="item-title"></div>
+        <div class="text-gray"><span class="red">重点数据或关键词</span>标红强调</div>
       </div>
     </div>
-    <div class="page-number">1</div>
+    <div class="page-number"></div>
   </div>
-
-  <!-- 参考版式：左右结构三栏 -->
-  <div class="slide">
-    <div class="title">三栏示例</div>
-    <div class="subtitle">单排三文本栏</div>
-    <div class="content hstack-triple">
-      <div class="column">
-        <div class="column-title">栏目 1</div>
-        <div class="item-title">● <span class="red">这是个示例</span>，强调主题</div>
-        <div class="text-gray">这是说明性文字</div>
-        <div class="item-title">● 这是个示例</div>
-        <div class="text-gray">这是说明性文字</div>
-      </div>
-      <div class="column">
-        <div class="column-title">栏目 2</div>
-      </div>
-      <div class="column">
-        <div class="column-title">栏目 3</div>
-      </div>
-    </div>
-    <div class="page-number">2</div>
-  </div>
-
-  <!-- 参考版式：左右结构四栏 -->
-  <div class="slide">
-    <div class="title">四栏示例</div>
-    <div class="subtitle">单排四文本栏</div>
-    <div class="content hstack-quad">
-      <div class="column">
-        <div class="column-title">栏目 1</div>
-        <div class="item-title">● <span class="red">这是个示例</span>，强调主题</div>
-        <div class="text-gray">这是说明性文字</div>
-        <div class="item-title">● 这是个示例</div>
-        <div class="text-gray">这是说明性文字</div>
-      </div>
-      <div class="column">
-        <div class="column-title">栏目 2</div>
-      </div>
-      <div class="column">
-        <div class="column-title">栏目 3</div>
-      </div>        
-      <div class="column">
-        <div class="column-title">栏目 4</div>
-      </div>
-    </div>
-    <!-- 可选增加的示例重点内容 -->
-    <div class="highlight-box">示例重点内容</div>
-    <div class="page-number">3</div>
-  </div>
-
-  <!-- 参考版式：左右+上下结构双排双栏 -->
-  <div class="slide">
-    <div class="title">双排双栏</div>
-    <div class="subtitle">上下两排各双文本栏</div>
-    <div class="content hstack-double">
-      <div class="vstack">
-        <div class="column">
-          <div class="column-title">左上栏标题</div>
-          <div class="item-title">● 示例内容</div>
-          <div class="text-gray">说明文字……</div>
-        </div>
-        <div class="column">
-          <div class="column-title">左下栏标题</div>
-          <div class="item-title">● 示例内容</div>
-          <div class="text-gray">说明文字……</div>
-        </div>
-      </div>
-      <div class="vstack">
-        <div class="column">
-          <div class="column-title">右上栏标题</div>
-          <div class="item-title">● 示例内容</div>
-          <div class="text-gray">说明文字……</div>
-        </div>
-        <div class="column">
-          <div class="column-title">右下栏标题</div>
-          <div class="item-title">● 示例内容</div>
-          <div class="text-gray">说明文字……</div>
-        </div>
-      </div>
-    </div>
-    <div class="page-number">4</div>
-  </div>
-
-  <!-- 示例页：左右结构双栏带图 --> 
-  <div class="slide">
-    <div class="title">左右结构+图示例</div>
-    <div class="subtitle">左侧为示意图，右侧为堆叠文本栏</div>
-    <div class="content hstack-double">
-      <div class="column">
-        <img src="example-image.png" alt="示意图" class="example-image">
-      </div>
-      <div class="vstack">
-        <div class="column">
-          <div class="column-title">右上栏标题</div>
-          <div class="item-title">● 示例内容</div>
-          <div class="text-gray">说明文字……</div>
-        </div>
-        <div class="column">
-          <div class="column-title">右中栏标题</div>
-          <div class="item-title">● 示例内容</div>
-          <div class="text-gray">说明文字……</div>
-        </div>
-        <div class="column">
-          <div class="column-title">右下栏标题</div>
-          <div class="item-title">● 示例内容</div>
-          <div class="text-gray">说明文字……</div>
-        </div>
-      </div>
-    </div>
-    <div class="page-number">5</div>
-  </div>
-
-  <!-- 示例页：尾页 -->
-  <div class="slide">
-    <div class="cover-container">
-        <div class="cover-title">感谢聆听<br>敬请批评指正！</div>
-    </div>
-  </div>
-  
-</body>
-</html>

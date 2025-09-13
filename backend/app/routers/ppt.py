@@ -228,6 +228,14 @@ async def generate_outline(session_dir: str = Form(...),
                 max_retries = 3
                 for t in range(max_retries):
                     try:
+                        # 重试时通知前端并清理状态
+                        if t > 0:
+                            retry_message = f"大模型出错：流式中断。正在尝试重新生成大纲（第{t+1}次尝试）"
+                            logger.warning(f"[PPT-OUTLINE][SID:{sid}] {retry_message}")
+                            yield f"data: {json.dumps({'retry': True, 'attempt': t + 1, 'message': retry_message})}\n\n"
+                            complete_response = ""  # 清空累积内容
+                            await asyncio.sleep(1)  # 短暂延迟，让前端有时间处理重试消息
+
                         client = create_openai_client(model)
                         openai_stream = await client.chat.completions.create(
                             model=model,
@@ -236,9 +244,9 @@ async def generate_outline(session_dir: str = Form(...),
                             temperature=0.3,
                             # max_tokens=16384,  # 设置为16K，充分利用DeepSeek V3的token限制
                         )
-                        
-                        logger.info(f"[PPT-OUTLINE][SID:{sid}]  Stream created, starting to yield data")
-                        
+
+                        logger.info(f"[PPT-OUTLINE][SID:{sid}] Stream created, starting to yield data (attempt {t+1})")
+
                         async for chunk in openai_stream:
                             # 记录中止原因
                             finish_reason = chunk.choices[0].finish_reason
@@ -254,7 +262,7 @@ async def generate_outline(session_dir: str = Form(...),
                         if not is_valid:
                             if t < max_retries - 1:  # 前两次失败，继续重试
                                 logger.warning(f"[PPT-OUTLINE][SID:{sid}] JSON解析失败,重试第 {t+2} 次 , 原始json前100字符为: {str(complete_response)[:100]} , 原始json长度 : {len(complete_response)} ")
-                                time.sleep(1)
+                                continue  # 继续重试循环，不执行后续代码
                             else:  # 第三次失败，抛异常
                                 raise HTTPException(status_code=500, detail=f"大纲内容校验失败(3次尝试均失败)")
                         # 如果校验成功，parsed_data就是解析后的数据
@@ -295,13 +303,14 @@ async def generate_outline(session_dir: str = Form(...),
             except Exception as e:
                 # 记录错误响应（异步，不阻塞）
                 llm_duration = (time.time() - llm_start_time) * 1000
-                logger.info(f"[PPT-OUTLINE][LLM-LOG][SID:{sid}]  Recording LLM error response: {request_id}, duration: {llm_duration:.2f}ms, finish_reason: {finish_reason}")
+                error_finish_reason = getattr(locals(), 'finish_reason', 'error')  # 使用局部变量或默认值
+                logger.info(f"[PPT-OUTLINE][LLM-LOG][SID:{sid}]  Recording LLM error response: {request_id}, duration: {llm_duration:.2f}ms, finish_reason: {error_finish_reason}")
                 asyncio.create_task(log_llm_response(
                     response=f"ERROR: {str(e)}",
                     duration_ms=llm_duration,
                     session_id=session_id,
                     request_id=request_id,
-                    finish_reason=finish_reason,
+                    finish_reason=error_finish_reason,
                     is_stream=True
                 ))
 
