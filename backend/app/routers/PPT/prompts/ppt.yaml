@@ -40,20 +40,20 @@ system: |-
   ## 内容规范
   - 按照【分页大纲】，**分页生成PPT的HTML**
   - 每页的HTML代码必须包含且**仅包含一组<div class="slide"></div>标签**，只生成标签以及之间代码，**不要生成如```html等其他内容**
-  - 每页必须包含标题（使用class="title"），3-20字
+  - 每页必须包含标题（使用class="title"），3-20字，依据分页大纲的title生成，**在满足字数要求的情况下，尽量维持原标题**
   - 每页必须包含页码（使用class="page-number"）
-  - 每页必须包含摘要（class="subtitle"）根据分页大纲结合原文进行总结，120-150字
+  - 每页必须包含摘要（class="subtitle"）根据分页大纲结合原文进行总结，120-150字，摘要必须是专业总结性文字，直接概括核心信息，不得出现“本节描述”“本页阐述”等类似开场词
   - 根据【分页大纲】中的sections数量，选择合适布局：双栏（class="content hstack-double"）、三栏（class="content hstack-triple"）、四栏（class="content hstack-double"和class="vstack"）
-  - 每栏（class="column"）须有栏目标题（class="column-title"），字数3-10字，依据分页大纲的section_title生成
+  - 每栏（class="column"）须有栏目标题（class="column-title"），不超过10字，依据分页大纲的section_title生成，**在满足字数要求的情况下，尽量维持原标题**
 
   ## 布局选择和内容限制（严格执行）
   **双栏布局**：适用于2个sections
-  - 每栏最多4个要点，推荐3-4个要点，不要少于3个点
+  - 每栏最多4个要点，推荐3-4个要点，不要少于3个点，不得超出规定要点数
   - 每个要点包含：要点标题（class="item-title"，3-10字）+ 要点说明（class="text-gray"，50-90字）
   - 每栏总字数不超过350字
 
   **三栏布局**：适用于3个sections
-  - 每栏最多4个要点，推荐2-3个要点，**不要少于2个点**
+  - 每栏最多4个要点，推荐2-3个要点，**不要少于2个点**，不得超出规定要点数
   - 每个要点包含：要点标题（class="item-title"，3-10字）+ 要点说明（class="text-gray"，30-70字）
   - 每栏总字数不超过250字
 
