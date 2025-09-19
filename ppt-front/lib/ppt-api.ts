@@ -229,7 +229,29 @@ export class PPTApiClient {
   }
 
   /**
-   * 4. 下载PPT接口
+   * 4. 修改PPT HTML接口 (新增)
+   * POST /modify_html
+   */
+  async modifyHTML(sessionDir: string, html: string): Promise<{ status: string; message: string; file_path: string; html_length: number }> {
+    const formData = new FormData();
+    formData.append('session_dir', sessionDir);
+    formData.append('html', html);
+
+    const response = await fetch(`${this.baseUrl}/modify_html`, {
+      method: 'POST',
+      body: formData,
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({ detail: response.statusText }));
+      throw new Error(`修改HTML失败: ${errorData.detail || response.statusText}`);
+    }
+
+    return response.json();
+  }
+
+  /**
+   * 5. 下载PPT接口
    * POST /download
    */
   async downloadPPT(sessionDir: string): Promise<Blob> {
@@ -251,7 +273,7 @@ export class PPTApiClient {
   }
 
   /**
-   * 5. 清理Session接口
+   * 6. 清理Session接口
    * DELETE /cleanup_session
    */
   async cleanupSession(sessionDir: string): Promise<void> {

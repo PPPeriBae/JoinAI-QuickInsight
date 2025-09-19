@@ -629,12 +629,134 @@ export const Preview = ({
     }
   };
 
-  const toggleEditMode = () => {
+  // 从原始HTML中提取title
+  const extractTitleFromHtml = (htmlString: string): string => {
+    const titleMatch = htmlString.match(/<title[^>]*>(.*?)<\/title>/i);
+    return titleMatch ? titleMatch[1] : 'Preview';
+  };
+
+  // 彻底清理所有编辑相关的属性，只保留允许的HTML标签修改
+  const cleanEditableAttributes = (element: Element): void => {
+    const htmlElement = element as HTMLElement;
+    
+    // 特殊处理slide元素 - 完全清除其style属性（这些是iframe缩放样式）
+    if (htmlElement.classList.contains('slide')) {
+      htmlElement.removeAttribute('style');
+    }
+    
+    // 移除所有编辑相关的属性
+    htmlElement.removeAttribute('contenteditable');
+    htmlElement.removeAttribute('data-editable');
+    
+    // 移除所有编辑相关的类名
+    htmlElement.classList.remove('editable-element', 'editable-selected');
+    
+    // 移除所有编辑模式添加的style属性
+    const currentStyle = htmlElement.getAttribute('style') || '';
+    if (currentStyle) {
+      // 移除编辑模式添加的所有样式，包括 min-height, padding, border-radius, transition, cursor, outline, background-color, border
+      const editableStyles = ['min-height', 'padding', 'border-radius', 'transition', 'cursor', 'outline', 'background-color', 'border'];
+      let cleanedStyle = currentStyle;
+      
+      editableStyles.forEach(style => {
+        // 移除整个样式声明
+        const regex = new RegExp(`\\s*${style}\\s*:[^;]*;?`, 'gi');
+        cleanedStyle = cleanedStyle.replace(regex, '');
+      });
+      
+      // 清理多余的分号和空格
+      cleanedStyle = cleanedStyle.replace(/;\s*;/g, ';').replace(/^\s*;\s*/, '').replace(/\s*;\s*$/, '').trim();
+      
+      if (cleanedStyle) {
+        htmlElement.setAttribute('style', cleanedStyle);
+      } else {
+        htmlElement.removeAttribute('style');
+      }
+    }
+    
+    // 递归处理子元素
+    Array.from(element.children).forEach(child => {
+      cleanEditableAttributes(child);
+    });
+  };
+
+  const toggleEditMode = async () => {
     const newEditMode = !isEditMode;
     setIsEditMode(newEditMode);
     if (!newEditMode) {
+      // 保存时调用 modify_html 接口
+      if (sessionDir && iframeRef?.current?.contentDocument) {
+        try {
+          // 获取PPT容器内容
+          const pptContainer = iframeRef.current.contentDocument.querySelector('.ppt-container');
+          
+          if (pptContainer) {
+            // 创建副本并清理编辑相关属性
+            const containerClone = pptContainer.cloneNode(true) as Element;
+            cleanEditableAttributes(containerClone);
+            
+            // 精确提取slide元素，避免包含其他内容
+            const slides = containerClone.querySelectorAll('.slide');
+            const cleanedContent = Array.from(slides).map(slide => slide.outerHTML).join('');
+            
+            // 从原始HTML中提取title
+            const extractedTitle = extractTitleFromHtml(html);
+            
+            // 重建原始HTML结构
+            const originalHtml = `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${extractedTitle}</title>
+  <link rel="stylesheet" type="text/css" href="style.css">
+</head>
+<body>
+  ${cleanedContent}
+</body>
+</html>`;
+            
+            const apiClient = createPPTApiClient();
+            await apiClient.modifyHTML(sessionDir, originalHtml);
+            toast.success('PPT内容已保存');
+          }
+        } catch (error: any) {
+          console.error('保存PPT内容失败:', error);
+          toast.error(`保存失败: ${error.message}`);
+        }
+      }
+      
+      // 保持原有的回调逻辑 - 也需要重建原始结构
       if (onHtmlChange && iframeRef?.current?.contentDocument) {
-        onHtmlChange(iframeRef.current.contentDocument.documentElement.outerHTML);
+        const pptContainer = iframeRef.current.contentDocument.querySelector('.ppt-container');
+        
+        if (pptContainer) {
+          const containerClone = pptContainer.cloneNode(true) as Element;
+          cleanEditableAttributes(containerClone);
+          
+          // 精确提取slide元素，避免包含其他内容
+          const slides = containerClone.querySelectorAll('.slide');
+          const cleanedContent = Array.from(slides).map(slide => slide.outerHTML).join('');
+          
+          // 从原始HTML中提取title
+          const extractedTitle = extractTitleFromHtml(html);
+          
+          // 重建原始HTML结构
+          const originalHtml = `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${extractedTitle}</title>
+  <link rel="stylesheet" type="text/css" href="style.css">
+</head>
+<body>
+  ${cleanedContent}
+</body>
+</html>`;
+          
+          onHtmlChange(originalHtml);
+        }
       }
       setSelectedElement(null);
     }
@@ -792,7 +914,102 @@ export const Preview = ({
     });
   };
 
-  // 富文本操作 (PPT模式)
+  // 辅助函数：检测当前选区的计算样式
+  const getSelectionComputedStyle = (iframeWin: Window): CSSStyleDeclaration | null => {
+    const sel = iframeWin.getSelection();
+    if (!sel || sel.rangeCount === 0) return null;
+    
+    const range = sel.getRangeAt(0);
+    let element = range.commonAncestorContainer;
+    
+    // 如果是文本节点，获取父元素
+    if (element.nodeType === Node.TEXT_NODE) {
+      element = element.parentElement!;
+    }
+    
+    return iframeWin.getComputedStyle(element as Element);
+  };
+
+  // 辅助函数：检测选区是否在指定标签内
+  const isSelectionInTag = (iframeWin: Window, tagName: string): boolean => {
+    const sel = iframeWin.getSelection();
+    if (!sel || sel.rangeCount === 0) return false;
+    
+    const range = sel.getRangeAt(0);
+    let element = range.commonAncestorContainer;
+    
+    // 如果是文本节点，从父元素开始查找
+    if (element.nodeType === Node.TEXT_NODE) {
+      element = element.parentElement!;
+    }
+    
+    // 向上查找指定标签
+    while (element && element !== iframeWin.document.body) {
+      if ((element as Element).tagName?.toLowerCase() === tagName.toLowerCase()) {
+        return true;
+      }
+      element = element.parentElement!;
+    }
+    
+    return false;
+  };
+
+  // 辅助函数：移除选区周围的指定标签
+  const removeTagFromSelection = (iframeWin: Window, tagName: string): void => {
+    const sel = iframeWin.getSelection();
+    if (!sel || sel.rangeCount === 0) return;
+    
+    const range = sel.getRangeAt(0);
+    let element = range.commonAncestorContainer;
+    
+    // 如果是文本节点，从父元素开始查找
+    if (element.nodeType === Node.TEXT_NODE) {
+      element = element.parentElement!;
+    }
+    
+    // 向上查找指定标签
+    while (element && element !== iframeWin.document.body) {
+      if ((element as Element).tagName?.toLowerCase() === tagName.toLowerCase()) {
+        // 找到目标标签，将其内容提取出来替换标签
+        const parent = element.parentNode!;
+        while (element.firstChild) {
+          parent.insertBefore(element.firstChild, element);
+        }
+        parent.removeChild(element);
+        break;
+      }
+      element = element.parentElement!;
+    }
+  };
+
+  // 辅助函数：用指定标签包装选区
+  const wrapSelectionWithTag = (iframeWin: Window, tagName: string, attributes?: Record<string, string>): void => {
+    const sel = iframeWin.getSelection();
+    if (!sel || sel.rangeCount === 0) return;
+    
+    const range = sel.getRangeAt(0);
+    if (range.collapsed) return;
+    
+    const selectedContent = range.extractContents();
+    const wrapper = iframeWin.document.createElement(tagName);
+    
+    // 添加属性
+    if (attributes) {
+      Object.entries(attributes).forEach(([key, value]) => {
+        wrapper.setAttribute(key, value);
+      });
+    }
+    
+    wrapper.appendChild(selectedContent);
+    range.insertNode(wrapper);
+    
+    // 重新选中包装后的内容
+    range.selectNodeContents(wrapper);
+    sel.removeAllRanges();
+    sel.addRange(range);
+  };
+
+  // 富文本操作 (PPT模式) - 只允许特定的HTML标签
   const execCommand = (command: string, value?: string) => {
     if (!iframeRef?.current || mode !== "ppt") return;
     const iframe = iframeRef.current;
@@ -806,7 +1023,53 @@ export const Preview = ({
         sel.addRange(selectionRange);
     }
 
-    iframeWin.document.execCommand(command, false, value);
+    // 限制只能使用特定的命令，生成允许的HTML标签
+    switch (command) {
+      case 'bold':
+        // 自定义加粗/解除粗体逻辑
+        const computedStyle = getSelectionComputedStyle(iframeWin);
+        const isBold = computedStyle && (
+          computedStyle.fontWeight === 'bold' || 
+          parseInt(computedStyle.fontWeight) >= 700
+        );
+        
+        if (isBold) {
+          // 当前是粗体，需要解除粗体
+          if (isSelectionInTag(iframeWin, 'b')) {
+            // 存在 <b> 标签，移除它
+            removeTagFromSelection(iframeWin, 'b');
+          } else {
+            // CSS粗体，添加 font-weight: normal
+            wrapSelectionWithTag(iframeWin, 'font', { style: 'font-weight: normal;' });
+          }
+        } else {
+          // 当前不是粗体，添加 <b> 标签
+          wrapSelectionWithTag(iframeWin, 'b');
+        }
+        break;
+      case 'italic':
+        // 使用 <i> 标签
+        iframeWin.document.execCommand('italic', false);
+        break;
+      case 'underline':
+        // 使用 <u> 标签
+        iframeWin.document.execCommand('underline', false);
+        break;
+      case 'foreColor':
+        // 使用 <font color="xxx"> 标签
+        if (value) {
+          iframeWin.document.execCommand('foreColor', false, value);
+        }
+        break;
+      case 'undo':
+        // 允许撤销操作
+        iframeWin.document.execCommand('undo', false);
+        break;
+      default:
+        // 其他命令不执行
+        console.warn(`不允许的编辑命令: ${command}`);
+        return;
+    }
     
     if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
       setSelectionRange(sel.getRangeAt(0).cloneRange());
@@ -1239,26 +1502,10 @@ export const Preview = ({
 
       {mode === "ppt" && (
         <div className="absolute bottom-3 lg:bottom-5 right-3 lg:right-5 flex gap-2 z-20">
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button 
-                  className={classNames(
-                    "shadow-md text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border transition-all duration-100 cursor-not-allowed opacity-50",
-                    { "bg-blue-600 border-blue-500 hover:bg-blue-700 text-white": isEditMode, "bg-card border-border hover:brightness-150 text-card-foreground": !isEditMode }
-                  )}
-                  onClick={toggleEditMode} 
-                  disabled={true}
-                >
-                  {isEditMode ? <TbEye /> : <TbEdit />}
-                  {isEditMode ? "预览" : "编辑"}
-                </button>
-              </TooltipTrigger>
-              <TooltipContent align="start" className="bg-popover text-xs text-popover-foreground py-1 px-2 rounded-md -translate-y-0.5">
-                <p>正在紧急开发中...</p>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
+          <button className={classNames("shadow-md text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border transition-all duration-100 cursor-pointer", { "bg-blue-600 border-blue-500 hover:bg-blue-700 text-white": isEditMode, "bg-card border-border hover:brightness-150 text-card-foreground": !isEditMode })} onClick={toggleEditMode}>
+            {isEditMode ? <TbEye /> : <TbEdit />}
+            {isEditMode ? "保存" : "编辑"}
+          </button>
           {isEditMode && (<button className="bg-secondary shadow-md text-secondary-foreground text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border border-border hover:bg-secondary/80 transition-all duration-100 cursor-pointer" onClick={() => setShowShortcuts(!showShortcuts)} title="显示快捷键"><TbKeyboard />快捷键</button>)}
           <TooltipProvider>
                 <Tooltip>
