@@ -409,6 +409,9 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
       console.log('📝 PPT生成完成，保存历史记录', { sessionDir, pptStatus, outlineLength: outline.length });
       
       const currentHistory = [...htmlHistory];
+      //检查是否已存在相同sessionDir的记录，避免重复
+      const existingIndex = currentHistory.findIndex(item => item.sessionDir === sessionDir);
+      
       const historyItem: HtmlHistory = {
         html: html,
         createdAt: new Date(),
@@ -418,7 +421,17 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
         sessionDir: sessionDir,
         pptStatus: 'done', // 明确保存为done状态
       };
-      currentHistory.unshift(historyItem);
+
+      if (existingIndex !== -1) {
+        // 如果已存在相同sessionDir的记录，更新它而不是添加新记录
+        currentHistory[existingIndex] = historyItem;
+        console.log('📝 更新已存在的历史记录');
+      } else {
+        // 如果不存在，则添加新记录
+        currentHistory.unshift(historyItem);
+        console.log('📝 添加新的历史记录');
+      }
+
       setHtmlHistory(currentHistory);
       
       toast.success('已保存到历史记录');
@@ -450,7 +463,7 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
                   if (mode === "ppt") {
                     const outlineText = outlineToPrompt(outline);
                     copyToClipboard(outlineText);
-                    toast.success("已复制大纲");
+                    toast.success("已复制页面内容");
                   } else {
                     copyToClipboard(html);
                     toast.success("已复制HTML");

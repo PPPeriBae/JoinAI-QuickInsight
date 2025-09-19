@@ -37,6 +37,39 @@ logger = logging.getLogger(__name__)
 supported_extensions = ['.pdf', '.docx', '.txt']
 
 
+def filter_cover_pages(pages, session_id=None):
+    """
+    过滤掉可能的首页/封面页，避免重复生成首页
+
+    Args:
+        pages: 大纲页面列表
+        session_id: 会话ID，用于日志记录
+
+    Returns:
+        list: 过滤后的页面列表
+    """
+    cover_keywords = [
+        "封面", "首页", "标题页", "目录", "cover", "title page",
+        "封面页", "目录页", "导言", "前言", "开场", "介绍页"
+    ]
+    filtered_pages = []
+
+    for page in pages:
+        page_title = page.get("title", "").lower()
+        is_cover_page = any(keyword.lower() in page_title for keyword in cover_keywords)
+
+        if not is_cover_page:
+            filtered_pages.append(page)
+        else:
+            if session_id:
+                logger.info(f"[PPT-GENERATE][SID:{session_id}] 跳过疑似首页: {page.get('title')}")
+
+    if session_id:
+        logger.info(f"[PPT-GENERATE][SID:{session_id}] 过滤前页面数: {len(pages)}, 过滤后页面数: {len(filtered_pages)}")
+
+    return filtered_pages
+
+
 @router.post("/upload")
 async def upload_ppt(file: UploadFile = File(...),
                      prompt: Optional[str] = Form(default="")):
@@ -195,6 +228,14 @@ async def generate_outline(session_dir: str = Form(...),
                 max_retries = 3
                 for t in range(max_retries):
                     try:
+                        # 重试时通知前端并清理状态
+                        if t > 0:
+                            retry_message = f"大模型出错：流式中断。正在尝试重新生成大纲（第{t+1}次尝试）"
+                            logger.warning(f"[PPT-OUTLINE][SID:{sid}] {retry_message}")
+                            yield f"data: {json.dumps({'retry': True, 'attempt': t + 1, 'message': retry_message})}\n\n"
+                            complete_response = ""  # 清空累积内容
+                            await asyncio.sleep(1)  # 短暂延迟，让前端有时间处理重试消息
+
                         client = create_openai_client(model)
                         openai_stream = await client.chat.completions.create(
                             model=model,
@@ -203,9 +244,9 @@ async def generate_outline(session_dir: str = Form(...),
                             temperature=0.3,
                             # max_tokens=16384,  # 设置为16K，充分利用DeepSeek V3的token限制
                         )
-                        
-                        logger.info(f"[PPT-OUTLINE][SID:{sid}]  Stream created, starting to yield data")
-                        
+
+                        logger.info(f"[PPT-OUTLINE][SID:{sid}] Stream created, starting to yield data (attempt {t+1})")
+
                         async for chunk in openai_stream:
                             # 记录中止原因
                             finish_reason = chunk.choices[0].finish_reason
@@ -221,7 +262,7 @@ async def generate_outline(session_dir: str = Form(...),
                         if not is_valid:
                             if t < max_retries - 1:  # 前两次失败，继续重试
                                 logger.warning(f"[PPT-OUTLINE][SID:{sid}] JSON解析失败,重试第 {t+2} 次 , 原始json前100字符为: {str(complete_response)[:100]} , 原始json长度 : {len(complete_response)} ")
-                                time.sleep(1)
+                                continue  # 继续重试循环，不执行后续代码
                             else:  # 第三次失败，抛异常
                                 raise HTTPException(status_code=500, detail=f"大纲内容校验失败(3次尝试均失败)")
                         # 如果校验成功，parsed_data就是解析后的数据
@@ -262,13 +303,14 @@ async def generate_outline(session_dir: str = Form(...),
             except Exception as e:
                 # 记录错误响应（异步，不阻塞）
                 llm_duration = (time.time() - llm_start_time) * 1000
-                logger.info(f"[PPT-OUTLINE][LLM-LOG][SID:{sid}]  Recording LLM error response: {request_id}, duration: {llm_duration:.2f}ms, finish_reason: {finish_reason}")
+                error_finish_reason = getattr(locals(), 'finish_reason', 'error')  # 使用局部变量或默认值
+                logger.info(f"[PPT-OUTLINE][LLM-LOG][SID:{sid}]  Recording LLM error response: {request_id}, duration: {llm_duration:.2f}ms, finish_reason: {error_finish_reason}")
                 asyncio.create_task(log_llm_response(
                     response=f"ERROR: {str(e)}",
                     duration_ms=llm_duration,
                     session_id=session_id,
                     request_id=request_id,
-                    finish_reason=finish_reason,
+                    finish_reason=error_finish_reason,
                     is_stream=True
                 ))
 
@@ -425,6 +467,9 @@ async def generate_ppt(session_dir: str = Form(...),
                 input_text = f.read()
             
             outline_pages = outline.get("pages", [])
+
+            # 过滤掉可能的首页/封面页，避免重复生成首页
+            outline_pages = filter_cover_pages(outline_pages, sid)
 
             for i, page in enumerate(outline_pages):
                 page = f"页码{i+1}\n{page}"

@@ -4,7 +4,7 @@ import { useMemo, useState, useRef, useEffect } from "react";
 import classNames from "classnames";
 import { toast } from "sonner";
 import { TbReload, TbEdit, TbEye, TbPointer, TbKeyboard, TbBold, TbItalic, TbUnderline, TbPalette, TbDownload } from "react-icons/tb";
-
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { htmlTagToText } from "@/lib/html-tag-to-text";
 import { createPPTApiClient } from "@/lib/ppt-api";
 
@@ -39,32 +39,31 @@ body {
 
 /* 首页和尾页特定样式 */
 .cover-container {
+    width: 100%;
+    height: 55%;
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
-    margin-top: 160px;
-    margin-bottom: 40px;
+    justify-content: space-between;
+    margin-top: 200px;
 }
 
 /* 首页主标题和尾页结语 */
 .cover-title {
     font-size: 36pt;
-    font-weight: bold;
     color:rgb(0, 112, 191);
-    text-align: center;
-    margin-bottom: 60px;
-    line-height: 1.3;
+    font-weight: bold;
     text-shadow: 1px 1px 3px rgba(0,0,0,0.1);
+    text-align: center;
+    width: 100%;
+    margin-bottom: 80px;
 }
 
 /* 首页副标题，如公司、部门、汇报人等 */
 .cover-subtitle {
-    text-align: center;
     font-size: 18pt;
     color: rgb(58, 61, 58);
-    margin-bottom: 15px;
-    line-height: 1.5;
+    text-align: center;
     width: 100%;
 }
 
@@ -72,9 +71,9 @@ body {
 .cover-date {
     font-size: 16pt;
     color: rgb(58, 61, 58);
-    margin-top: 80px;
-    width: 100%;
     text-align: center;
+    width: 100%;
+    margin-top: 80px;           
 }
 
 /* 内页标题 */
@@ -91,7 +90,7 @@ body {
     width: calc(100% + 80px);
     margin-left: -40px;
     margin-top: 25px;
-    margin-bottom: 40px;
+    margin-bottom: 10px;
     padding: 10px 40px;
     background-color: rgb(245, 249, 252);
     color: rgb(0, 112, 191);
@@ -202,6 +201,7 @@ body {
 .hstack-double > .vstack {
     flex: 1 1 calc(48% - 10px);
     max-width: calc(48% - 10px);
+    height: 440px;
 }
 
 /* 横向三栏布局 */
@@ -209,6 +209,7 @@ body {
 .hstack-triple > .vstack {
     flex: 1 1 calc(31% - 7px);
     max-width: calc(31% - 7px);
+    height: 440px;
 }
 
 /* 横向四栏布局 */
@@ -225,6 +226,7 @@ body {
     max-width: 100%;
     display: flex;
     flex-direction: column;
+    height: 210px;
 }
 
 /* 表格样式 */
@@ -274,10 +276,10 @@ tr:nth-child(even) {
     font-size: 12pt;
     color: rgb(58, 61, 58);
     background: rgb(245, 249, 252);
-    padding: 20px;
+    padding: 10px;
     border-radius: 8px;
     border: 1px dashed #0070c0;
-    margin: 20px 0;
+    margin: 10px 0 0 0;
     width: 100%;
     box-sizing: border-box;
 }
@@ -1505,37 +1507,34 @@ export const Preview = ({
             {isEditMode ? "保存" : "编辑"}
           </button>
           {isEditMode && (<button className="bg-secondary shadow-md text-secondary-foreground text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border border-border hover:bg-secondary/80 transition-all duration-100 cursor-pointer" onClick={() => setShowShortcuts(!showShortcuts)} title="显示快捷键"><TbKeyboard />快捷键</button>)}
-          <button 
-            className={classNames(
-              "shadow-md text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border transition-all duration-100 cursor-pointer",
-              sessionDir && pptStatus === 'done' ? "bg-green-50 border-green-300 hover:bg-green-100 text-green-700 dark:bg-green-950 dark:border-green-700 dark:hover:bg-green-900 dark:text-green-300" : "bg-gray-50 border-gray-300 text-gray-400 cursor-not-allowed dark:bg-gray-950 dark:border-gray-700 dark:text-gray-500"
-            )}
-            onClick={sessionDir && pptStatus === 'done' ? downloadPPT : () => {
-              // 🔍 调试日志：检查下载按钮不可用的原因
-              console.log('⚠️ 下载按钮不可用，状态检查:', {
-                sessionDir,
-                pptStatus,
-                hasSessionDir: !!sessionDir,
-                isStatusDone: pptStatus === 'done',
-                downloadEnabled: !!(sessionDir && pptStatus === 'done')
-              });
-              if (!sessionDir) {
-                toast.warning('请先生成PPT');
-              } else if (pptStatus !== 'done') {
-                toast.warning('请等待PPT生成完成');
-              }
-            }}
-            disabled={isDownloading || !sessionDir || pptStatus !== 'done'}
-            title={
-              !sessionDir ? "需要先生成PPT" : 
-              pptStatus !== 'done' ? "请等待PPT生成完成" : 
-              "下载PPT"
-            }
-            
-          >
-            <TbDownload />
-            {isDownloading ? '下载中...' : '下载'}
-          </button>
+          <TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button 
+                      className={classNames(
+                        "shadow-md text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border transition-all duration-100",
+                        sessionDir && pptStatus === 'done' 
+                          ? "bg-green-50 border-green-300 hover:bg-green-100 text-green-700 dark:bg-green-950 dark:border-green-700 dark:hover:bg-green-900 dark:text-green-300 cursor-pointer opacity-100" 
+                          : "bg-card border-border text-card-foreground cursor-not-allowed opacity-50"
+                      )}
+                      onClick={sessionDir && pptStatus === 'done' ? downloadPPT : () => {
+                        if (!sessionDir) {
+                          toast.warning('请先生成PPT');
+                        } else if (pptStatus !== 'done') {
+                          toast.warning('请等待PPT生成完成');
+                        }
+                      }}
+                      disabled={isDownloading || !sessionDir || pptStatus !== 'done'}
+                    >
+                      <TbDownload />
+                      {isDownloading ? '下载中...' : '下载'}
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent align="start" className="bg-popover text-xs text-popover-foreground py-1 px-2 rounded-md -translate-y-0.5">
+                    <p>{!sessionDir ? "请先生成PPT" : pptStatus !== 'done' ? "请等待PPT生成完成" : "下载PPT"}</p>
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
         </div>
       )}
       
