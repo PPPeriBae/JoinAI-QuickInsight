@@ -717,7 +717,7 @@ async def modify_html(session_dir: str = Form(...), html: str = Form(...)):
             raise HTTPException(status_code=400, detail="会话目录不存在")
 
         # 保存HTML到result.html文件（覆盖原有内容）
-        html_file_path = session_path / "modified.html"
+        html_file_path = session_path / "result.html"
         with open(html_file_path, "w", encoding="utf-8") as f:
             f.write(html)
 
