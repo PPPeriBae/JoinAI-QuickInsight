@@ -651,3 +651,42 @@ async def modify_outline(session_dir: str = Form(...), outline: str = Form(...))
 
     logger.info(f"[PPT-MODIFY][SID:{sid}],修改outline成功! session_dir={session_dir}")
     return {"status": "success", "message": "outline修改成功", "outline": outline_data}
+
+
+@router.post("/modify_html")
+async def modify_html(session_dir: str = Form(...), html: str = Form(...)):
+    """
+    修改PPT的HTML内容
+    Args:
+        session_dir: 会话目录
+        html: 修改后的完整HTML内容
+    Returns:
+        dict: 修改结果
+    """
+    # 从session_dir中提取session_id
+    sid = session_dir.split("/")[-1]
+    try:
+        # 验证session_dir是否存在
+        session_path = Path(session_dir)
+        if not session_path.exists():
+            raise HTTPException(status_code=400, detail="会话目录不存在")
+
+        # 保存HTML到result.html文件（覆盖原有内容）
+        html_file_path = session_path / "modified.html"
+        with open(html_file_path, "w", encoding="utf-8") as f:
+            f.write(html)
+
+        logger.info(f"[PPT-MODIFY-HTML][SID:{sid}] 修改HTML成功! session_dir={session_dir}, html_length={len(html)}")
+        return {
+            "status": "success", 
+            "message": "HTML修改成功",
+            "file_path": str(html_file_path),
+            "html_length": len(html)
+        }
+
+    except HTTPException as e:
+        # 重新抛出业务异常
+        raise
+    except Exception as e:
+        logger.error(f"[PPT-MODIFY-HTML][SID:{sid}] 修改PPT HTML失败: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"修改PPT HTML失败: {str(e)}")
