@@ -2,21 +2,29 @@ from html.parser import HTMLParser
 
 
 class HTMLValidator(HTMLParser):
-    """HTML标签校验器，用于检查HTML标签是否正确闭合"""
+    """HTML标签校验器，用于检查特定HTML标签是否正确闭合"""
     
     def __init__(self):
         super().__init__()
         self.tag_stack = []
         self.errors = []
         self.is_valid = True
+
+        # 只校验example.html中出现的标签,允许其他标签存在（但不校验它们的闭合）
+        self.tags_to_validate = {'div', 'table', 'tr', 'th', 'td', 'span'}
+        # 自闭合标签不需要闭合标签
+        self.self_closing_tags = {'img'}
         
     def handle_starttag(self, tag, attrs):
-        # 自闭合标签不需要闭合标签
-        self_closing_tags = {'br', 'hr', 'img', 'input', 'meta', 'link', 'area', 'base', 'col', 'embed', 'source', 'track', 'wbr'}
-        if tag not in self_closing_tags:
+        # 只对需要校验的标签进行闭合检查
+        if tag in self.tags_to_validate and tag not in self.self_closing_tags:
             self.tag_stack.append(tag)
     
     def handle_endtag(self, tag):
+        # 只对需要校验的标签进行闭合检查
+        if tag not in self.tags_to_validate:
+            return  # 跳过不需要校验的标签
+        
         if not self.tag_stack:
             self.errors.append(f"意外的闭合标签: </{tag}>")
             self.is_valid = False
@@ -39,8 +47,10 @@ class HTMLValidator(HTMLParser):
     
     def close(self):
         super().close()
-        if self.tag_stack:
-            self.errors.append(f"未闭合的标签: {', '.join([f'<{tag}>' for tag in self.tag_stack])}")
+        # 只检查需要校验的标签是否未闭合
+        remaining_tags = [tag for tag in self.tag_stack if tag in self.tags_to_validate]
+        if remaining_tags:
+            self.errors.append(f"未闭合的标签: {', '.join([f'<{tag}>' for tag in remaining_tags])}")
             self.is_valid = False
 
 
@@ -72,22 +82,23 @@ def validate_html_content(html_content: str) -> tuple[bool, list[str]]:
 
 
 if __name__ == "__main__":
-    page_html = """
-<div class="slide">
-    <div class="title">模型组件与实现细节</div>
-    <div class="subtitle">本页深入介绍Transformer模型的关键实现组件，包括位置前馈网络、词嵌入与Softmax设计、训练优化策略以及正则化方法。这些设计共同提升了模型的表达能力、训练效率与泛化性能，是实现高性能翻译与解析任务的重要基础。</div>
+    page_html = """<div class="slide">
+    <div class="title">DeepSeek-R1-Zero：纯强化学习探索</div>
+    <div class="subtitle">DeepSeek-R1-Zero通过纯强化学习从基础模型直接训练，无需监督微调冷启动，在AIME 2024上pass@1达71.0%，多数投票提升至86.7%，验证了RL可独立激发大模型推理能力。模型自然涌现出反思、长链推理等高级行为，为推理模型训练提供新范式。</div>
     <div class="content hstack-double">
         <div class="vstack">
             <div class="column">
-                <div class="column-title">位置前馈网络</div>
-                <div class="item-title">● 结构与激活函数</div>
-                <div class="text-gray">每个编码器和解码器层中包含一个位置前馈网络（FFN），独立且相同地应用于每个位置。该网络由两个线性变换构成，中间使用ReLU激活函数：FFN(x) = max(0, xW₁ + b₁)W₂ + b₂。这种结构等价于两个核大小为1的一维卷积，增强了模型的非线性表达能力。</div>
-                <div class="item-title">● 维度配置</div>
-                <div class="text-gray">输入和输出维度为d_model = 512，中间层维度为d_ff = 2048，提供了足够的容量进行特征变换，同时保持计算局部性。</div>
+                <div class="column-title">训练方法</div>
+                <div class="text-gray">采用Group Relative Policy Optimization（GRPO）算法，直接在DeepSeek-V3-Base上进行大规模RL训练，<span class="red">跳过监督微调（SFT）阶段</span>，实现从零开始的推理能力构建。</div>
             </div>
             <div class="column">
-                <div class="column-title">词嵌入与Softmax</div>
-                <
-    """
+                <div class="column-title">自演化过程</div>
+                <div class="text-gray">训练中模型自然发展出<span class="red">长链推理、自我反思、多路径探索</span>等复杂行为，响应长度持续增长，体现其通过RL自主提升"思维时长"的能力。</div>
+            </div>
+        </div>
+        <div class="vstack">
+            <div class="column">
+                <div class="column-title">奖励机制</div>
+                <div class="text-gray">使用规则-based奖励系统：准确性奖励（如数学答案判别）和格式奖励（强制推理过程置于"""
     is_valid, errors = validate_html_content(page_html)
     print(is_valid, errors)
