@@ -197,11 +197,33 @@ body {
 }
 
 /* 横向双栏布局 */
-.hstack-double > .column,
-.hstack-double > .vstack {
+.hstack-double {
+    flex-wrap: nowrap;
+}
+
+.hstack-double .column {
     flex: 1 1 calc(48% - 10px);
     max-width: calc(48% - 10px);
     height: 440px;
+}
+
+.hstack-double .image-container {
+    flex: auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 440px;
+    max-width: calc(48% - 10px);
+    padding-top: 15px;
+  }
+  
+.hstack-double .vstack {
+    flex: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    height: 440px;
+    min-width: calc(48% - 10px); 
 }
 
 /* 横向三栏布局 */

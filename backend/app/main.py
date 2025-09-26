@@ -17,8 +17,10 @@ logging.getLogger("uvicorn").setLevel(logging.INFO)
 """
 FastAPI主应用
 """
+import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from contextlib import asynccontextmanager
 from app.config import settings
 from app.database import connect_to_mongo, close_mongo_connection
@@ -95,6 +97,14 @@ app.include_router(stats.router, prefix="/agentV2/general-agent/vibe-coding/back
 app.include_router(ppt.router, prefix="/agentV2/general-agent/vibe-coding/backend/api/ppt", tags=["PPT生成"])
 app.include_router(logs.router, prefix="/agentV2/general-agent/vibe-coding/backend/api/logs", tags=["日志"])
 
+# 确保output目录存在
+os.makedirs("/app/output", exist_ok=True)
+# 挂载静态文件服务，用于PPT图片访问，PPT前端通过后端API路径访问，所以挂载在backend路径下
+app.mount(
+    "/agentV2/general-agent/vibe-coding/backend/api/files", 
+    StaticFiles(directory="/app/output"), 
+    name="ppt_files"
+)
 
 if __name__ == "__main__":
     import uvicorn

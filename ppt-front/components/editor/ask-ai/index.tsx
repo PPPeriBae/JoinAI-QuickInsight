@@ -387,12 +387,12 @@ const generateOutlineFromFile = async () => {
               // 更新进度显示
               const progressPercent = Math.min(50 + (data.completedPages * 10), 90);
               setPptProgress({
-                stage: `生成大纲中... (${data.completedPages} 章节)`,
+                stage: `生成大纲中... (${data.completedPages} 页)`,
                 progress: progressPercent
               });
 
               // 显示渐进式提示
-              toast.success(`已生成 ${data.completedPages} 个章节`, {
+              toast.success(`已生成 ${data.completedPages} 页`, {
                 duration: 1000,
                 id: 'progressive-outline'
               });
@@ -866,7 +866,7 @@ const generateOutlineFromFile = async () => {
               </div>
             </div>
             <div className="mt-2 text-xs text-muted-foreground">
-              {pptStage === 'upload' && '准备生成大纲...'}
+              {pptStage === 'upload' && '请点击上传按钮，开始PPT大纲生成'}
               {pptStage === 'outline' && '正在生成PPT大纲，请稍候...'}
               {pptStage === 'editing' && '大纲已生成，请在左侧编辑器中修改大纲结构'}
               {pptStage === 'generating' && '正在根据大纲生成PPT，请稍候...'}

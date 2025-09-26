@@ -22,10 +22,10 @@ from .juzhi_llm_api import create_openai_client
 # from .juzhi_llm_api_shengchan import create_openai_client
 from .PPT.file_utils import extract_text_and_images
 from .PPT.prompt_utils import get_prompt
-from .PPT.juzhi_html2pptx import html2pptx
+from .PPT.juzhi_html2pptx_new import html2pptx
 from .PPT.html_validator import validate_html_content
 from .PPT.outline_validator import JsonValidator
-
+from .PPT.html_parser import process_image_paths_in_html, extract_image_references
 
 from app.database import get_database
 from app.services.stats_service import StatsService
@@ -83,6 +83,10 @@ async def upload_ppt(file: UploadFile = File(...),
     Returns:
         dict: 包含处理结果的响应
     """
+    # 创建会话ID
+    session_id = str(uuid.uuid4())
+    logger.info(f"[PPT-UPLOAD] created: session_id='{session_id}'")
+
     try:   
         # 检查文件类型
         if not file.filename:
@@ -104,12 +108,9 @@ async def upload_ppt(file: UploadFile = File(...),
         output_base_dir = Path("/app/output")
         output_base_dir.mkdir(exist_ok=True)
         
-        # 创建UUID子文件夹
-        session_id = str(uuid.uuid4())
+        # 创建会话ID子文件夹        
         session_dir = output_base_dir / session_id
         session_dir.mkdir(exist_ok=True)
-
-        logger.info(f"[PPT-UPLOAD] created: session_id='{session_id}'")
         
         # 保存上传的文件
         file_path = session_dir / f"{file_name}.{file_extension}"
@@ -160,6 +161,10 @@ async def generate_outline(session_dir: str = Form(...),
     sid = session_dir.split("/")[-1]
     try:
         logger.info(f"[PPT-OUTLINE] [SID:{sid}] Generating outline... session_dir={session_dir}, model={model}, prompt={prompt}")
+        
+        # 同时启动图片描述生成任务
+        logger.info(f"[PPT-OUTLINE][SID:{sid}] Starting image description generation task concurrently")
+        asyncio.create_task(generate_img_desc(session_dir))
         
         # 记录API调用统计
         try:
@@ -339,50 +344,138 @@ async def generate_img_desc(session_dir: str,
     默认使用Qwen2.5 VL 72B模型
     args:
         session_dir: 会话目录
+        model: 模型名称
     return:
         dict: 图片提示词字典，键为图片路径，值为描述
     """
     # 从session_dir中提取session_id简记为sid，用于跟踪完整的数据链路，避免与大模型的log冲突
     sid = session_dir.split("/")[-1]
     img_dir = Path(session_dir) / "images"
+    
+    logger.info(f"[PPT-IMG-DESC][SID:{sid}] 开始图片描述生成, model={model}")
+    
     if not img_dir.exists():
-        return {}
+        logger.info(f"[PPT-IMG-DESC][SID:{sid}] 图片目录不存在: {img_dir}")
+        return
+    
+    img_files = list(img_dir.glob("*.png"))
+    if not img_files:
+        logger.info(f"[PPT-IMG-DESC][SID:{sid}] No PNG images found in {img_dir}")
+        return
+    
+    logger.info(f"[PPT-IMG-DESC][SID:{sid}] Found {len(img_files)} images to process")
     
     img_desc = {}
-     
     img_prompt = get_prompt("images")
-    for img_file in img_dir.glob("*.png"):
-        try:
-            base64_image = base64.b64encode(img_file.read_bytes()).decode("utf-8")
-            user_content = [
-                    {"type": "image_url", "image_url": {"url":f"data:image/png;base64,{base64_image}"}},
+    
+    # 生成会话ID用于log追踪
+    session_id = f"ppt_img_desc_{sid}"
+    
+    for i, img_file in enumerate(img_files):
+        img_name = img_file.name
+        logger.info(f"[PPT-IMG-DESC][SID:{sid}] Processing image {i+1}/{len(img_files)}: {img_name}")
+        
+        # 生成请求ID和开始时间
+        request_id = f"img_desc_{sid}_{i+1}"
+        llm_start_time = time.time()
+        
+        # 最多重试3次
+        max_retries = 3
+        success = False
+        
+        for attempt in range(max_retries):
+            try:
+                # 如果是重试，记录日志
+                if attempt > 0:
+                    logger.warning(f"[PPT-IMG-DESC][SID:{sid}] Retrying image description for {img_name} (attempt {attempt + 1}/{max_retries})")
+                
+                # 读取图片并转换为base64
+                base64_image = base64.b64encode(img_file.read_bytes()).decode("utf-8")
+                user_content = [
+                    {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{base64_image}"}},
                 ]
-            messages = [
+                messages = [
                     {"role": "system", "content": img_prompt['system']},
                     {"role": "user", "content": user_content}
                 ]
-            
-            client = create_openai_client(model)
-            response = await client.chat.completions.create(
-                model=model,
-                messages=messages,
-                stream=True,
-                temperature=0.3,
-                # max_tokens=16384
-            )
+                
+                # 记录LLM请求（异步，不阻塞）
+                logger.info(f"[PPT-IMG-DESC][LLM-LOG][SID:{sid}] Recording LLM request: {request_id}")
+                asyncio.create_task(log_llm_request(
+                    model=model,
+                    messages=messages,
+                    session_id=session_id,
+                    request_id=request_id,
+                    temperature=0.3,
+                    max_tokens=16384,
+                    stream=True
+                ))
+                
+                client = create_openai_client(model)
+                response = await client.chat.completions.create(
+                    model=model,
+                    messages=messages,
+                    stream=True,
+                    temperature=0.3,
+                    # max_tokens=16384
+                )
 
-            full_content = ""
-            async for chunk in response:
-                content = chunk.choices[0].delta.content or ""
-                if content:
-                    full_content += content
-
-            # TODO image路径需要修改为前端服务路径
-            img_desc[f"{img_dir}/{img_file.name}"] = full_content
-        except Exception as e:
-            logger.warning(f"[PPT-GENERATE][SID:{sid}] Failed to generate image description for {img_dir}/{img_file.name}: {str(e)}")
-            continue
-    return img_desc
+                full_content = ""
+                finish_reason = "finish_reason"
+                
+                async for chunk in response:
+                    finish_reason = chunk.choices[0].finish_reason or finish_reason
+                    content = chunk.choices[0].delta.content or ""
+                    if content:
+                        full_content += content
+                
+                # 记录LLM响应（异步，不阻塞）
+                llm_duration = (time.time() - llm_start_time) * 1000
+                logger.info(f"[PPT-IMG-DESC][LLM-LOG][SID:{sid}] Recording LLM response: {request_id}, duration: {llm_duration:.2f}ms, finish_reason: {finish_reason}")
+                asyncio.create_task(log_llm_response(
+                    response=full_content,
+                    duration_ms=llm_duration,
+                    session_id=session_id,
+                    request_id=request_id,
+                    finish_reason=finish_reason,
+                    is_stream=True
+                ))
+                
+                img_desc[img_name] = full_content
+                success = True
+                logger.info(f"[PPT-IMG-DESC][SID:{sid}] Successfully generated description for {img_name} (length: {len(full_content)})")
+                break
+                
+            except Exception as e:
+                logger.error(f"[PPT-IMG-DESC][SID:{sid}] Failed to generate image description for {img_name} (attempt {attempt + 1}/{max_retries}): {str(e)}")
+                
+                # 如果是最后一次尝试，记录错误响应
+                if attempt == max_retries - 1:
+                    llm_duration = (time.time() - llm_start_time) * 1000
+                    logger.info(f"[PPT-IMG-DESC][LLM-LOG][SID:{sid}] Recording LLM error response: {request_id}, duration: {llm_duration:.2f}ms")
+                    asyncio.create_task(log_llm_response(
+                        response=f"ERROR: {str(e)}",
+                        duration_ms=llm_duration,
+                        session_id=session_id,
+                        request_id=request_id,
+                        finish_reason="error",
+                        is_stream=True
+                    ))
+                
+                continue
+        
+        if not success:
+            logger.warning(f"[PPT-IMG-DESC][SID:{sid}] Failed to generate description for {img_name} after {max_retries} attempts")
+    
+    logger.info(f"[PPT-IMG-DESC][SID:{sid}] Image description generation completed. Successfully processed {len(img_desc)}/{len(img_files)} images")
+    
+    # 将图片描述保存到会话目录的img_desc.json文件
+    img_desc_file_path = Path(session_dir) / "img_desc.json"
+    with open(img_desc_file_path, "w", encoding="utf-8") as f:
+        json.dump(img_desc, f, ensure_ascii=False, indent=4)
+    logger.info(f"[PPT-IMG-DESC][SID:{sid}] Image descriptions saved to '{img_desc_file_path}'")
+    
+    return
 
 
 @router.post("/generate_ppt")
@@ -429,15 +522,7 @@ async def generate_ppt(session_dir: str = Form(...),
         logger.error(f"[STATS] Exception while recording stats: {str(stats_error)}", exc_info=True)
     
     logger.info(f"[PPT-GENERATE][SID:{sid}] Read outline success! session_dir={session_dir}, prompt={prompt}")
-
-    # 构建图片提示词
-    image_desc = {}
-    # try:
-    #     image_desc = await generate_img_desc(session_dir)
-    # except Exception as e:
-    #     logger.warning(f"[PPT-GENERATE] Failed to generate image descriptions at all: {str(e)}")
-    # logger.info(f"[PPT-GENERATE] generate image descriptions success! session_dir={session_dir}")
-            
+        
     async def generate_stream():
         # 生成会话ID用于log追踪
         session_id = f"ppt_generate_{session_dir.split('/')[-1]}"
@@ -461,6 +546,35 @@ async def generate_ppt(session_dir: str = Form(...),
 
             # 生成内容页HTML
             system_prompt = ppt_prompt['system']
+            
+            # 检查img_desc.json是否存在，如果不存在则等待
+            img_desc_file_path = Path(session_dir) / "img_desc.json"
+            image_desc = {}
+        
+            if img_desc_file_path.exists():
+                logger.info(f"[PPT-GENERATE][SID:{sid}] Found img_desc.json, loading image descriptions")
+                with open(img_desc_file_path, "r", encoding="utf-8") as f:
+                    image_desc = json.load(f)
+            else:
+                logger.info(f"[PPT-GENERATE][SID:{sid}] img_desc.json not found, waiting for image description generation...")
+                # 等待img_desc.json文件生成，首次最多等待120秒
+                max_wait_time = 120
+                wait_interval = 1
+                waited_time = 0
+                
+                while not img_desc_file_path.exists() and waited_time < max_wait_time:
+                    await asyncio.sleep(wait_interval)
+                    waited_time += wait_interval
+                    # 每30秒打印一次等待进度
+                    if waited_time % 30 == 0:
+                        logger.info(f"[PPT-GENERATE][SID:{sid}] Waiting for img_desc.json... ({waited_time}s/{max_wait_time}s)")
+                
+                if img_desc_file_path.exists():
+                    logger.info(f"[PPT-GENERATE][SID:{sid}] img_desc.json found after waiting {waited_time}s, loading image descriptions")
+                    with open(img_desc_file_path, "r", encoding="utf-8") as f:
+                        image_desc = json.load(f)
+                else:
+                    logger.warning(f"[PPT-GENERATE][SID:{sid}] img_desc.json not found after waiting {max_wait_time}s, proceeding without image descriptions")
 
             input_file_path = Path(session_dir) / "input.txt"
             with open(input_file_path, "r", encoding="utf-8") as f:
@@ -474,6 +588,12 @@ async def generate_ppt(session_dir: str = Form(...),
             for i, page in enumerate(outline_pages):
                 page = f"页码{i+1}\n{page}"
                 logger.info(f"[PPT-GENERATE][SID:{sid}] Generating PPT page: {page}")
+
+                # if not image_desc:
+                #     if img_desc_file_path.exists():
+                #         logger.info(f"[PPT-GENERATE][SID:{sid}] Found img_desc.json when page {i+1}-{page}, loading image descriptions")
+                #         with open(img_desc_file_path, "r", encoding="utf-8") as f:
+                #             image_desc = json.load(f)
 
                 user_prompt = Template(ppt_prompt['user']).render(content=input_text, image_desc=image_desc, outline=page)
                 if prompt:
@@ -524,26 +644,32 @@ async def generate_ppt(session_dir: str = Form(...),
                             if content:
                                 page_html += content
                                 page_response += content
+                                
+                        # 记录LLM响应（异步，不阻塞）
+                        llm_duration = (time.time() - llm_start_time) * 1000
+                        logger.info(f"[PPT-GENERATE][LLM-LOG][SID:{sid}] Recording LLM response for page {i+1}: {page_request_id}, duration: {llm_duration:.2f}ms,finish_reason: {finish_reason}")
+                        asyncio.create_task(log_llm_response(
+                            response=page_response,
+                            duration_ms=llm_duration,
+                            session_id=session_id,
+                            request_id=page_request_id,
+                            finish_reason=finish_reason,
+                            is_stream=True
+                        ))
 
                         # 检查page_html是否合法
                         is_valid, errors = validate_html_content(page_html)
                         if is_valid:
+                            # 处理当前页面HTML中的图片路径
+                            processed_page_html, original_image_paths = process_image_paths_in_html(page_html, sid)
+                            # 从image_desc中删除原始图片路径，以免重复使用图片
+                            for img_path in original_image_paths:
+                                image_desc.pop(img_path, None)
+                            logger.info(f"[PPT-GENERATE][SID:{sid}] 已使用 {len(original_image_paths)} 张图片，剩余 {len(image_desc)} 张图片")
+                            # 每页输出一次处理后的html代码
+                            yield f"data: {json.dumps({'content': processed_page_html})}\n\n"
+                            # 注意：将原始HTML添加到full_html中，而不是处理后的HTML，方便后续下载时图片引用
                             full_html += page_html
-                            # 每页输出一次html代码
-                            yield f"data: {json.dumps({'content': page_html})}\n\n"
-
-                            # 记录LLM响应（异步，不阻塞）
-                            llm_duration = (time.time() - llm_start_time) * 1000
-                            logger.info(f"[PPT-GENERATE][LLM-LOG][SID:{sid}] Recording LLM response for page {i+1}: {page_request_id}, duration: {llm_duration:.2f}ms,finish_reason: {finish_reason}")
-                            asyncio.create_task(log_llm_response(
-                                response=page_response,
-                                duration_ms=llm_duration,
-                                session_id=session_id,
-                                request_id=page_request_id,
-                                finish_reason=finish_reason,
-                                is_stream=True
-                            ))
-
                             break
                         else:
                             logger.warning(f"[PPT-GENERATE][SID:{sid}] 生成的HTML不合法: {errors}")
@@ -611,17 +737,22 @@ async def download_ppt(session_dir: str = Form(...)):
     """
     # 从session_dir中提取session_id简记为sid，用于跟踪完整的数据链路，避免与大模型的log冲突
     sid = session_dir.split("/")[-1]
+    logger.info(f"[PPT-DOWNLOAD][SID:{sid}] 开始下载PPT...")
 
     try:
         ppt_html_file_path = Path(session_dir) / "result.html"
         if not ppt_html_file_path.exists():
             raise HTTPException(status_code=400, detail="result.html文件不存在")
-        # 调用html2pptx函数
+        # 读取HTML内容
         with open(ppt_html_file_path, "r", encoding="utf-8") as f:
             html_content = f.read()
-        # html2pptx是同步函数，在异步环境中需要在线程池中运行
+        # 提取图片路径
+        images = extract_image_references(html_content)
+        images = [Path(session_dir) / "images" / img for img in images]
+        logger.info(f"[PPT-DOWNLOAD][SID:{sid}] 发现 {len(images)} 张图片")
+        # 调用html2pptx函数，html2pptx是同步函数，在异步环境中需要在线程池中运行
         result = await asyncio.get_event_loop().run_in_executor(
-            None, html2pptx, html_content, Path(session_dir) / "result.pptx"
+            None, html2pptx, ppt_html_file_path, images, Path(session_dir) / "result.pptx"
         )
         if result is None:
             raise HTTPException(status_code=500, detail="PPT转换失败")
