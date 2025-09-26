@@ -98,7 +98,7 @@ def html2pptx(html_file: Path, images: List[Path], output_filename: Path):
         return None
 
 if __name__ == "__main__":
-    session_id = "56b74b55-f6a8-40af-9dd1-0ca62ff5045f"
+    session_id = "4f3c4fa8-3764-46de-a0e0-7bff9c0595b9"
     HTML_FILE = Path(f"/app/output/{session_id}") / "result.html"
     from html_parser import extract_image_references
     with open(HTML_FILE, "r") as f:

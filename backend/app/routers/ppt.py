@@ -27,7 +27,6 @@ from .PPT.html_validator import validate_html_content
 from .PPT.outline_validator import JsonValidator
 from .PPT.html_parser import process_image_paths_in_html, extract_image_references
 
-
 from app.database import get_database
 from app.services.stats_service import StatsService
 from app.utils.logger import log_llm_request, log_llm_response
@@ -551,14 +550,14 @@ async def generate_ppt(session_dir: str = Form(...),
             # 检查img_desc.json是否存在，如果不存在则等待
             img_desc_file_path = Path(session_dir) / "img_desc.json"
             image_desc = {}
-            
+        
             if img_desc_file_path.exists():
                 logger.info(f"[PPT-GENERATE][SID:{sid}] Found img_desc.json, loading image descriptions")
                 with open(img_desc_file_path, "r", encoding="utf-8") as f:
                     image_desc = json.load(f)
             else:
                 logger.info(f"[PPT-GENERATE][SID:{sid}] img_desc.json not found, waiting for image description generation...")
-                # 等待img_desc.json文件生成，最多等待120秒
+                # 等待img_desc.json文件生成，首次最多等待120秒
                 max_wait_time = 120
                 wait_interval = 1
                 waited_time = 0
@@ -589,6 +588,12 @@ async def generate_ppt(session_dir: str = Form(...),
             for i, page in enumerate(outline_pages):
                 page = f"页码{i+1}\n{page}"
                 logger.info(f"[PPT-GENERATE][SID:{sid}] Generating PPT page: {page}")
+
+                # if not image_desc:
+                #     if img_desc_file_path.exists():
+                #         logger.info(f"[PPT-GENERATE][SID:{sid}] Found img_desc.json when page {i+1}-{page}, loading image descriptions")
+                #         with open(img_desc_file_path, "r", encoding="utf-8") as f:
+                #             image_desc = json.load(f)
 
                 user_prompt = Template(ppt_prompt['user']).render(content=input_text, image_desc=image_desc, outline=page)
                 if prompt:
@@ -639,29 +644,32 @@ async def generate_ppt(session_dir: str = Form(...),
                             if content:
                                 page_html += content
                                 page_response += content
+                                
+                        # 记录LLM响应（异步，不阻塞）
+                        llm_duration = (time.time() - llm_start_time) * 1000
+                        logger.info(f"[PPT-GENERATE][LLM-LOG][SID:{sid}] Recording LLM response for page {i+1}: {page_request_id}, duration: {llm_duration:.2f}ms,finish_reason: {finish_reason}")
+                        asyncio.create_task(log_llm_response(
+                            response=page_response,
+                            duration_ms=llm_duration,
+                            session_id=session_id,
+                            request_id=page_request_id,
+                            finish_reason=finish_reason,
+                            is_stream=True
+                        ))
 
                         # 检查page_html是否合法
                         is_valid, errors = validate_html_content(page_html)
                         if is_valid:
                             # 处理当前页面HTML中的图片路径
-                            processed_page_html = process_image_paths_in_html(page_html, sid)
+                            processed_page_html, original_image_paths = process_image_paths_in_html(page_html, sid)
+                            # 从image_desc中删除原始图片路径，以免重复使用图片
+                            for img_path in original_image_paths:
+                                image_desc.pop(img_path, None)
+                            logger.info(f"[PPT-GENERATE][SID:{sid}] 已使用 {len(original_image_paths)} 张图片，剩余 {len(image_desc)} 张图片")
                             # 每页输出一次处理后的html代码
                             yield f"data: {json.dumps({'content': processed_page_html})}\n\n"
                             # 注意：将原始HTML添加到full_html中，而不是处理后的HTML，方便后续下载时图片引用
                             full_html += page_html
-
-                            # 记录LLM响应（异步，不阻塞）
-                            llm_duration = (time.time() - llm_start_time) * 1000
-                            logger.info(f"[PPT-GENERATE][LLM-LOG][SID:{sid}] Recording LLM response for page {i+1}: {page_request_id}, duration: {llm_duration:.2f}ms,finish_reason: {finish_reason}")
-                            asyncio.create_task(log_llm_response(
-                                response=page_response,
-                                duration_ms=llm_duration,
-                                session_id=session_id,
-                                request_id=page_request_id,
-                                finish_reason=finish_reason,
-                                is_stream=True
-                            ))
-
                             break
                         else:
                             logger.warning(f"[PPT-GENERATE][SID:{sid}] 生成的HTML不合法: {errors}")

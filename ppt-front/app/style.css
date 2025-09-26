@@ -12,7 +12,7 @@ body {
     width: 1280px;
     height: 720px;
     margin: 0 auto 40px auto;
-    background-image: url("slide_background.png");
+    background-image: url("/agentV2/general-agent/ppt/slide_background.png");
     background-size: cover;
     background-position: center;
     padding: 40px;
@@ -174,11 +174,33 @@ body {
     }
     
     /* 横向双栏布局 */
-    .hstack-double > .column,
-    .hstack-double > .vstack {
-    flex: 1 1 calc(48% - 10px);
-    max-width: calc(48% - 10px);
-    height: 440px;
+    .hstack-double {
+        flex-wrap: nowrap;
+    }
+
+    .hstack-double .column {
+        flex: 1 1 calc(48% - 10px);
+        max-width: calc(48% - 10px);
+        height: 440px;
+    }
+
+    .hstack-double .image-container {
+        flex: auto;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 440px;
+        max-width: calc(48% - 10px);
+        padding-top: 15px;
+      }
+      
+    .hstack-double .vstack {
+        flex: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+        height: 440px;
+        min-width: calc(48% - 10px); 
     }
     
     /* 横向三栏布局 */

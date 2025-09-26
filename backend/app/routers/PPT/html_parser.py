@@ -9,7 +9,7 @@ from typing import List, Tuple
 
 logger = logging.getLogger(__name__)
 
-def process_image_paths_in_html(html_content: str, session_id: str) -> str:
+def process_image_paths_in_html(html_content: str, session_id: str) -> Tuple[str, List[str]]:
     """
     处理HTML中的图片路径，将本地路径替换为前端可访问的服务路径
     
@@ -19,9 +19,11 @@ def process_image_paths_in_html(html_content: str, session_id: str) -> str:
         
     Returns:
         str: 处理后的HTML内容
+        List[str]: 原始HTML中图片路径列表
+
     """
     if not html_content or not session_id:
-        return html_content
+        return html_content, []
     
     # 使用环境变量获取后端API路径
     base_service_path = os.getenv('NEXT_PUBLIC_API_URL', '/agentV2/general-agent/vibe-coding/backend') +"/api/files"
@@ -31,21 +33,27 @@ def process_image_paths_in_html(html_content: str, session_id: str) -> str:
     # 匹配img标签的正则表达式，支持单引号、双引号和无引号的src属性
     img_pattern = r'<img\s+[^>]*src\s*=\s*["\']?([^"\'>\s]+)["\']?[^>]*>'
     
+    # 用于收集原始图片路径的列表
+    original_image_paths = []
+    
     def replace_img_src(match):
         full_tag = match.group(0)
         src_value = match.group(1)
         
+        # 收集原始图片路径
+        original_image_paths.append(src_value)
+        
         logger.debug(f"[HTML-PARSER] Found img tag with src: {src_value}")
         
-        # 如果src已经是完整的URL（http/https开头），不处理
-        if src_value.startswith(('http://', 'https://')):
-            logger.debug(f"[HTML-PARSER] Skipping absolute URL: {src_value}")
-            return full_tag
+        # # 如果src已经是完整的URL（http/https开头），不处理
+        # if src_value.startswith(('http://', 'https://')):
+        #     logger.debug(f"[HTML-PARSER] Skipping absolute URL: {src_value}")
+        #     return full_tag
         
-        # 如果src已经是正确的服务路径，不处理
-        if src_value.startswith(base_service_path):
-            logger.debug(f"[HTML-PARSER] Skipping correct service path: {src_value}")
-            return full_tag
+        # # 如果src已经是正确的服务路径，不处理
+        # if src_value.startswith(base_service_path):
+        #     logger.debug(f"[HTML-PARSER] Skipping correct service path: {src_value}")
+        #     return full_tag
         
         # 处理本地文件路径
         # 支持以下格式：
@@ -96,7 +104,7 @@ def process_image_paths_in_html(html_content: str, session_id: str) -> str:
     logger.info(f"[HTML-PARSER] Image path processing completed for session: {session_id}. "
                 f"Found {original_img_count} img tags, processed HTML contains {processed_img_count} img tags")
     
-    return processed_html
+    return processed_html, original_image_paths
 
 
 def extract_image_references(html_content: str) -> List[str]:
