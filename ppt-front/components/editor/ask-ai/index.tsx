@@ -77,7 +77,7 @@ function cleanAIResponse(response: string): string {
  * @returns 解析后的JSON对象，如果失败则返回null
  */
 function cleanAndParseOutline(responseText: string): any | null {
-  console.log("[OUTLINE-PARSE] 接收到原始大纲内容:", responseText);
+  console.log("[OUTLINE-PARSE] 接收到原始PPT页面内容:", responseText);
   
   // 1. 尝试直接解析
   try {
@@ -291,9 +291,9 @@ const generateOutlineFromFile = async () => {
           setPptStage('editing');
           setPptStatus('outlining');
           
-          toast.success('会话已恢复，请继续编辑大纲');
+          toast.success('会话已恢复，请继续编辑页面内容');
         } else {
-          throw new Error("无法解析已保存的大纲");
+          throw new Error("无法解析已保存的页面内容");
         }
       } catch (error: any) {
         console.error('恢复会话失败:', error);
@@ -313,7 +313,7 @@ const generateOutlineFromFile = async () => {
 
     setIsGeneratingPPT(true);
     setPptStage('outline');
-    setPptProgress({ stage: '上传文件并生成大纲', progress: 0 });
+    setPptProgress({ stage: '上传文件并生成页面内容', progress: 0 });
     let outlineContent = '';
 
     try {
@@ -327,7 +327,7 @@ const generateOutlineFromFile = async () => {
       setSessionDir(uploadResult.session_dir);
       console.log('📝 文件上传成功，设置sessionDir:', uploadResult.session_dir);
 
-      setPptProgress({ stage: '生成大纲', progress: 50 });
+      setPptProgress({ stage: '生成内容', progress: 50 });
 
       // 渐进式大纲生成 - 支持流式显示
       let lastDisplayedPages = 0;
@@ -350,7 +350,7 @@ const generateOutlineFromFile = async () => {
             outlineContent = ''; // 重置累积内容
 
             // 显示重试提示
-            const retryMessage = data.message || `正在重新生成大纲（第${data.attempt || 1}次尝试）`;
+            const retryMessage = data.message || `正在重新生成内容（第${data.attempt || 1}次尝试）`;
             toast.info(retryMessage, {
               id: 'outline-retry',
               duration: 3000
@@ -387,7 +387,7 @@ const generateOutlineFromFile = async () => {
               // 更新进度显示
               const progressPercent = Math.min(50 + (data.completedPages * 10), 90);
               setPptProgress({
-                stage: `生成大纲中... (${data.completedPages} 页)`,
+                stage: `生成页面中... (${data.completedPages} 页)`,
                 progress: progressPercent
               });
 
@@ -409,7 +409,7 @@ const generateOutlineFromFile = async () => {
 
       if (outlineJSON) {
         // 成功解析完整大纲
-        console.log('🎯 完整大纲解析成功，章节数:', outlineJSON.pages?.length || 0);
+        console.log('🎯 完整内容解析成功，章节数:', outlineJSON.pages?.length || 0);
 
         setOriginalOutlineJSON(outlineJSON);
         const treeData = parseOutlineToTree(outlineJSON);
@@ -419,23 +419,23 @@ const generateOutlineFromFile = async () => {
         setOutline(treeData);
         setUserEditedOutline?.(treeData);
 
-        setPptProgress({ stage: '大纲生成完成', progress: 100 });
+        setPptProgress({ stage: '内容生成完成', progress: 100 });
         setPptStage('editing');
         setPptStatus('outlining');
 
         // 清除渐进式提示，显示最终完成消息
         toast.dismiss('progressive-outline');
-        toast.success(`大纲生成完成！共 ${outlineJSON.pages?.length || 0} 个章节，请在编辑器中修改并提交`);
+        toast.success(`内容生成完成！共 ${outlineJSON.pages?.length || 0} 个章节，请在编辑器中修改并提交`);
       } else {
         // API 成功，但内容无法解析
-        toast.error("无法解析大纲内容，请检查后台日志或重试。");
-        console.error("无法解析的大纲内容:", outlineContent);
-        throw new Error("无法解析的大纲内容");
+        toast.error("无法解析页面内容，请检查后台日志或重试。");
+        console.error("无法解析的页面内容:", outlineContent);
+        throw new Error("无法解析的页面内容");
       }
 
     } catch (error: any) {
       // 统一处理所有错误（API错误 或 解析错误）
-      console.error('生成大纲失败:', error);
+      console.error('生成页面失败:', error);
 
       // 清理重试相关的toast
       toast.dismiss('outline-retry');
@@ -443,9 +443,9 @@ const generateOutlineFromFile = async () => {
 
       // 根据错误类型显示不同的提示
       if (error.message?.includes('流式中断') || error.message?.includes('重试')) {
-        toast.error('大纲生成多次重试失败，请稍后再试或检查网络连接');
+        toast.error('页面内容生成多次重试失败，请稍后再试或检查网络连接');
       } else {
-        toast.error(error.message || '生成大纲失败，请稍后重试');
+        toast.error(error.message || '生成内容失败，请稍后重试');
       }
 
       // 重置状态，让用户可以重新开始
@@ -464,7 +464,7 @@ const generateOutlineFromFile = async () => {
     }
 
     if (!currentOutline || currentOutline.length === 0) {
-      toast.error('请先生成大纲');
+      toast.error('请先生成页面内容');
       return;
     }
 
@@ -483,14 +483,14 @@ const generateOutlineFromFile = async () => {
       if (hasOutlineChanged) {
         // 如果已修改，则先调用接口更新大纲
         await apiClient.modifyOutline(currentSession.sessionDir, JSON.stringify(editedOutlineJSON));
-        toast.info("大纲已更新");
+        toast.info("页面内容已更新");
         // 更新本地的原始大纲记录，防止下次无意义的提交
         setOriginalOutlineJSON(editedOutlineJSON); 
       }
 
       const outlineText = JSON.stringify(editedOutlineJSON, null, 2);
       
-      console.log('发送给后端的大纲JSON:', editedOutlineJSON);
+      console.log('发送给后端的页面内容JSON:', editedOutlineJSON);
       
       let pptContent = '';
       let lastPptRenderTime = 0; // PPT生成时的专用时间戳
@@ -498,7 +498,7 @@ const generateOutlineFromFile = async () => {
       await apiClient.generatePPT(
         currentSession.sessionDir,
         // `基于以下JSON格式大纲生成PPT:\n${outlineText}`,
-        `基于JSON格式大纲生成PPT`,
+        `基于JSON格式页面内容生成PPT`,
         model as string, // Pass the selected model
         (data: any) => {
           if (data.content) {
@@ -866,10 +866,10 @@ const generateOutlineFromFile = async () => {
               </div>
             </div>
             <div className="mt-2 text-xs text-muted-foreground">
-              {pptStage === 'upload' && '请点击上传按钮，开始PPT大纲生成'}
-              {pptStage === 'outline' && '正在生成PPT大纲，请稍候...'}
-              {pptStage === 'editing' && '大纲已生成，请在左侧编辑器中修改大纲结构'}
-              {pptStage === 'generating' && '正在根据大纲生成PPT，请稍候...'}
+              {pptStage === 'upload' && '请点击发送按钮，开始PPT内容生成'}
+              {pptStage === 'outline' && '正在生成PPT页面内容，请稍候...'}
+              {pptStage === 'editing' && 'PPT页面内容已生成，请在左侧编辑器中修改页面内容'}
+              {pptStage === 'generating' && '正在根据页面内容生成PPT，请稍候...'}
               {pptStage === 'preview' && 'PPT生成完成，可在右侧预览'}
             </div>
           </div>
@@ -975,9 +975,9 @@ const generateOutlineFromFile = async () => {
             placeholder={
               mode === "ppt" && pptStage !== 'upload'
                 ? pptStage === 'outline' 
-                  ? "正在生成大纲..."
+                  ? "正在生成页面内容..."
                   : pptStage === 'editing'
-                  ? "请在下方大纲编辑器中修改"
+                  ? "请在内容编辑器中修改"
                   : pptStage === 'generating'
                   ? "正在生成PPT..."
                   : "PPT已生成完成"
@@ -988,7 +988,7 @@ const generateOutlineFromFile = async () => {
                 : mode === "ppt" 
                 ? "请先上传文件以生成PPT" // 如果是PPT模式，强制提示上传文件
                 : "用聚智开始轻松编程"
-                //: mode === "ppt" ? "上传文件生成PPT或输入提示词编辑大纲" : "用聚智开始轻松编程"
+                //: mode === "ppt" ? "上传文件生成PPT或输入提示词编辑内容" : "用聚智开始轻松编程"
                 
             }
             value={prompt}
@@ -1096,7 +1096,7 @@ const generateOutlineFromFile = async () => {
               title={
                 mode === "ppt" && uploadedFile
                   ? pptStage === 'upload' 
-                    ? '生成大纲'
+                    ? '生成内容'
                     : pptStage === 'editing'
                     ? '生成PPT'
                     : '处理中...'
