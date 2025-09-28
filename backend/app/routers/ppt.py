@@ -25,7 +25,7 @@ from .PPT.prompt_utils import get_prompt
 from .PPT.juzhi_html2pptx_new import html2pptx
 from .PPT.html_validator import validate_html_content
 from .PPT.outline_validator import JsonValidator
-from .PPT.html_parser import process_image_paths_in_html, extract_image_references
+from .PPT.html_parser import process_image_paths_in_html, extract_image_references, replace_image_urls_with_filenames
 
 from app.database import get_database
 from app.services.stats_service import StatsService
@@ -846,7 +846,9 @@ async def modify_html(session_dir: str = Form(...), html: str = Form(...)):
         session_path = Path(session_dir)
         if not session_path.exists():
             raise HTTPException(status_code=400, detail="会话目录不存在")
-
+        
+        # 将HTML中的图片URL替换回文件名
+        html = replace_image_urls_with_filenames(html)
         # 保存HTML到result.html文件（覆盖原有内容）
         html_file_path = session_path / "result.html"
         with open(html_file_path, "w", encoding="utf-8") as f:
