@@ -107,6 +107,52 @@ def process_image_paths_in_html(html_content: str, session_id: str) -> Tuple[str
     return processed_html, original_image_paths
 
 
+def replace_image_urls_with_filenames(html_content: str) -> str:
+    """
+    将HTML中的图片URL替换为文件名
+    
+    Args:
+        html_content: 原始HTML内容
+        
+    Returns:
+        str: 处理后的HTML内容，图片URL被替换为文件名
+        
+    """
+    if not html_content:
+        return html_content
+    
+    logger.info(f"[HTML-PARSER] Replacing image URLs with filenames")
+    
+    # 匹配img标签的正则表达式，支持单引号、双引号和无引号的src属性
+    img_pattern = r'<img\s+[^>]*src\s*=\s*["\']?([^"\'>\s]+)["\']?[^>]*>'
+    
+    def replace_img_src_with_filename(match):
+        full_tag = match.group(0)
+        src_value = match.group(1)
+        
+        logger.debug(f"[HTML-PARSER] Found img tag with src: {src_value}")
+        
+        # 提取文件名
+        filename = src_value.split("/")[-1]
+        
+        # 替换src属性值
+        new_tag = re.sub(r'src\s*=\s*["\']?[^"\'>\s]+["\']?', f'src="{filename}"', full_tag)
+        logger.info(f"[HTML-PARSER] Replaced image URL: {src_value} -> {filename}")
+        return new_tag
+    
+    # 执行替换
+    processed_html = re.sub(img_pattern, replace_img_src_with_filename, html_content, flags=re.IGNORECASE)
+    
+    # 统计处理结果
+    original_img_count = len(re.findall(img_pattern, html_content, flags=re.IGNORECASE))
+    processed_img_count = len(re.findall(img_pattern, processed_html, flags=re.IGNORECASE))
+    
+    logger.info(f"[HTML-PARSER] Image URL replacement completed. "
+                f"Found {original_img_count} img tags, processed HTML contains {processed_img_count} img tags")
+    
+    return processed_html
+
+
 def extract_image_references(html_content: str) -> List[str]:
     """
    提取HTML中所有的图片引用路径
@@ -182,3 +228,11 @@ def validate_image_paths(html_content: str, session_dir: str) -> Tuple[bool, Lis
         logger.warning(f"[HTML-PARSER] Found {len(missing_images)} missing images: {missing_images}")
     
     return all_exist, missing_images
+
+
+if __name__ == "__main__":
+    sid = "359e8a97-302a-41e5-b1d6-bc6954278891"
+    with open(f"/app/output/{sid}/result.html","r") as f:
+        html_content = f.read()
+    html = replace_image_urls_with_filenames(html_content)
+    print(html)
