@@ -7,8 +7,7 @@
     "dev": "PORT=3011 next dev",
     "build": "next build",
     "start": "PORT=3011 next start",
-    "lint": "next lint",
-    "postinstall": "bash ../scripts/copy-monaco.sh || echo 'Monaco复制脚本未找到，跳过'"
+    "lint": "next lint"
   },
   "dependencies": {
     "@huggingface/hub": "^2.2.0",

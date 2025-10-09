@@ -27,8 +27,8 @@
 
 - **版本管理**:
   - 当前版本: Monaco Editor 0.52.2
-  - 支持通过postinstall脚本自动更新
-  - 升级npm包时自动同步文件
+  - Monaco文件已提交到git仓库
+  - 升级时手动执行copy-monaco.sh脚本
 
 ### ⚙️ **配置模块**
 - **UI前端配置**: `ui-front/lib/monaco-config.ts`
@@ -59,9 +59,8 @@
   - 保持功能完整性
 
 - **Package.json更新**:
-  - UI前端: 添加postinstall脚本
-  - PPT前端: 添加postinstall脚本
-  - 自动化Monaco文件复制流程
+  - 移除postinstall脚本（Monaco文件已在git中，无需每次安装时复制）
+  - 脚本仅在升级Monaco或文件损坏时手动执行
 
 ### 🐳 **Docker部署优化**
 - **无需重建镜像**: 利用现有的代码与环境分离架构
@@ -116,19 +115,32 @@
 - **企业部署**: 满足内网部署需求
 
 ### 💡 **使用说明**
-1. **首次部署**: Monaco文件已包含在代码中
-2. **升级Monaco**: 运行 `bash scripts/copy-monaco.sh`
-3. **验证安装**: 访问编辑器页面，检查浏览器控制台无404错误
-4. **离线测试**: 断网后仍可正常使用编辑器
+1. **首次部署**: Monaco文件已包含在git仓库中，clone后即可使用
+2. **日常开发**: 无需执行任何额外操作，Monaco文件已就绪
+3. **升级Monaco**: 仅在升级Monaco Editor版本时运行 `bash scripts/copy-monaco.sh`
+4. **文件修复**: 如Monaco文件损坏或删除，运行 `bash scripts/copy-monaco.sh` 恢复
+5. **验证安装**: 访问编辑器页面，检查浏览器控制台无404错误
+6. **离线测试**: 断网后仍可正常使用编辑器
 
 ### 🔄 **后续维护**
 - **升级Monaco Editor**:
   ```bash
-  cd ui-front && npm install monaco-editor@latest
+  # 1. 升级npm包
+  cd ui-front && npm install monaco-editor@latest @monaco-editor/react@latest
+
+  # 2. 手动复制新版本文件
   cd .. && bash scripts/copy-monaco.sh
+
+  # 3. 提交更新
+  git add shared/public/monaco-editor/
+  git commit -m "chore: 升级Monaco Editor到最新版本"
   ```
-- **清理旧文件**: 删除 `shared/public/monaco-editor/` 后重新复制
-- **版本同步**: postinstall脚本会自动处理
+- **清理旧文件**:
+  ```bash
+  rm -rf shared/public/monaco-editor/
+  bash scripts/copy-monaco.sh
+  ```
+- **重要提示**: Monaco文件已在git中，无需每次npm install时复制
 
 ---
 
