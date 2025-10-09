@@ -6,6 +6,132 @@
 
 ---
 
+## [1.1.0] - 2025-01-10 - Monaco Editor离线化支持 🔌
+
+### 🎯 **核心改进：完全离线可用**
+- **Monaco Editor本地化**: 将Monaco Editor从CDN加载改为本地文件加载
+- **离线环境支持**: 无需网络连接即可使用代码编辑器
+- **零依赖外部资源**: 所有Monaco资源文件本地化存储
+
+### 📦 **Monaco Editor文件管理**
+- **统一存储位置**: `shared/public/monaco-editor/vs/` (13MB)
+  - 包含完整的Monaco Editor核心文件
+  - 支持HTML、CSS、JavaScript、TypeScript等语言
+  - 包含语法高亮、自动完成等完整功能
+
+- **自动化复制脚本**: `scripts/copy-monaco.sh`
+  - 从node_modules自动复制Monaco文件
+  - 支持从UI前端或PPT前端复制
+  - 完整的错误检查和状态反馈
+  - 可执行权限和颜色输出
+
+- **版本管理**:
+  - 当前版本: Monaco Editor 0.52.2
+  - 支持通过postinstall脚本自动更新
+  - 升级npm包时自动同步文件
+
+### ⚙️ **配置模块**
+- **UI前端配置**: `ui-front/lib/monaco-config.ts`
+  - 配置loader使用本地路径
+  - 设置Worker文件路径
+  - 支持basePath动态配置
+  - 避免重复配置的保护机制
+
+- **PPT前端配置**: `ppt-front/lib/monaco-config.ts`
+  - 独立的basePath配置
+  - 与UI前端相同的配置逻辑
+  - 完整的日志追踪
+
+- **路径配置**:
+  - UI前端: `/agentV2/general-agent/vibe-coding/monaco-editor/vs`
+  - PPT前端: `/agentV2/general-agent/ppt/monaco-editor/vs`
+  - Worker文件: `/base/worker/workerMain.js`
+
+### 🔧 **代码集成**
+- **UI前端Editor组件**: `ui-front/components/editor/index.tsx`
+  - 导入monaco-config模块
+  - 在组件加载前配置Monaco
+  - 无缝集成，不影响现有功能
+
+- **PPT前端Editor组件**: `ppt-front/components/editor/index.tsx`
+  - 同样的集成方式
+  - 独立的配置实例
+  - 保持功能完整性
+
+- **Package.json更新**:
+  - UI前端: 添加postinstall脚本
+  - PPT前端: 添加postinstall脚本
+  - 自动化Monaco文件复制流程
+
+### 🐳 **Docker部署优化**
+- **无需重建镜像**: 利用现有的代码与环境分离架构
+- **Volume挂载**: Monaco文件通过shared目录自动挂载
+- **即时生效**: 重启容器即可应用更改
+- **部署简单**: 无需修改Dockerfile
+
+### 🎨 **技术特点**
+- **Monaco Editor 0.52.2适配**:
+  - 使用统一的workerMain.js
+  - 简化Worker配置
+  - 提升加载性能
+
+- **完整的日志追踪**:
+  - 配置过程日志
+  - Worker加载日志
+  - 便于调试和问题排查
+
+- **防重复配置**:
+  - isConfigured标志位
+  - 避免多次配置冲突
+  - 提升稳定性
+
+### ✅ **验证测试**
+- ✅ Monaco Editor文件成功复制（13MB）
+- ✅ HTTP访问验证通过（200状态码）
+- ✅ loader.js可正常访问
+- ✅ workerMain.js可正常访问
+- ✅ UI前端和PPT前端均配置完成
+- ✅ Docker容器重启成功
+
+### 📊 **文件变更统计**
+- **新增文件**: 3个
+  - `scripts/copy-monaco.sh` - 自动化复制脚本
+  - `ui-front/lib/monaco-config.ts` - UI前端配置
+  - `ppt-front/lib/monaco-config.ts` - PPT前端配置
+
+- **修改文件**: 4个
+  - `ui-front/components/editor/index.tsx` - 集成配置
+  - `ppt-front/components/editor/index.tsx` - 集成配置
+  - `ui-front/package.json` - 添加postinstall
+  - `ppt-front/package.json` - 添加postinstall
+
+- **新增资源**: 1个目录
+  - `shared/public/monaco-editor/vs/` - Monaco文件（13MB）
+
+### 🎯 **影响范围**
+- **离线部署**: 完全支持无网络环境
+- **用户体验**: 无需等待CDN加载
+- **系统稳定性**: 不受CDN可用性影响
+- **加载速度**: 本地文件加载更快
+- **企业部署**: 满足内网部署需求
+
+### 💡 **使用说明**
+1. **首次部署**: Monaco文件已包含在代码中
+2. **升级Monaco**: 运行 `bash scripts/copy-monaco.sh`
+3. **验证安装**: 访问编辑器页面，检查浏览器控制台无404错误
+4. **离线测试**: 断网后仍可正常使用编辑器
+
+### 🔄 **后续维护**
+- **升级Monaco Editor**:
+  ```bash
+  cd ui-front && npm install monaco-editor@latest
+  cd .. && bash scripts/copy-monaco.sh
+  ```
+- **清理旧文件**: 删除 `shared/public/monaco-editor/` 后重新复制
+- **版本同步**: postinstall脚本会自动处理
+
+---
+
 ## [1.0.9] - 2025-01-10 - 同步原项目最新更新 🔄
 
 ### 🔄 **上游项目同步**

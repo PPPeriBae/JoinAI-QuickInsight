@@ -26,6 +26,12 @@ import { isTheSameHtml } from "@/lib/compare-html-diff";
 import { useTheme } from "@/components/contexts/theme-context";
 import { TreeOutlineEditor, TreeNode } from "@/components/editor/tree-editor";
 import { htmlToOutline, outlineToHtml, outlineToPrompt } from "@/lib/outline-converter";
+import { configureMonaco } from "@/lib/monaco-config";
+
+// 配置Monaco Editor使用本地文件（离线模式）
+if (typeof window !== 'undefined') {
+  configureMonaco();
+}
 
 
 export const AppEditor = ({ project }: { project?: Project | null }) => {
