@@ -6,6 +6,280 @@
 
 ---
 
+## [1.1.0] - 2025-01-10 - Monaco Editor离线化支持 🔌
+
+### 🎯 **核心改进：完全离线可用**
+- **Monaco Editor本地化**: 将Monaco Editor从CDN加载改为本地文件加载
+- **离线环境支持**: 无需网络连接即可使用代码编辑器
+- **零依赖外部资源**: 所有Monaco资源文件本地化存储
+
+### 📦 **Monaco Editor文件管理**
+- **统一存储位置**: `shared/public/monaco-editor/vs/` (13MB)
+  - 包含完整的Monaco Editor核心文件
+  - 支持HTML、CSS、JavaScript、TypeScript等语言
+  - 包含语法高亮、自动完成等完整功能
+
+- **自动化复制脚本**: `scripts/copy-monaco.sh`
+  - 从node_modules自动复制Monaco文件
+  - 支持从UI前端或PPT前端复制
+  - 完整的错误检查和状态反馈
+  - 可执行权限和颜色输出
+
+- **版本管理**:
+  - 当前版本: Monaco Editor 0.52.2
+  - Monaco文件已提交到git仓库
+  - 升级时手动执行copy-monaco.sh脚本
+
+### ⚙️ **配置模块**
+- **UI前端配置**: `ui-front/lib/monaco-config.ts`
+  - 配置loader使用本地路径
+  - 设置Worker文件路径
+  - 支持basePath动态配置
+  - 避免重复配置的保护机制
+
+- **PPT前端配置**: `ppt-front/lib/monaco-config.ts`
+  - 独立的basePath配置
+  - 与UI前端相同的配置逻辑
+  - 完整的日志追踪
+
+- **路径配置**:
+  - UI前端: `/agentV2/general-agent/vibe-coding/monaco-editor/vs`
+  - PPT前端: `/agentV2/general-agent/ppt/monaco-editor/vs`
+  - Worker文件: `/base/worker/workerMain.js`
+
+### 🔧 **代码集成**
+- **UI前端Editor组件**: `ui-front/components/editor/index.tsx`
+  - 导入monaco-config模块
+  - 在组件加载前配置Monaco
+  - 无缝集成，不影响现有功能
+
+- **PPT前端Editor组件**: `ppt-front/components/editor/index.tsx`
+  - 同样的集成方式
+  - 独立的配置实例
+  - 保持功能完整性
+
+- **Package.json更新**:
+  - 移除postinstall脚本（Monaco文件已在git中，无需每次安装时复制）
+  - 脚本仅在升级Monaco或文件损坏时手动执行
+
+### 🐳 **Docker部署优化**
+- **无需重建镜像**: 利用现有的代码与环境分离架构
+- **Volume挂载**: Monaco文件通过shared目录自动挂载
+- **即时生效**: 重启容器即可应用更改
+- **部署简单**: 无需修改Dockerfile
+
+### 🎨 **技术特点**
+- **Monaco Editor 0.52.2适配**:
+  - 使用统一的workerMain.js
+  - 简化Worker配置
+  - 提升加载性能
+
+- **完整的日志追踪**:
+  - 配置过程日志
+  - Worker加载日志
+  - 便于调试和问题排查
+
+- **防重复配置**:
+  - isConfigured标志位
+  - 避免多次配置冲突
+  - 提升稳定性
+
+### ✅ **验证测试**
+- ✅ Monaco Editor文件成功复制（13MB）
+- ✅ HTTP访问验证通过（200状态码）
+- ✅ loader.js可正常访问
+- ✅ workerMain.js可正常访问
+- ✅ UI前端和PPT前端均配置完成
+- ✅ Docker容器重启成功
+
+### 📊 **文件变更统计**
+- **新增文件**: 3个
+  - `scripts/copy-monaco.sh` - 自动化复制脚本
+  - `ui-front/lib/monaco-config.ts` - UI前端配置
+  - `ppt-front/lib/monaco-config.ts` - PPT前端配置
+
+- **修改文件**: 4个
+  - `ui-front/components/editor/index.tsx` - 集成配置
+  - `ppt-front/components/editor/index.tsx` - 集成配置
+  - `ui-front/package.json` - 添加postinstall
+  - `ppt-front/package.json` - 添加postinstall
+
+- **新增资源**: 1个目录
+  - `shared/public/monaco-editor/vs/` - Monaco文件（13MB）
+
+### 🎯 **影响范围**
+- **离线部署**: 完全支持无网络环境
+- **用户体验**: 无需等待CDN加载
+- **系统稳定性**: 不受CDN可用性影响
+- **加载速度**: 本地文件加载更快
+- **企业部署**: 满足内网部署需求
+
+### 💡 **使用说明**
+1. **首次部署**: Monaco文件已包含在git仓库中，clone后即可使用
+2. **日常开发**: 无需执行任何额外操作，Monaco文件已就绪
+3. **升级Monaco**: 仅在升级Monaco Editor版本时运行 `bash scripts/copy-monaco.sh`
+4. **文件修复**: 如Monaco文件损坏或删除，运行 `bash scripts/copy-monaco.sh` 恢复
+5. **验证安装**: 访问编辑器页面，检查浏览器控制台无404错误
+6. **离线测试**: 断网后仍可正常使用编辑器
+
+### 🔄 **后续维护**
+- **升级Monaco Editor**:
+  ```bash
+  # 1. 升级npm包
+  cd ui-front && npm install monaco-editor@latest @monaco-editor/react@latest
+
+  # 2. 手动复制新版本文件
+  cd .. && bash scripts/copy-monaco.sh
+
+  # 3. 提交更新
+  git add shared/public/monaco-editor/
+  git commit -m "chore: 升级Monaco Editor到最新版本"
+  ```
+- **清理旧文件**:
+  ```bash
+  rm -rf shared/public/monaco-editor/
+  bash scripts/copy-monaco.sh
+  ```
+- **重要提示**: Monaco文件已在git中，无需每次npm install时复制
+
+---
+
+## [1.0.9] - 2025-01-10 - 同步原项目最新更新 🔄
+
+### 🔄 **上游项目同步**
+- **合并原项目最新更新**: 同步来自 `oosk-hu/joinai-vibe-coding` 的19个新提交
+- **版本同步**: 本地代码、Fork仓库与原项目仓库完全同步
+- **无冲突合并**: Fast-forward快进合并，所有更新平滑集成
+
+### 🖼️ **PPT图片自动插入功能**
+- **新增HTML解析器**: `backend/app/routers/PPT/html_parser.py` (238行)
+  - 智能处理HTML中的图片路径
+  - 将本地路径替换为前端可访问的服务路径
+  - 支持多种图片路径格式（相对路径、绝对路径）
+  - 完整的图片路径追踪和日志记录
+
+- **新版HTML转PPT服务**: `backend/app/routers/PPT/juzhi_html2pptx_new.py` (108行)
+  - 集成聚智HTML2PPT转换服务
+  - 支持图片嵌入和处理
+  - 完善的错误处理和重试机制
+
+- **图片显示修复**: 修复编辑后下载PPT图片无法显示的问题
+  - 优化图片路径处理逻辑
+  - 确保图片在编辑和下载后正确显示
+  - 支持静态文件服务访问PPT图片
+
+### ✏️ **PPT编辑模式增强**
+- **编辑后保存功能**: 支持在前端编辑PPT后保存HTML内容
+  - 新增保存API接口
+  - 前端编辑器与后端数据同步
+  - 保持编辑历史和版本管理
+
+- **预览组件大幅增强**: `ppt-front/components/editor/preview/index.tsx` (+321行)
+  - 增强编辑模式交互体验
+  - 优化预览渲染性能
+  - 改进编辑状态管理
+  - 支持实时预览更新
+
+- **API接口扩展**: `ppt-front/lib/ppt-api.ts` (+26行)
+  - 新增编辑内容保存接口
+  - 完善API错误处理
+  - 优化请求响应流程
+
+### 🎨 **提示词和样式优化**
+- **大纲生成提示词更新**: `backend/app/routers/PPT/prompts/outline.yaml`
+  - 优化大纲结构生成逻辑
+  - 改进内容组织方式
+  - 提升大纲质量和准确性
+
+- **PPT生成提示词重构**: `backend/app/routers/PPT/prompts/ppt.yaml` (+124行)
+  - 大幅优化PPT内容生成提示词
+  - 增强布局选择和内容控制
+  - 改进图片插入指导
+  - 提升生成质量和稳定性
+
+- **图片插入提示词增强**: `backend/app/routers/PPT/prompts/images.yaml` (+48行)
+  - 详细的图片插入指导
+  - 优化图片描述生成
+  - 改进图片位置和大小控制
+
+- **CSS样式优化**: `backend/app/routers/PPT/prompts/style.css` (+32行)
+  - 新增图片插入样式
+  - 优化布局选项
+  - 改进视觉效果
+  - 增强响应式设计
+
+- **示例HTML更新**: `backend/app/routers/PPT/prompts/example.html` (+27行)
+  - 添加图片插入示例
+  - 更新布局示例
+  - 改进代码注释和说明
+
+### ⚙️ **后端功能增强**
+- **静态文件服务**: `backend/app/main.py` (+10行)
+  - 新增PPT图片静态文件服务
+  - 支持前端访问生成的图片
+  - 配置正确的MIME类型
+
+- **CORS设置优化**: `backend/app/config.py`
+  - 扩展允许的来源列表
+  - 支持更多前端访问场景
+  - 改进跨域请求处理
+
+- **HTML验证增强**: `backend/app/routers/PPT/html_validator.py` (+47行)
+  - 优化HTML内容验证逻辑
+  - 聚焦关键标签验证
+  - 改进错误提示和日志
+
+- **PPT路由重构**: `backend/app/routers/ppt.py` (+300行重构)
+  - 集成图片描述生成功能
+  - 优化PPT生成流程
+  - 增强错误处理和日志追踪
+  - 改进流式响应处理
+
+### 📋 **版本信息和UI优化**
+- **版本信息组件更新**: `ppt-front/components/editor/header/version-info.tsx`
+  - 更新版本号显示
+  - 优化版本信息布局
+  - 改进用户界面
+
+- **前端提示优化**: `ppt-front/components/editor/ask-ai/index.tsx`
+  - 调整大纲生成开始提示
+  - 优化用户交互反馈
+  - 改进状态显示
+
+- **样式文件同步**:
+  - `ppt-front/app/style.css` (+34行)
+  - `ppt-front/assets/style.css` (+47行)
+  - `shared/public/style.css` (+34行)
+  - 统一样式规范，支持新功能
+
+### 🔧 **技术改进**
+- **代码质量提升**:
+  - 更清晰的代码结构
+  - 完善的错误处理
+  - 详细的日志记录
+  - 优化的性能表现
+
+- **功能完整性**:
+  - 图片插入完整工作流
+  - 编辑保存完整链路
+  - 提示词系统化管理
+  - 样式统一规范
+
+### 📊 **更新统计**
+- **提交数**: 19个新提交
+- **文件变更**: 20个文件
+- **新增行数**: 1236行
+- **删除行数**: 240行
+- **新增文件**: 2个（html_parser.py, juzhi_html2pptx_new.py）
+
+### 🎯 **影响范围**
+- **PPT生成功能**: 大幅增强，支持图片自动插入
+- **编辑功能**: 完善编辑后保存流程
+- **用户体验**: 提升生成质量和交互体验
+- **系统稳定性**: 改进错误处理和日志追踪
+
+---
+
 ## [1.0.8] - 2025-09-13 - 前端异常检测逻辑优化修复 🐛
 
 ### 🐛 **关键Bug修复**

@@ -23,6 +23,12 @@ import { AskAI } from "@/components/editor/ask-ai";
 import { Project } from "@/types";
 import { isTheSameHtml } from "@/lib/compare-html-diff";
 import { useTheme } from "@/components/contexts/theme-context";
+import { configureMonaco } from "@/lib/monaco-config";
+
+// 配置Monaco Editor使用本地文件（离线模式）
+if (typeof window !== 'undefined') {
+  configureMonaco();
+}
 
 export const AppEditor = ({ project }: { project?: Project | null }) => {
   const [htmlStorage, , removeHtmlStorage] = useLocalStorage("html_content");
