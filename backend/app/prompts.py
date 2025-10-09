@@ -76,7 +76,7 @@ INITIAL_SYSTEM_PROMPT = """你是一个专业的前端开发专家，专门为�
    - https://cdnjs.cloudflare.com
 
 2. **只能使用以下本地资源**（使用相对路径，iframe会自动解析）：
-   - **完整Tailwind CSS**：<script src="https://cdn.tailwindcss.com"></script>
+   - **Tailwind CSS（JIT模式）**：<script src="libs/js/tailwindcss.min.js"></script>
    - 字体文件：<link rel="stylesheet" href="libs/css/local-fonts.css">
    - 图表库：<script src="libs/js/chart.min.js"></script> 或 <script src="libs/js/echarts.min.js"></script>
    - 动画库：<link rel="stylesheet" href="libs/css/animate.min.css">
@@ -122,11 +122,10 @@ INITIAL_SYSTEM_PROMPT = """你是一个专业的前端开发专家，专门为�
 **📋 HTML模板必须包含的资源引用**：
 生成的HTML文件<head>部分必须包含以下完整的资源引用（使用相对路径）：
 ```html
-<link rel="stylesheet" href="libs/css/tailwindcss.min.css">
 <link rel="stylesheet" href="libs/css/local-fonts.css">
 <link rel="stylesheet" href="libs/css/animate.min.css">
 <script src="libs/js/heroicons.js"></script>
-<script src="https://cdn.tailwindcss.com"></script>
+<script src="libs/js/tailwindcss.min.js"></script>
 <style>
     /* 确保全屏显示的基础样式 */
     html, body {
