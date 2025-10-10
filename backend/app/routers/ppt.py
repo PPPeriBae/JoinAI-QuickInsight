@@ -20,6 +20,8 @@ from fastapi.responses import StreamingResponse, FileResponse
 from .juzhi_llm_api import create_openai_client
 # 生产
 # from .juzhi_llm_api_shengchan import create_openai_client
+# 测试
+# from .juzhi_llm_api_ceshi import create_openai_client
 from .PPT.file_utils import extract_text_and_images
 from .PPT.prompt_utils import get_prompt
 from .PPT.juzhi_html2pptx_new import html2pptx

@@ -22,7 +22,12 @@ from app.database import get_database
 from app.services.stats_service import StatsService
 from app.utils.logger import log_llm_request, log_llm_response
 from openai import AsyncOpenAI
+# 本地
 from .juzhi_llm_api import create_openai_client
+# 生产
+# from .juzhi_llm_api_shengchan import create_openai_client
+# 测试
+# from .juzhi_llm_api_ceshi import create_openai_client
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
