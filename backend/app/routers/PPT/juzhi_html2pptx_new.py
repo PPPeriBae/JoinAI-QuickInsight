@@ -16,8 +16,9 @@ import math
 logger = logging.getLogger(__name__)
 
 # --- 配置 ---
-# BASE_URL = "http://10.246.162.200:9050/html2pptx/test/upload" # 哈池网关地址，哈池生产内网用这个URL
-BASE_URL = "http://172.16.251.142:9050/html2pptx/test/upload"
+# BASE_URL = "http://10.246.162.200:9050/html2pptx/test/upload" # 生产
+BASE_URL = "http://172.16.251.142:9050/html2pptx/test/upload" # 本地
+# BASE_URL = "http://10.250.142.4:9050/html2pptx/test/upload" # 测试
 TIMEOUT_SECONDS = 300 # 有些转换可能耗时较长
 appid = "mcptools"  # use your appid
 appkey = "40137e7ea0461540fcebfe7a9296a7e4"  # use your appkey
@@ -98,7 +99,7 @@ def html2pptx(html_file: Path, images: List[Path], output_filename: Path):
         return None
 
 if __name__ == "__main__":
-    session_id = "4f3c4fa8-3764-46de-a0e0-7bff9c0595b9"
+    session_id = "55a176c0-bb25-43a7-91f9-977ea03f2c6a"
     HTML_FILE = Path(f"/app/output/{session_id}") / "result.html"
     from html_parser import extract_image_references
     with open(HTML_FILE, "r") as f:
