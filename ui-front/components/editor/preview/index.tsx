@@ -474,7 +474,7 @@ export const Preview = ({
     }
 
     return cleanupListeners;
-  }, [iframeRef, isEditableModeEnabled, mode]);
+  }, [iframeRef, isEditableModeEnabled, mode, html]); // 添加html依赖，确保HTML变化时重新绑定事件监听器
 
   // PPT模式的编辑模式设置
   useEffect(() => {
