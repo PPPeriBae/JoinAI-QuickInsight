@@ -563,7 +563,7 @@ export function AskAI({
             {/* )} */}
           </div>
           <div className="flex items-center justify-end gap-2">
-            <History history={htmlHistory} setHtml={setHtml} />
+            <History history={htmlHistory} setHtml={setHtml} isEditableModeEnabled={isEditableModeEnabled} />
             {/* {htmlHistory && htmlHistory.length > 0 && (
               <History history={htmlHistory} setHtml={setHtml} />
             )} */}

@@ -318,6 +318,8 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
                   });
                   setHtmlHistory(currentHistory);
                   setSelectedElement(null);
+                  // AI执行完成后自动退出编辑模式
+                  setIsEditableModeEnabled(false);
                   // if xs or sm
                   if (window.innerWidth <= 1024) {
                     setCurrentTab("preview");
