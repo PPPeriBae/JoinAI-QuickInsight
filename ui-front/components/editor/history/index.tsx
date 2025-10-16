@@ -58,16 +58,24 @@ import { Button } from "@/components/ui/button";
 export function History({
   history,
   setHtml,
+  isEditableModeEnabled = false,
 }: {
   history: HtmlHistory[];
   setHtml: (html: string) => void;
+  isEditableModeEnabled?: boolean;
 }) {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="sm" className="max-lg:hidden dark:text-neutral-300 text-card-foreground">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="max-lg:hidden dark:text-neutral-300 text-card-foreground"
+          disabled={isEditableModeEnabled}
+          title={isEditableModeEnabled ? "请先退出编辑模式" : "查看历史检查点"}
+        >
           <HistoryIcon className="size-4 text-neutral-300 dark:text-neutral-300" />
-          {history?.length} 检查点 
+          {history?.length} 检查点
           {/* {history.length !== 1 ? "s" : ""} */}
         </Button>
       </PopoverTrigger>
@@ -105,10 +113,14 @@ export function History({
                 <Button
                   variant="sky"
                   size="xs"
+                  disabled={isEditableModeEnabled}
+                  title={isEditableModeEnabled ? "请先退出编辑模式" : "选择此检查点"}
                   onClick={() => {
-                    // 清理历史记录中的HTML，确保没有额外的文本
-                    const cleanedHtml = cleanAIResponse(item.html);
-                    setHtml(cleanedHtml);
+                    if (!isEditableModeEnabled) {
+                      // 清理历史记录中的HTML，确保没有额外的文本
+                      const cleanedHtml = cleanAIResponse(item.html);
+                      setHtml(cleanedHtml);
+                    }
                   }}
                 >
                   选择
