@@ -426,6 +426,78 @@ export const Preview = ({
           hoveredElement !== targetElement &&
           targetElement !== iframeDocument.body
         ) {
+          // 移除之前的覆盖层
+          const existingOverlay = iframeDocument.querySelector('.hover-overlay');
+          existingOverlay?.remove();
+
+          // 创建新覆盖层（直接在iframe内）
+          const overlay = iframeDocument.createElement('div');
+          overlay.className = 'hover-overlay';
+
+          // 使用getBoundingClientRect获取相对于iframe视口的精确位置
+          const rect = targetElement.getBoundingClientRect();
+          overlay.style.cssText = `
+            position: absolute !important;
+            top: ${rect.top}px !important;
+            left: ${rect.left}px !important;
+            width: ${rect.width}px !important;
+            height: ${rect.height}px !important;
+            background: rgba(14, 165, 233, 0.1) !important;
+            border: 2px dashed rgb(14, 165, 233) !important;
+            border-radius: 0 8px 8px 0 !important;
+            padding: 12px !important;
+            z-index: 999999 !important;
+            pointer-events: none !important;
+            box-sizing: border-box !important;
+          `;
+
+          // 添加标签
+          const label = iframeDocument.createElement('span');
+          // 在iframe内部实现标签名转换
+          const getTagDisplayName = (tagName: string): string => {
+            switch (tagName.toLowerCase()) {
+              case "h1": return "Heading 1";
+              case "h2": return "Heading 2";
+              case "h3": return "Heading 3";
+              case "h4": return "Heading 4";
+              case "h5": return "Heading 5";
+              case "h6": return "Heading 6";
+              case "p": return "Text Paragraph";
+              case "span": return "Inline Text";
+              case "button": return "Button";
+              case "input": return "Input Field";
+              case "select": return "Select Dropdown";
+              case "textarea": return "Text Area";
+              case "form": return "Form";
+              case "div": return "Block";
+              case "a": return "Link";
+              case "img": return "Image";
+              case "ul": return "Unordered List";
+              case "ol": return "Ordered List";
+              case "li": return "List Item";
+              default: return tagName.charAt(0).toUpperCase() + tagName.slice(1);
+            }
+          };
+          label.textContent = getTagDisplayName(targetElement.tagName);
+          label.style.cssText = `
+            position: absolute !important;
+            top: -28px !important;
+            left: 0 !important;
+            background: rgb(14, 165, 233) !important;
+            color: white !important;
+            padding: 2px 8px !important;
+            border-radius: 4px 4px 0 0 !important;
+            font-size: 12px !important;
+            font-family: system-ui, -apple-system, sans-serif !important;
+            line-height: 1.2 !important;
+            white-space: nowrap !important;
+            z-index: 999999 !important;
+            pointer-events: none !important;
+          `;
+
+          overlay.appendChild(label);
+          iframeDocument.body.appendChild(overlay);
+
           setHoveredElement(targetElement);
           targetElement.classList.add("hovered-element");
         } else {
@@ -435,6 +507,11 @@ export const Preview = ({
     }
   };
   const handleMouseOut = () => {
+    // 清理iframe内的覆盖层
+    if (iframeRef?.current?.contentDocument) {
+      const existingOverlay = iframeRef.current.contentDocument.querySelector('.hover-overlay');
+      existingOverlay?.remove();
+    }
     setHoveredElement(null);
   };
   const handleClick = (event: MouseEvent) => {
@@ -454,9 +531,13 @@ export const Preview = ({
     const cleanupListeners = () => {
       if (iframeRef?.current?.contentDocument) {
         const iframeDocument = iframeRef.current.contentDocument;
+        // 清理事件监听器
         iframeDocument.removeEventListener("mouseover", handleMouseOver);
         iframeDocument.removeEventListener("mouseout", handleMouseOut);
         iframeDocument.removeEventListener("click", handleClick);
+        // 清理覆盖层
+        const existingOverlay = iframeDocument.querySelector('.hover-overlay');
+        existingOverlay?.remove();
       }
     };
 
@@ -646,26 +727,7 @@ export const Preview = ({
     >
 
       
-      {/* UI模式的元素选择指示器 */}
-      {mode === "ui" && !isAiWorking && hoveredElement && selectedElementForUI && (
-        <div
-          className="cursor-pointer absolute bg-sky-500/10 border-[2px] border-dashed border-sky-500 rounded-r-lg rounded-b-lg p-3 z-10 pointer-events-none"
-          style={{
-            top:
-              selectedElementForUI.getBoundingClientRect().top +
-              (currentTab === "preview" ? 0 : 24),
-            left:
-              selectedElementForUI.getBoundingClientRect().left +
-              (currentTab === "preview" ? 0 : 24),
-            width: selectedElementForUI.getBoundingClientRect().width,
-            height: selectedElementForUI.getBoundingClientRect().height,
-          }}
-        >
-          <span className="bg-sky-500 rounded-t-md text-sm text-neutral-100 px-2 py-0.5 -translate-y-7 absolute top-0 left-0">
-            {htmlTagToText(selectedElementForUI.tagName.toLowerCase())}
-          </span>
-        </div>
-      )}
+      {/* UI模式的元素选择指示器现在在iframe内部渲染 */}
 
       {/* PPT模式的编辑模式指示器 */}
       {mode === "ppt" && isEditMode && (
