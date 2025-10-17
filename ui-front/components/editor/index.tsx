@@ -66,7 +66,7 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
       return;
     }
     if (
-      window.confirm("切换模式后将重置页面，确定继续吗？")
+      window.confirm("重置页面后会清空所有内容，确定继续吗？")
     ) {
       setHtml(defaultHTML);
       removeHtmlStorage();
