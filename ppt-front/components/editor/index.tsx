@@ -461,7 +461,7 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
           <>
             <div
               ref={editor}
-              className="bg-card relative flex-1 overflow-hidden h-full flex flex-col"
+              className="bg-card relative flex-1 overflow-hidden h-full flex flex-col gap-2 pb-3"
             >
               <CopyIcon
                 className="size-4 absolute top-2 right-5 text-muted-foreground hover:text-foreground z-10 cursor-pointer"
