@@ -160,6 +160,30 @@ export function AskAI({
   triggerPPTGeneration = false,
   setUserEditedOutline,
   resetRef,
+
+  // PPT工作流状态props
+  pptStage,
+  setPptStage,
+  isGeneratingPPT,
+  setIsGeneratingPPT,
+  pptProgress,
+  setPptProgress,
+
+  // PPT数据状态props
+  uploadedFile,
+  setUploadedFile,
+  currentSession,
+  setCurrentSession,
+  pptHtml,
+  setPptHtml,
+  outlineData,
+  setOutlineData,
+  rawOutlineText,
+  setRawOutlineText,
+  originalOutlineJSON,
+  setOriginalOutlineJSON,
+  isDownloading,
+  setIsDownloading,
 }: {
   html: string;
   setHtml: (html: string) => void;
@@ -182,6 +206,30 @@ export function AskAI({
   triggerPPTGeneration?: boolean;
   setUserEditedOutline?: (outline: TreeNode[]) => void;
   resetRef?: React.RefObject<() => void>;
+
+  // PPT工作流状态props类型
+  pptStage: 'upload' | 'outline' | 'editing' | 'generating' | 'preview';
+  setPptStage: React.Dispatch<React.SetStateAction<'upload' | 'outline' | 'editing' | 'generating' | 'preview'>>;
+  isGeneratingPPT: boolean;
+  setIsGeneratingPPT: React.Dispatch<React.SetStateAction<boolean>>;
+  pptProgress: { stage: string; progress: number };
+  setPptProgress: React.Dispatch<React.SetStateAction<{ stage: string; progress: number }>>;
+
+  // PPT数据状态props类型
+  uploadedFile: File | null;
+  setUploadedFile: React.Dispatch<React.SetStateAction<File | null>>;
+  currentSession: {sessionDir: string; prompt: string} | null;
+  setCurrentSession: React.Dispatch<React.SetStateAction<{sessionDir: string; prompt: string} | null>>;
+  pptHtml: string;
+  setPptHtml: React.Dispatch<React.SetStateAction<string>>;
+  outlineData: TreeNode[];
+  setOutlineData: React.Dispatch<React.SetStateAction<TreeNode[]>>;
+  rawOutlineText: string;
+  setRawOutlineText: React.Dispatch<React.SetStateAction<string>>;
+  originalOutlineJSON: any;
+  setOriginalOutlineJSON: React.Dispatch<React.SetStateAction<any>>;
+  isDownloading: boolean;
+  setIsDownloading: React.Dispatch<React.SetStateAction<boolean>>;
 }) {
   const refThink = useRef<HTMLDivElement | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
@@ -201,20 +249,7 @@ export function AskAI({
   const [isFollowUp, setIsFollowUp] = useState(false);
   const [uploadedFileContent, setUploadedFileContent] = useState<string>("");
   
-  // PPT文件上传相关状态
-  const [uploadedFile, setUploadedFile] = useState<File | null>(null);
-  const [isGeneratingPPT, setIsGeneratingPPT] = useState(false);
-  const [pptProgress, setPptProgress] = useState({ stage: '', progress: 0 });
-  
-  // 新的PPT生成流程状态
-  const [pptStage, setPptStage] = useState<'upload' | 'outline' | 'editing' | 'generating' | 'preview'>('upload');
-  const [outlineData, setOutlineData] = useState<TreeNode[]>([]);
-  const [rawOutlineText, setRawOutlineText] = useState<string>('');
-  const [originalOutlineJSON, setOriginalOutlineJSON] = useState<any>(null); // 保存原始大纲JSON数据
-  const [currentSession, setCurrentSession] = useState<{sessionDir: string; prompt: string} | null>(null);
-  const [pptHtml, setPptHtml] = useState<string>('');
-  // 在 AskAI 组件的状态定义区域，和其他 useState 一起
-  const [isDownloading, setIsDownloading] = useState(false);
+  // PPT相关状态现在通过props传入，不再在组件内部定义
 
   const resetAll = useCallback(() => {
     setPrompt('');
@@ -225,6 +260,8 @@ export function AskAI({
     setIsThinking(true);
     setIsFollowUp(false);
     setUploadedFileContent('');
+
+    // 使用传入的props重置PPT相关状态
     setUploadedFile(null);
     setPptStage('upload');
     setOutlineData([]);
@@ -234,7 +271,8 @@ export function AskAI({
     setPptHtml('');
     setIsGeneratingPPT(false);
     setPptProgress({ stage: '', progress: 0 });
-  }, []);
+    setIsDownloading(false);
+  }, [setUploadedFile, setPptStage, setOutlineData, setRawOutlineText, setOriginalOutlineJSON, setCurrentSession, setPptHtml, setIsGeneratingPPT, setPptProgress, setIsDownloading]);
   useImperativeHandle(resetRef, () => resetAll, [resetAll]);
 
   const selectedModel = useMemo(() => {
