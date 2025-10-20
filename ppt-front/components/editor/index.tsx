@@ -61,11 +61,25 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
   const [mode, setMode] = useState<"ui" | "ppt">("ppt");
   
   const [outline, setOutline] = useState<TreeNode[]>([]);
-  
-  // PPT流程相关状态
+
+  // PPT流程相关状态 - 提升到父组件以避免模式切换时状态丢失
   const [sessionDir, setSessionDir] = useState<string | undefined>(undefined);
   const [pptStatus, setPptStatus] = useState<'idle' | 'outlining' | 'generating' | 'done'>('idle');
   const [userEditedOutline, setUserEditedOutline] = useState<TreeNode[]>([]); // 保存用户编辑的大纲
+
+  // PPT工作流状态 - 从AskAI组件提升到父组件
+  const [pptStage, setPptStage] = useState<'upload' | 'outline' | 'editing' | 'generating' | 'preview'>('upload');
+  const [isGeneratingPPT, setIsGeneratingPPT] = useState(false);
+  const [pptProgress, setPptProgress] = useState({ stage: '', progress: 0 });
+
+  // PPT数据状态 - 从AskAI组件提升到父组件
+  const [uploadedFile, setUploadedFile] = useState<File | null>(null);
+  const [currentSession, setCurrentSession] = useState<{sessionDir: string; prompt: string} | null>(null);
+  const [pptHtml, setPptHtml] = useState<string>('');
+  const [outlineData, setOutlineData] = useState<TreeNode[]>([]);
+  const [rawOutlineText, setRawOutlineText] = useState<string>('');
+  const [originalOutlineJSON, setOriginalOutlineJSON] = useState<any>(null);
+  const [isDownloading, setIsDownloading] = useState(false);
 
 
   // 定义一个重置AskAI组件的引用
@@ -138,6 +152,18 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
         setUserEditedOutline(initialOutline);
         setSessionDir(undefined);
         setPptStatus('idle');
+
+        // 重置新提升的PPT状态
+        setPptStage('upload');
+        setIsGeneratingPPT(false);
+        setPptProgress({ stage: '', progress: 0 });
+        setUploadedFile(null);
+        setCurrentSession(null);
+        setPptHtml('');
+        setOutlineData([]);
+        setRawOutlineText('');
+        setOriginalOutlineJSON(null);
+        setIsDownloading(false);
       }
       
       // 4. 💾 保留历史记录（与主项目保持一致）
@@ -606,6 +632,30 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
                   triggerPPTGeneration={triggerPPTGeneration}
                   setUserEditedOutline={setUserEditedOutline}
                   resetRef={resetAskAI}
+
+                  // PPT工作流状态props
+                  pptStage={pptStage}
+                  setPptStage={setPptStage}
+                  isGeneratingPPT={isGeneratingPPT}
+                  setIsGeneratingPPT={setIsGeneratingPPT}
+                  pptProgress={pptProgress}
+                  setPptProgress={setPptProgress}
+
+                  // PPT数据状态props
+                  uploadedFile={uploadedFile}
+                  setUploadedFile={setUploadedFile}
+                  currentSession={currentSession}
+                  setCurrentSession={setCurrentSession}
+                  pptHtml={pptHtml}
+                  setPptHtml={setPptHtml}
+                  outlineData={outlineData}
+                  setOutlineData={setOutlineData}
+                  rawOutlineText={rawOutlineText}
+                  setRawOutlineText={setRawOutlineText}
+                  originalOutlineJSON={originalOutlineJSON}
+                  setOriginalOutlineJSON={setOriginalOutlineJSON}
+                  isDownloading={isDownloading}
+                  setIsDownloading={setIsDownloading}
                   />
               </div>
             </div>
