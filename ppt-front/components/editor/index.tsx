@@ -83,6 +83,9 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
   const [currentSession, setCurrentSession] = useState<{sessionDir: string; prompt: string} | null>(null);
   const [pptHtml, setPptHtml] = useState<string>('');
   const [outlineData, setOutlineData] = useState<TreeNode[]>([]);
+
+  // ✅ 计算大纲是否为只读模式：PPT生成完成后（preview阶段）为只读
+  const isOutlineReadonly = pptStage === 'preview';
   const [rawOutlineText, setRawOutlineText] = useState<string>('');
   const [originalOutlineJSON, setOriginalOutlineJSON] = useState<any>(null);
   const [isDownloading, setIsDownloading] = useState(false);
@@ -557,13 +560,15 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
                   <div className={classNames(
                     "h-full w-full bg-card p-4 overflow-y-auto transition-all duration-200",
                     {
-                      "pointer-events-none opacity-50": isAnyGenerating, // ✅ 使用计算属性
+                      "pointer-events-none opacity-50": isAnyGenerating, // ✅ 生成中：整体置灰
+                      // preview阶段不需要置灰，由readonly控制
                     }
                   )}>
                     <TreeOutlineEditor
                       data={outline}
                       onChange={handleOutlineChange}
                       onSubmit={handleOutlineSubmit}
+                      readonly={isOutlineReadonly}  // ✅ 传递只读状态
                     />
                   </div>
                 )}

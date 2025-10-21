@@ -6,6 +6,43 @@
 
 ---
 
+## [1.2.12] - 2025-01-17 - PPT大纲只读模式：生成完成后禁止编辑 🔒
+
+### ✨ **新功能**
+- **大纲只读模式**: PPT生成完成后（`pptStage = 'preview'`），左侧大纲自动进入只读模式
+- **智能按钮控制**: 只读模式下自动隐藏编辑、添加、删除按钮，保留展开/折叠功能
+- **用户体验优化**: 大纲正常显示不置灰，用户可以查看完整结构，但无法修改
+
+### 🔧 **技术实现**
+
+**1. TreeOutlineEditor 组件（ppt-front/components/editor/tree-editor/index.tsx）**
+- ✅ 添加 `readonly?: boolean` prop 到 `TreeOutlineEditorProps` 接口
+- ✅ 添加 `readonly?: boolean` prop 到 `TreeNodeItemProps` 接口
+- ✅ 在 `TreeNodeItem` 组件中，当 `readonly = true` 时隐藏所有编辑按钮
+- ✅ 保留展开/折叠功能，用户可以查看完整大纲结构
+- ✅ 将 `readonly` prop 递归传递给所有子节点
+
+**2. 父组件（ppt-front/components/editor/index.tsx）**
+- ✅ 添加计算属性：`const isOutlineReadonly = pptStage === 'preview';`
+- ✅ 传递 `readonly={isOutlineReadonly}` 给 `TreeOutlineEditor` 组件
+- ✅ 更新注释说明：preview阶段不需要置灰，由readonly控制
+
+### 🎯 **状态流转**
+
+| 阶段 | pptStage | 大纲显示 | 编辑功能 | 按钮状态 |
+|------|----------|---------|---------|---------|
+| 上传/大纲生成 | `'upload'` / `'outline'` | 正常显示 | ✅ 可编辑 | ✅ 显示并可用 |
+| PPT生成中 | `'generating'` | 置灰显示 | ❌ 不可编辑 | ❌ 不可用（整体置灰） |
+| PPT生成完成 | `'preview'` | ✅ 正常显示 | ❌ 不可编辑 | ❌ 隐藏 |
+
+### 💡 **设计理念**
+- **语义清晰**: 通过 `readonly` prop 明确表达只读意图
+- **用户友好**: 大纲正常显示，用户可以查看但不能修改
+- **防止误操作**: 移除编辑按钮，避免用户在PPT生成后修改大纲导致数据不一致
+- **保持灵活性**: 保留展开/折叠功能，方便用户查看完整大纲结构
+
+---
+
 ## [1.2.11] - 2025-01-17 - 状态管理重构：分离 UI 和 PPT 生成状态 🚀
 
 ### 🎯 **重大重构**
