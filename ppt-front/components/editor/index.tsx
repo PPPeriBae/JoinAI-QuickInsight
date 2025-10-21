@@ -53,13 +53,20 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
   const [currentTab, setCurrentTab] = useState("chat");
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
   const [isResizing, setIsResizing] = useState(false);
-  const [isAiWorking, setIsAiWorking] = useState(false);
+
+  // ✅ 状态管理重构：分离 UI 和 PPT 的生成状态
+  const [isUIGenerating, setIsUIGenerating] = useState(false);  // UI模式专用
+  const [isPPTGenerating, setIsPPTGenerating] = useState(false); // PPT模式专用
+
+  // 计算属性：任一模式正在生成
+  const isAnyGenerating = isUIGenerating || isPPTGenerating;
+
   const [isEditableModeEnabled, setIsEditableModeEnabled] = useState(false);
   const [selectedElement, setSelectedElement] = useState<HTMLElement | null>(
     null
   );
   const [mode, setMode] = useState<"ui" | "ppt">("ppt");
-  
+
   const [outline, setOutline] = useState<TreeNode[]>([]);
 
   // PPT流程相关状态 - 提升到父组件以避免模式切换时状态丢失
@@ -69,7 +76,6 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
 
   // PPT工作流状态 - 从AskAI组件提升到父组件
   const [pptStage, setPptStage] = useState<'upload' | 'outline' | 'editing' | 'generating' | 'preview'>('upload');
-  const [isGeneratingPPT, setIsGeneratingPPT] = useState(false);
   const [pptProgress, setPptProgress] = useState({ stage: '', progress: 0 });
 
   // PPT数据状态 - 从AskAI组件提升到父组件
@@ -86,7 +92,7 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
   const resetAskAI = useRef<() => void>(() => {});
 
   const handleReset = () => {
-    if (isAiWorking) {
+    if (isAnyGenerating) {  // ✅ 使用计算属性
       toast.warning("正在等待 AI 生成完成");
       return;
     }
@@ -155,7 +161,7 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
 
         // 重置新提升的PPT状态
         setPptStage('upload');
-        setIsGeneratingPPT(false);
+        setIsPPTGenerating(false);  // ✅ 重命名
         setPptProgress({ stage: '', progress: 0 });
         setUploadedFile(null);
         setCurrentSession(null);
@@ -378,7 +384,7 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
   });
 
   useEvent("beforeunload", (e) => {
-    if (isAiWorking || !isTheSameHtml(html)) {
+    if (isAnyGenerating || !isTheSameHtml(html)) {  // ✅ 使用计算属性
       e.preventDefault();
       return "";
     }
@@ -511,7 +517,7 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
                     className={classNames(
                       "h-full w-full bg-card transition-all duration-200",
                       {
-                        "pointer-events-none": isAiWorking,
+                        "pointer-events-none": isAnyGenerating,  // ✅ 使用计算属性
                       }
                     )}
                     options={{
@@ -551,7 +557,7 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
                   <div className={classNames(
                     "h-full w-full bg-card p-4 overflow-y-auto transition-all duration-200",
                     {
-                      "pointer-events-none opacity-50": isAiWorking, // 只保留透明度，移除pointer-events-none以允许用户交互
+                      "pointer-events-none opacity-50": isAnyGenerating, // ✅ 使用计算属性
                     }
                   )}>
                     <TreeOutlineEditor
@@ -609,8 +615,10 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
                       }, 100);
                     }
                   }}
-                  isAiWorking={isAiWorking}
-                  setisAiWorking={setIsAiWorking}
+                  isUIGenerating={isUIGenerating}  // ✅ 重命名
+                  setIsUIGenerating={setIsUIGenerating}  // ✅ 重命名
+                  isPPTGenerating={isPPTGenerating}  // ✅ 重命名
+                  setIsPPTGenerating={setIsPPTGenerating}  // ✅ 重命名
                   onNewPrompt={(prompt: string) => {
                     setPrompts((prev) => [...prev, prompt]);
                   }}
@@ -636,8 +644,6 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
                   // PPT工作流状态props
                   pptStage={pptStage}
                   setPptStage={setPptStage}
-                  isGeneratingPPT={isGeneratingPPT}
-                  setIsGeneratingPPT={setIsGeneratingPPT}
                   pptProgress={pptProgress}
                   setPptProgress={setPptProgress}
 
@@ -668,7 +674,8 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
         <Preview
           html={html}
           isResizing={isResizing}
-          isAiWorking={isAiWorking}
+          isUIGenerating={isUIGenerating}  // ✅ 重命名
+          isPPTGenerating={isPPTGenerating}  // ✅ 新增
           ref={preview}
           device={device}
           currentTab={currentTab}

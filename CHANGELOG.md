@@ -6,6 +6,128 @@
 
 ---
 
+## [1.2.11] - 2025-01-17 - 状态管理重构：分离 UI 和 PPT 生成状态 🚀
+
+### 🎯 **重大重构**
+- **状态职责分离**: 将 `isAiWorking` 重命名为 `isUIGenerating`（UI模式专用），将 `isGeneratingPPT` 重命名为 `isPPTGenerating`（PPT模式专用）
+- **明确职责边界**: 每个状态只负责一个模式，避免状态混乱
+- **通用判断优化**: 添加计算属性 `isAnyGenerating = isUIGenerating || isPPTGenerating` 用于通用判断
+
+### 🐛 **问题修复**
+- **PPT AI生成滚动问题**: 修复PPT AI生成时没有自动滚动到底部的问题
+- **根本原因**: `isAiWorking` 被设计为"通用"状态，但实际只在 UI 模式下使用，PPT 模式使用 `isGeneratingPPT`，导致 Preview 组件只检查 `isAiWorking` 时无法触发 PPT 生成时的滚动
+
+### 🔧 **技术实现**
+
+**1. 父组件（ppt-front/components/editor/index.tsx）**
+- ✅ 重命名状态变量：`isAiWorking` → `isUIGenerating`，`isGeneratingPPT` → `isPPTGenerating`
+- ✅ 添加计算属性：`const isAnyGenerating = isUIGenerating || isPPTGenerating;`
+- ✅ 修改所有使用 `isAiWorking` 的地方为 `isAnyGenerating`
+- ✅ 修改传递给子组件的 props
+
+**2. AskAI 组件（ppt-front/components/editor/ask-ai/index.tsx）**
+- ✅ 修改 props 定义和类型
+- ✅ 添加计算属性 `isAnyGenerating`
+- ✅ 修改 `callAi` 函数：UI 模式使用 `setIsUIGenerating`
+- ✅ 修改 `generatePPTFromOutline` 函数：PPT 模式使用 `setIsPPTGenerating`
+- ✅ 修改 UI 显示和按钮禁用逻辑：使用 `isAnyGenerating`
+
+**3. Preview 组件（ppt-front/components/editor/preview/index.tsx）**
+- ✅ 修改 props 定义：新增 `isPPTGenerating` prop
+- ✅ 添加计算属性 `isAnyGenerating`
+- ✅ 修改 handleIframeLoad：PPT 模式检查 `isPPTGenerating`，UI 模式检查 `isUIGenerating`
+- ✅ 修改点击拦截：使用 `isAnyGenerating`
+
+### 📁 **影响文件**
+- `ppt-front/components/editor/index.tsx` - 重命名状态变量，添加计算属性
+- `ppt-front/components/editor/ask-ai/index.tsx` - 修改 props 和函数逻辑
+- `ppt-front/components/editor/preview/index.tsx` - 修改 props 和滚动逻辑
+
+### ✅ **重构优势**
+- ✅ **代码可读性提升**: 看到 `isUIGenerating` 就知道是 UI 模式，看到 `isPPTGenerating` 就知道是 PPT 模式
+- ✅ **bug 减少**: 不会再出现"PPT 生成时 isAiWorking 为 false"的问题
+- ✅ **维护成本降低**: 每个模式的状态管理独立，不会相互干扰
+- ✅ **扩展性增强**: 未来添加新模式（如 video、audio）只需添加新状态
+
+### 🧪 **测试场景**
+1. ✅ **PPT-AI生成**: 生成每一页后自动滚动到底部
+2. ✅ **PPT-编辑保存**: 保存后停留在当前编辑页
+3. ✅ **PPT-手动刷新**: 刷新后回到顶部
+4. ✅ **UI-AI生成**: 生成时滚动到底部
+5. ✅ **UI-手动刷新**: 刷新后回到顶部
+
+---
+
+## [1.2.10] - 2025-01-17 - 重构滚动机制，实现单一滚动入口 🎯
+
+### 🎯 **重大重构**
+- **单一滚动机制**: 移除双重滚动逻辑，只保留 handleIframeLoad 中的单一滚动入口
+- **状态管理简化**: 移除冗余的 `lastScrollTop` 和 `isManualRefresh` 状态变量
+- **逻辑清晰化**: 明确区分不同场景的滚动行为，易于理解和维护
+
+### ✨ **功能优化**
+- **PPT-AI生成**: 自动滚动到最新页（底部）
+- **PPT-编辑保存**: 停留在当前编辑页（使用按页标记恢复）
+- **PPT-手动刷新**: 回到顶部（浏览器默认行为）
+- **UI-AI生成**: 滚动到底部
+- **UI-手动刷新**: 回到顶部（浏览器默认行为）
+
+### 🔧 **技术实现**
+- **移除 useEffect 滚动逻辑**: 删除冗余的 useEffect 滚动机制
+- **简化 handleRefreshIframe**: 移除状态保存逻辑，直接重新加载 iframe
+- **重构 handleIframeLoad**: 清晰的场景判断和优先级处理
+- **保留按页标记机制**: 仅用于 PPT 编辑保存场景
+- **调试日志优化**: 为每个场景添加清晰的日志输出
+
+### 📊 **改造对比**
+- **改造前**: 5个状态变量 + 2个滚动入口 + 复杂的状态管理
+- **改造后**: 2个状态变量 + 1个滚动入口 + 简单的场景判断
+
+### 📁 **影响文件**
+- `ppt-front/components/editor/preview/index.tsx` - 重构滚动机制
+
+### ✅ **改造效果**
+- ✅ PPT-AI生成：每生成一页自动滚动到底部
+- ✅ PPT-编辑保存：停留在当前编辑页
+- ✅ PPT-手动刷新：回到顶部
+- ✅ UI-AI生成：滚动到底部
+- ✅ UI-手动刷新：回到顶部
+- ✅ 逻辑清晰，易于维护
+
+---
+
+## [1.2.9] - 2025-01-17 - 修复PPT编辑模式保存后页面跳转问题 🎯
+
+### 🐛 **问题修复**
+- **编辑模式保存跳转**: 修复PPT编辑模式保存后页面自动跳转到最后一页的问题
+- **用户体验优化**: 编辑模式保存后页面停留在当前用户编辑的位置
+- **滚动逻辑优化**: 精确控制自动滚动时机，只在AI生成过程中滚动到底部
+- **字体颜色优化**: 将编辑模式中红色字体从亮红色(255,0,0)调整为深红色(192,0,0)
+
+### 🔧 **技术实现**
+- **条件判断优化**: 在useEffect中添加 `!isEditMode` 条件判断
+- **依赖数组更新**: 添加 `isEditMode` 到依赖数组，确保状态变化时正确响应
+- **滚动逻辑简化**: 简化PPT助手的handleIframeLoad函数，只在AI生成时滚动到底部
+- **按页标记机制**: 为PPT助手实现按页标记的滚动恢复机制，替代像素位置恢复
+- **双重滚动策略**: UI助手使用像素位置恢复，PPT助手使用页面标记恢复
+- **状态管理修复**: 统一管理 `isManualRefresh.current` 状态，确保PPT和UI模式都能正确重置
+- **多重备用方案**: 编辑保存时使用多重备用方案确保页面索引正确保存
+- **调试日志增强**: 添加详细的调试日志，便于排查滚动问题
+- **编辑保存优化**: 编辑模式保存时记录当前编辑页面，恢复时滚动到对应页面
+- **手动刷新优化**: PPT助手手动刷新时保存当前页面索引，恢复时定位到相同页面
+- **颜色值调整**: 修改红色按钮的颜色值和显示效果，提升视觉体验
+
+### 📁 **影响文件**
+- `ppt-front/components/editor/preview/index.tsx` - 修复自动滚动条件判断和红色字体颜色
+
+### ✅ **修复效果**
+- ✅ AI生成过程中每生成一页自动滚动到底部（保持原有功能）
+- ✅ 编辑模式保存后页面停留在当前编辑位置（新修复）
+- ✅ 用户编辑体验更加流畅，不会被意外跳转打断
+- ✅ 红色字体颜色更加柔和，视觉效果更佳
+
+---
+
 ## [1.2.8] - 2025-01-17 - 重构PPT状态管理：解决模式切换状态丢失问题 🚀
 
 ### 🎯 **重大问题修复**
