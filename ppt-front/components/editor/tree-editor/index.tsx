@@ -24,6 +24,7 @@ interface TreeOutlineEditorProps {
   data: TreeNode[];
   onChange: (data: TreeNode[]) => void;
   onSubmit?: (data: TreeNode[]) => void;
+  readonly?: boolean;  // ✅ 新增：只读模式
 }
 
 interface TreeNodeItemProps {
@@ -32,14 +33,16 @@ interface TreeNodeItemProps {
   onEdit: (id: string, newTitle: string) => void;
   onAdd: (parentId: string) => void;
   onDelete: (id: string) => void;
+  readonly?: boolean;  // ✅ 新增：只读模式
 }
 
-const TreeNodeItem: React.FC<TreeNodeItemProps> = ({ 
-  node, 
-  onToggle, 
-  onEdit, 
-  onAdd, 
-  onDelete 
+const TreeNodeItem: React.FC<TreeNodeItemProps> = ({
+  node,
+  onToggle,
+  onEdit,
+  onAdd,
+  onDelete,
+  readonly = false  // ✅ 新增：只读模式，默认为false
 }) => {
   const [isEditing, setIsEditing] = useState(false);
   const [editValue, setEditValue] = useState(node.title);
@@ -119,34 +122,37 @@ const TreeNodeItem: React.FC<TreeNodeItemProps> = ({
           ) : (
             <div className="flex items-center gap-2 flex-1">
               <span className="text-sm font-medium">{node.title}</span>
-              <div className="opacity-70 group-hover:opacity-100 flex gap-1 transition-opacity">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-6 w-6 p-0 bg-blue-50 border-blue-200 hover:bg-blue-100 dark:bg-blue-950 dark:border-blue-800 dark:hover:bg-blue-900"
-                  onClick={() => setIsEditing(true)}
-                >
-                    <Edit2 className="h-3 w-3 text-blue-700 dark:text-blue-300" />
-                </Button>
-                {canAddChildren && (
+              {/* ✅ 只读模式下隐藏所有编辑按钮 */}
+              {!readonly && (
+                <div className="opacity-70 group-hover:opacity-100 flex gap-1 transition-opacity">
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="h-6 w-6 p-0 bg-green-50 border-green-200 hover:bg-green-100 dark:bg-green-950 dark:border-green-800 dark:hover:bg-green-900"
-                    onClick={() => onAdd(node.id)}
+                    className="h-6 w-6 p-0 bg-blue-50 border-blue-200 hover:bg-blue-100 dark:bg-blue-950 dark:border-blue-800 dark:hover:bg-blue-900"
+                    onClick={() => setIsEditing(true)}
                   >
-                    <Plus className="h-3 w-3 text-green-700 dark:text-green-300" />
+                      <Edit2 className="h-3 w-3 text-blue-700 dark:text-blue-300" />
                   </Button>
-                )}
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-6 w-6 p-0 bg-red-50 border-red-200 hover:bg-red-100 dark:bg-red-950 dark:border-red-800 dark:hover:bg-red-900"
-                  onClick={() => onDelete(node.id)}
-                >
-                    <Minus className="h-3 w-3 text-red-700 dark:text-red-300" />
-                </Button>
-              </div>
+                  {canAddChildren && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 w-6 p-0 bg-green-50 border-green-200 hover:bg-green-100 dark:bg-green-950 dark:border-green-800 dark:hover:bg-green-900"
+                      onClick={() => onAdd(node.id)}
+                    >
+                      <Plus className="h-3 w-3 text-green-700 dark:text-green-300" />
+                    </Button>
+                  )}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-6 w-6 p-0 bg-red-50 border-red-200 hover:bg-red-100 dark:bg-red-950 dark:border-red-800 dark:hover:bg-red-900"
+                    onClick={() => onDelete(node.id)}
+                  >
+                      <Minus className="h-3 w-3 text-red-700 dark:text-red-300" />
+                  </Button>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -163,6 +169,7 @@ const TreeNodeItem: React.FC<TreeNodeItemProps> = ({
               onEdit={onEdit}
               onAdd={onAdd}
               onDelete={onDelete}
+              readonly={readonly}  // ✅ 传递readonly prop给子节点
             />
           ))}
         </div>
@@ -174,11 +181,12 @@ const TreeNodeItem: React.FC<TreeNodeItemProps> = ({
 export const TreeOutlineEditor: React.FC<TreeOutlineEditorProps> = ({
   data,
   onChange,
-  onSubmit
+  onSubmit,
+  readonly = false  // ✅ 新增：只读模式，默认为false
 }) => {
   // 添加调试日志
   // console.log('🌳 TreeOutlineEditor渲染，data长度:', data.length, 'data:', data);
-  
+
   const generateId = () => Math.random().toString(36).substr(2, 9);
 
   const updateNodeInTree = (
@@ -353,6 +361,7 @@ export const TreeOutlineEditor: React.FC<TreeOutlineEditorProps> = ({
                     onEdit={handleEdit}
                     onAdd={handleAdd}
                     onDelete={handleDelete}
+                    readonly={readonly}  // ✅ 传递readonly prop
                   />
                 ))}
               </div>
