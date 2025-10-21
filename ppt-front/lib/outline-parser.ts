@@ -89,10 +89,20 @@ export const parseOutlineToTree = (outlineInput: string | any): TreeNode[] => {
 export const treeToOutlineJSON = (nodes: TreeNode[], originalOutline?: OutlineJSON): OutlineJSON => {
   const pages: Page[] = nodes.map(pageNode => {
     const sections: Section[] = pageNode.children.map(sectionNode => {
-      // 获取section的描述，通常是第一个子节点的title
-      const desc = sectionNode.children.length > 0 
-        ? sectionNode.children[0].title 
-        : sectionNode.title; // 如果没有子节点，使用section本身的标题
+      // 处理第3级子节点：将多个描述项合并为一个字符串，用 ", " 分隔
+      let desc = '';
+      
+      if (sectionNode.children.length > 0) {
+        // 过滤掉空白内容，然后用 ", " 连接
+        const validDescriptions = sectionNode.children
+          .map(child => child.title.trim())
+          .filter(title => title.length > 0);
+        
+        desc = validDescriptions.join(', ');
+      } else {
+        // 如果没有子节点，使用section本身的标题
+        desc = sectionNode.title;
+      }
 
       return {
         section_title: sectionNode.title,
