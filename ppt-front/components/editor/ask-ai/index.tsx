@@ -142,8 +142,10 @@ export function AskAI({
   html,
   setHtml,
   onScrollToBottom,
-  isAiWorking,
-  setisAiWorking,
+  isUIGenerating,  // ✅ 重命名
+  setIsUIGenerating,  // ✅ 重命名
+  isPPTGenerating,  // ✅ 重命名
+  setIsPPTGenerating,  // ✅ 重命名
   isEditableModeEnabled = false,
   selectedElement,
   setSelectedElement,
@@ -164,8 +166,6 @@ export function AskAI({
   // PPT工作流状态props
   pptStage,
   setPptStage,
-  isGeneratingPPT,
-  setIsGeneratingPPT,
   pptProgress,
   setPptProgress,
 
@@ -188,10 +188,12 @@ export function AskAI({
   html: string;
   setHtml: (html: string) => void;
   onScrollToBottom: () => void;
-  isAiWorking: boolean;
+  isUIGenerating: boolean;  // ✅ 重命名
+  setIsUIGenerating: React.Dispatch<React.SetStateAction<boolean>>;  // ✅ 重命名
+  isPPTGenerating: boolean;  // ✅ 重命名
+  setIsPPTGenerating: React.Dispatch<React.SetStateAction<boolean>>;  // ✅ 重命名
   onNewPrompt: (prompt: string) => void;
   htmlHistory?: HtmlHistory[];
-  setisAiWorking: React.Dispatch<React.SetStateAction<boolean>>;
   onSuccess: (h: string, p: string, n?: number[][]) => void;
   isEditableModeEnabled: boolean;
   setIsEditableModeEnabled: React.Dispatch<React.SetStateAction<boolean>>;
@@ -210,8 +212,6 @@ export function AskAI({
   // PPT工作流状态props类型
   pptStage: 'upload' | 'outline' | 'editing' | 'generating' | 'preview';
   setPptStage: React.Dispatch<React.SetStateAction<'upload' | 'outline' | 'editing' | 'generating' | 'preview'>>;
-  isGeneratingPPT: boolean;
-  setIsGeneratingPPT: React.Dispatch<React.SetStateAction<boolean>>;
   pptProgress: { stage: string; progress: number };
   setPptProgress: React.Dispatch<React.SetStateAction<{ stage: string; progress: number }>>;
 
@@ -251,6 +251,9 @@ export function AskAI({
   
   // PPT相关状态现在通过props传入，不再在组件内部定义
 
+  // ✅ 添加计算属性：任一模式正在生成
+  const isAnyGenerating = isUIGenerating || isPPTGenerating;
+
   const resetAll = useCallback(() => {
     setPrompt('');
     setHasAsked(false);
@@ -269,10 +272,10 @@ export function AskAI({
     setOriginalOutlineJSON(null);
     setCurrentSession(null);
     setPptHtml('');
-    setIsGeneratingPPT(false);
+    setIsPPTGenerating(false);  // ✅ 重命名
     setPptProgress({ stage: '', progress: 0 });
     setIsDownloading(false);
-  }, [setUploadedFile, setPptStage, setOutlineData, setRawOutlineText, setOriginalOutlineJSON, setCurrentSession, setPptHtml, setIsGeneratingPPT, setPptProgress, setIsDownloading]);
+  }, [setUploadedFile, setPptStage, setOutlineData, setRawOutlineText, setOriginalOutlineJSON, setCurrentSession, setPptHtml, setIsPPTGenerating, setPptProgress, setIsDownloading]);
   useImperativeHandle(resetRef, () => resetAll, [resetAll]);
 
   const selectedModel = useMemo(() => {
@@ -303,7 +306,7 @@ const generateOutlineFromFile = async () => {
     // 🔧 修改1: 如果已经有sessionDir（从历史记录恢复），则直接使用它而不是创建新的
     if (sessionDir && !uploadedFile) {
       toast.info('使用已恢复的会话');
-      setIsGeneratingPPT(true);
+      setIsPPTGenerating(true);  // ✅ 重命名
       setPptStage('outline');
       setPptProgress({ stage: '恢复会话数据', progress: 50 });
       
@@ -339,7 +342,7 @@ const generateOutlineFromFile = async () => {
         setPptStage('upload');
         setPptStatus('idle');
       } finally {
-        setIsGeneratingPPT(false);
+        setIsPPTGenerating(false);  // ✅ 重命名
         setPptProgress({ stage: '', progress: 0 });
       }
       return;
@@ -349,7 +352,7 @@ const generateOutlineFromFile = async () => {
       return;
     }
 
-    setIsGeneratingPPT(true);
+    setIsPPTGenerating(true);  // ✅ 重命名
     setPptStage('outline');
     setPptProgress({ stage: '上传文件并生成页面内容', progress: 0 });
     let outlineContent = '';
@@ -490,7 +493,7 @@ const generateOutlineFromFile = async () => {
       setPptStage('upload');
       setPptStatus('idle');
     } finally {
-      setIsGeneratingPPT(false);
+      setIsPPTGenerating(false);  // ✅ 重命名
       setPptProgress({ stage: '', progress: 0 });
     }
 };
@@ -506,7 +509,7 @@ const generateOutlineFromFile = async () => {
       return;
     }
 
-    setIsGeneratingPPT(true);
+    setIsPPTGenerating(true);  // ✅ 重命名
     setPptStage('generating');
     setPptProgress({ stage: '生成PPT', progress: 0 });
     setPptStatus('generating');
@@ -571,7 +574,7 @@ const generateOutlineFromFile = async () => {
       setPptStage('editing');
       setPptStatus('outlining');
     } finally {
-      setIsGeneratingPPT(false);
+      setIsPPTGenerating(false);  // ✅ 重命名
       // 仅在生成未成功时重置进度条
       if (pptStage !== 'preview') {
         setPptProgress({ stage: '', progress: 0 });
@@ -615,7 +618,7 @@ const generateOutlineFromFile = async () => {
   };
 
   const callAi = async (redesignMarkdown?: string) => {
-    if (isAiWorking) return;
+    if (isAnyGenerating) return;  // ✅ 使用计算属性
 
     if (mode === "ppt" && uploadedFile) {
       if (pptStage === 'upload') {
@@ -625,10 +628,10 @@ const generateOutlineFromFile = async () => {
       }
       return;
     }
-    
+
     if (!redesignMarkdown && !prompt.trim() && !uploadedFileContent) return;
-    
-    setisAiWorking(true);
+
+    setIsUIGenerating(true);  // ✅ 重命名：UI模式专用
     setProviderError("");
     setThink("");
     setOpenThink(false);
@@ -675,7 +678,7 @@ const generateOutlineFromFile = async () => {
             } else {
               toast.error(res.message);
             }
-            setisAiWorking(false);
+            setIsUIGenerating(false);  // ✅ 重命名
             return;
           }
           const cleanedHtml = cleanAIResponse(res.html);
@@ -683,7 +686,7 @@ const generateOutlineFromFile = async () => {
           toast.success("生成完成");
           setPreviousPrompt(prompt);
           setPrompt("");
-          setisAiWorking(false);
+          setIsUIGenerating(false);  // ✅ 重命名
           onSuccess(cleanedHtml, prompt, res.updatedLines);
           if (audio.current) audio.current.play();
         }
@@ -727,14 +730,14 @@ const generateOutlineFromFile = async () => {
                 } else {
                   toast.error(jsonResponse.message);
                 }
-                setisAiWorking(false);
+                setIsUIGenerating(false);  // ✅ 修复小写错误并重命名
                 return;
               }
 
               toast.success("生成完成");
               setPreviousPrompt(prompt);
               setPrompt("");
-              setisAiWorking(false);
+              setIsUIGenerating(false);  // ✅ 修复小写错误并重命名
               setHasAsked(true);
               if (selectedModel?.isThinker) {
                 setModel(MODELS[0].value);
@@ -819,7 +822,7 @@ const generateOutlineFromFile = async () => {
         }
       }
     } catch (error: any) {
-      setisAiWorking(false);
+      setIsUIGenerating(false);  // ✅ 重命名
       toast.error(error.message);
       if (error.openLogin) {
         toast.error("认证失败，请重试");
@@ -831,7 +834,7 @@ const generateOutlineFromFile = async () => {
     if (controller) {
       controller.abort();
       setController(null);
-      setisAiWorking(false);
+      setIsUIGenerating(false);  // ✅ 重命名
       setThink("");
       setOpenThink(false);
       setIsThinking(false);
@@ -870,17 +873,17 @@ const generateOutlineFromFile = async () => {
                     文件: {uploadedFile.name}
                   </span>
                 </div>
-                {isGeneratingPPT && (
+                {isPPTGenerating && (  // ✅ 重命名
                   <div className="flex items-center gap-2 px-3 py-1 bg-blue-50 dark:bg-blue-950 rounded-md">
                     <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></div>
                     <span className="text-xs text-blue-700 dark:text-blue-300">
-                      正在{pptProgress.stage} 
+                      正在{pptProgress.stage}
                     </span>
                   </div>
                 )}
               </div>
               <div className="flex items-center gap-2">
-                {pptStage === 'editing' && !isGeneratingPPT && (
+                {pptStage === 'editing' && !isPPTGenerating && (  // ✅ 重命名
                   <Button
                     size="sm"
                     onClick={generatePPTFromOutline}
@@ -890,7 +893,7 @@ const generateOutlineFromFile = async () => {
                     生成PPT
                   </Button>
                 )}
-                {!isGeneratingPPT && (
+                {!isPPTGenerating && (  // ✅ 重命名
                   <Button
                     size="sm"
                     variant="ghost"
@@ -977,14 +980,14 @@ const generateOutlineFromFile = async () => {
           <div className="px-4 pt-3">
             <SelectedHtmlElement
               element={selectedElement}
-              isAiWorking={isAiWorking}
+              isAiWorking={isAnyGenerating}  // ✅ 使用计算属性
               onDelete={() => setSelectedElement(null)}
             />
           </div>
         )}
 
         <div className="w-full relative flex items-center justify-between">
-          {isAiWorking && (
+          {isAnyGenerating && (  // ✅ 使用计算属性
             <div className="absolute bg-card rounded-lg bottom-0 left-4 w-[calc(100%-30px)] h-full z-1 flex items-center justify-between max-lg:text-sm">
               <div className="flex items-center justify-start gap-2">
                 <Loading overlay={false} className="!size-4" />
@@ -1002,11 +1005,11 @@ const generateOutlineFromFile = async () => {
             </div>
           )}
           <textarea
-            disabled={isAiWorking || (mode === "ppt" && pptStage !== 'upload')}
+            disabled={isAnyGenerating || (mode === "ppt" && pptStage !== 'upload')}  // ✅ 使用计算属性
             className={classNames(
               "w-full bg-transparent text-sm outline-none text-foreground placeholder:text-muted-foreground p-4 resize-none min-h-[44px] max-h-[200px] overflow-y-auto",
               {
-                "!pt-2.5": selectedElement && !isAiWorking,
+                "!pt-2.5": selectedElement && !isAnyGenerating,  // ✅ 使用计算属性
                 "opacity-50 cursor-not-allowed": mode === "ppt" && pptStage !== 'upload'
               }
             )}
@@ -1091,9 +1094,9 @@ const generateOutlineFromFile = async () => {
               setUserEditedOutline={setUserEditedOutline}
               mode={mode}
             />
-            <FileUpload 
-              mode={mode} 
-              disabled={isAiWorking || (mode === "ppt" && pptStage !== 'upload')}
+            <FileUpload
+              mode={mode}
+              disabled={isAnyGenerating || (mode === "ppt" && pptStage !== 'upload')}  // ✅ 使用计算属性
               onFileUpload={handleFileUpload}
             />
             <Settings
@@ -1109,20 +1112,20 @@ const generateOutlineFromFile = async () => {
             {/* <Button
               size="iconXs"
               disabled={
-                isAiWorking || 
+                isAnyGenerating ||  // ✅ 使用计算属性
                 (!prompt.trim() && !uploadedFile) ||
-                hasAsked || 
-                (mode === "ppt" && pptStage !== 'upload' && pptStage !== 'editing') 
+                hasAsked ||
+                (mode === "ppt" && pptStage !== 'upload' && pptStage !== 'editing')
               }
               onClick={() => callAi()} */}
               <Button
                 size="iconXs"
                 // 修改 disabled 属性
                 disabled={
-                  isAiWorking || 
-                  (mode === 'ppt' ? !uploadedFile : !prompt.trim()) || // <--- 修改这里
-                  hasAsked || 
-                  (mode === "ppt" && pptStage !== 'upload' && pptStage !== 'editing') 
+                  isAnyGenerating ||  // ✅ 使用计算属性
+                  (mode === 'ppt' ? !uploadedFile : !prompt.trim()) ||
+                  hasAsked ||
+                  (mode === "ppt" && pptStage !== 'upload' && pptStage !== 'editing')
                 }
                 onClick={() => callAi()}
               className={classNames(
@@ -1133,7 +1136,7 @@ const generateOutlineFromFile = async () => {
               )}
               title={
                 mode === "ppt" && uploadedFile
-                  ? pptStage === 'upload' 
+                  ? pptStage === 'upload'
                     ? '生成内容'
                     : pptStage === 'editing'
                     ? '生成PPT'

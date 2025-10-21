@@ -469,7 +469,8 @@ const EMPTY_IFRAME_CONTENT = `<!DOCTYPE html><html><head></head><body></body></h
 export const Preview = ({
   html,
   isResizing,
-  isAiWorking,
+  isUIGenerating,  // ✅ 重命名
+  isPPTGenerating,  // ✅ 新增
   ref,
   device,
   currentTab,
@@ -483,7 +484,8 @@ export const Preview = ({
 }: {
   html: string;
   isResizing: boolean;
-  isAiWorking: boolean;
+  isUIGenerating: boolean;  // ✅ 重命名
+  isPPTGenerating: boolean;  // ✅ 新增
   ref: React.RefObject<HTMLDivElement | null>;
   iframeRef?: React.RefObject<HTMLIFrameElement | null>;
   device: "desktop" | "mobile";
@@ -495,6 +497,9 @@ export const Preview = ({
   sessionDir?: string | undefined;
   pptStatus?: 'idle' | 'outlining' | 'generating' | 'done';
 }) => {
+  // ✅ 添加计算属性：任一模式正在生成
+  const isAnyGenerating = isUIGenerating || isPPTGenerating;
+
   const [isMounted, setIsMounted] = useState(false);
   const [blobUrl, setBlobUrl] = useState<string>('');
   const [isDownloading, setIsDownloading] = useState(false);
@@ -546,9 +551,9 @@ export const Preview = ({
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [selectionRange, setSelectionRange] = useState<Range | null>(null);
   const [showColorPicker, setShowColorPicker] = useState(false);
-  const lastScrollTop = useRef(0);
-  const isManualRefresh = useRef(false);
-  const prevHtml = useRef(html);
+  // PPT助手按页标记机制（仅用于编辑保存）
+  const currentSlideIndex = useRef<number>(-1);
+  const isSlideRestore = useRef(false);
 
   // 下载PPT
   const downloadPPT = async () => {
@@ -597,14 +602,14 @@ export const Preview = ({
         docEl?.scrollHeight || 0,
         bodyEl?.scrollHeight || 0
       );
-      
+
       // 直接设置scrollTop，确保瞬时滚动
       if (docEl) docEl.scrollTop = targetHeight;
       if (bodyEl) (bodyEl as any).scrollTop = targetHeight;
-      
+
       // 同时使用scrollTo作为备选方案，但不使用动画
-      try { 
-        iframeWindow?.scrollTo({ top: targetHeight, behavior: "auto" }); 
+      try {
+        iframeWindow?.scrollTo({ top: targetHeight, behavior: "auto" });
       } catch {}
     };
 
@@ -613,27 +618,66 @@ export const Preview = ({
     requestAnimationFrame(performScroll);
   };
 
-  const handleRefreshIframe = () => {
-    isManualRefresh.current = true;
-    if (!iframeRef?.current) return;
+  // PPT助手按页标记相关函数
+  const getCurrentSlideIndex = (): number => {
+    if (!iframeRef?.current?.contentWindow) return -1;
 
-    const iframe = iframeRef.current;
-    try {
-      lastScrollTop.current = iframe.contentWindow?.scrollY || 0;
-    } catch (e) {
-      lastScrollTop.current = 0;
+    const iframeDoc = iframeRef.current.contentDocument;
+    if (!iframeDoc) return -1;
+
+    const slides = iframeDoc.querySelectorAll('.slide');
+    if (!slides.length) return -1;
+
+    // 获取当前视口中心位置对应的slide
+    const viewportHeight = iframeRef.current.contentWindow.innerHeight;
+    const scrollTop = iframeRef.current.contentWindow.scrollY;
+    const viewportCenter = scrollTop + viewportHeight / 2;
+
+    for (let i = 0; i < slides.length; i++) {
+      const slide = slides[i] as HTMLElement;
+      const slideTop = slide.offsetTop;
+      const slideBottom = slideTop + slide.offsetHeight;
+
+      if (viewportCenter >= slideTop && viewportCenter <= slideBottom) {
+        return i;
+      }
     }
 
-    const restoreScroll = () => {
-        setTimeout(() => {
-            if (iframeRef.current?.contentWindow) {
-                try {
-                    iframeRef.current.contentWindow.scrollTo(0, lastScrollTop.current);
-                } catch(e) {/* ignore */}
-            }
-            isManualRefresh.current = false;
-        }, 100);
-    };
+    return -1;
+  };
+
+  const getSlideIndexByElement = (element: Element): number => {
+    const slideElement = element.closest('.slide');
+    if (!slideElement) return -1;
+
+    if (!iframeRef?.current?.contentDocument) return -1;
+
+    const allSlides = iframeRef.current.contentDocument.querySelectorAll('.slide');
+    if (!allSlides) return -1;
+
+    return Array.from(allSlides).indexOf(slideElement);
+  };
+
+  const scrollToSlide = (slideIndex: number) => {
+    if (slideIndex < 0) return;
+
+    if (!iframeRef?.current?.contentDocument) return;
+
+    const slides = iframeRef.current.contentDocument.querySelectorAll('.slide');
+    if (!slides || slideIndex >= slides.length) return;
+
+    const targetSlide = slides[slideIndex] as HTMLElement;
+    targetSlide.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const handleRefreshIframe = () => {
+    if (!iframeRef?.current) return;
+
+    console.log('🔄 手动刷新 - 重新加载iframe');
+
+    // 简单地重新设置 srcdoc 来触发刷新
+    // iframe 重新加载后会自动回到顶部（浏览器默认行为）
+    const iframe = iframeRef.current;
 
     if (mode === "ui") {
       if (html && baseUrl) {
@@ -706,24 +750,56 @@ export const Preview = ({
     const newEditMode = !isEditMode;
     setIsEditMode(newEditMode);
     if (!newEditMode) {
+      // 多重备用方案保存页面索引
+      let slideIndex = -1;
+
+      console.log('🔍 编辑保存 - 开始保存页面索引:', {
+        selectedElement: !!selectedElement,
+        selectedElementTag: selectedElement?.tagName,
+        selectedElementClass: selectedElement?.className
+      });
+
+      // 方案1：基于selectedElement
+      if (selectedElement) {
+        slideIndex = getSlideIndexByElement(selectedElement);
+        console.log('🔍 方案1 - selectedElement索引:', slideIndex);
+      }
+
+      // 方案2：基于当前视口中心（备用）
+      if (slideIndex === -1) {
+        slideIndex = getCurrentSlideIndex();
+        console.log('🔍 方案2 - 视口中心索引:', slideIndex);
+      }
+
+      // 方案3：至少保存为0（最后备用）
+      if (slideIndex === -1) {
+        slideIndex = 0;
+        console.log('🔍 方案3 - 使用默认索引: 0');
+      }
+
+      currentSlideIndex.current = slideIndex;
+      isSlideRestore.current = true;
+
+      console.log('🔍 编辑保存 - 最终保存的页面索引:', slideIndex);
+
       // 保存时调用 modify_html 接口
       if (sessionDir && iframeRef?.current?.contentDocument) {
         try {
           // 获取PPT容器内容
           const pptContainer = iframeRef.current.contentDocument.querySelector('.ppt-container');
-          
+
           if (pptContainer) {
             // 创建副本并清理编辑相关属性
             const containerClone = pptContainer.cloneNode(true) as Element;
             cleanEditableAttributes(containerClone);
-            
+
             // 精确提取slide元素，避免包含其他内容
             const slides = containerClone.querySelectorAll('.slide');
             const cleanedContent = Array.from(slides).map(slide => slide.outerHTML).join('');
-            
+
             // 从原始HTML中提取title
             const extractedTitle = extractTitleFromHtml(html);
-            
+
             // 重建原始HTML结构
             const originalHtml = `<!DOCTYPE html>
 <html lang="zh-CN">
@@ -737,7 +813,7 @@ export const Preview = ({
   ${cleanedContent}
 </body>
 </html>`;
-            
+
             const apiClient = createPPTApiClient();
             await apiClient.modifyHTML(sessionDir, originalHtml);
             toast.success('PPT内容已保存');
@@ -747,22 +823,22 @@ export const Preview = ({
           toast.error(`保存失败: ${error.message}`);
         }
       }
-      
+
       // 保持原有的回调逻辑 - 也需要重建原始结构
       if (onHtmlChange && iframeRef?.current?.contentDocument) {
         const pptContainer = iframeRef.current.contentDocument.querySelector('.ppt-container');
-        
+
         if (pptContainer) {
           const containerClone = pptContainer.cloneNode(true) as Element;
           cleanEditableAttributes(containerClone);
-          
+
           // 精确提取slide元素，避免包含其他内容
           const slides = containerClone.querySelectorAll('.slide');
           const cleanedContent = Array.from(slides).map(slide => slide.outerHTML).join('');
-          
+
           // 从原始HTML中提取title
           const extractedTitle = extractTitleFromHtml(html);
-          
+
           // 重建原始HTML结构
           const originalHtml = `<!DOCTYPE html>
 <html lang="zh-CN">
@@ -776,7 +852,7 @@ export const Preview = ({
   ${cleanedContent}
 </body>
 </html>`;
-          
+
           onHtmlChange(originalHtml);
         }
       }
@@ -1183,14 +1259,7 @@ export const Preview = ({
     }
   }, [showColorPicker]);
 
-  // PPT模式下AI生成时自动滚动到最新内容
-  useEffect(() => {
-    if (!isManualRefresh.current && prevHtml.current !== html && isAiWorking) {
-      // 立即滚动，无延迟
-      scrollToBottom();
-    }
-    prevHtml.current = html;
-  }, [isAiWorking, html]);
+  // ✅ 移除 useEffect 滚动逻辑，只保留 handleIframeLoad 中的单一滚动入口
 
   const selectedElementForUI = useMemo(() => {
     if (mode !== "ui" || !isEditableModeEnabled || !hoveredElement) return null;
@@ -1205,27 +1274,43 @@ export const Preview = ({
       
       if (mode === "ppt") {
         setupEditMode();
-        // 如果AI正在生成PPT，则自动滚动到最新内容
-        if (isAiWorking) {
+
+        console.log('🔍 PPT模式 handleIframeLoad:', {
+          isPPTGenerating,  // ✅ 使用 PPT 专用状态
+          isSlideRestore: isSlideRestore.current,
+          currentSlideIndex: currentSlideIndex.current
+        });
+
+        // 场景判断：按优先级处理
+        if (isPPTGenerating) {  // ✅ 使用 PPT 专用状态
+          // 🎯 场景1：PPT生成 - 滚动到最新页（底部）
+          console.log('📜 PPT-AI生成 - 滚动到底部');
           scrollToBottom();
+        } else if (isSlideRestore.current && currentSlideIndex.current >= 0) {
+          // 🎯 场景2：编辑保存 - 恢复到当前编辑页
+          console.log('📜 PPT-编辑保存 - 恢复到页面:', currentSlideIndex.current);
+          setTimeout(() => {
+            scrollToSlide(currentSlideIndex.current);
+            currentSlideIndex.current = -1;
+            isSlideRestore.current = false;
+          }, 100);
         } else {
-          // 非AI生成时，直接滚动到底部，无动画
-          const docEl = iframeDocument.documentElement;
-          const bodyEl = iframeDocument.body;
-          const targetHeight = Math.max(docEl?.scrollHeight || 0, bodyEl?.scrollHeight || 0);
-          if (docEl) docEl.scrollTop = targetHeight;
-          if (bodyEl) (bodyEl as any).scrollTop = targetHeight;
+          // 🎯 场景3：手动刷新或其他 - 保持顶部（不做任何操作）
+          console.log('📜 PPT-手动刷新/其他 - 保持顶部');
+          // 不需要任何操作，iframe 默认就在顶部
         }
       } else {
-        // UI 模式：与 PPT 模式保持一致的滚动策略
-        if (isAiWorking) {
+        // UI模式
+        console.log('🔍 UI模式 handleIframeLoad:', { isUIGenerating });  // ✅ 使用 UI 专用状态
+
+        if (isUIGenerating) {  // ✅ 使用 UI 专用状态
+          // 🎯 UI生成 - 滚动到底部
+          console.log('📜 UI-AI生成 - 滚动到底部');
           scrollToBottom();
         } else {
-          // 到顶部
-          requestAnimationFrame(() => {
-            const docEl = iframeDocument.documentElement;
-            docEl.scrollTop = 0;
-          });
+          // 🎯 其他情况 - 保持顶部（不做任何操作）
+          console.log('📜 UI-其他 - 保持顶部');
+          // 不需要任何操作，iframe 默认就在顶部
         }
       }
 
@@ -1324,16 +1409,6 @@ export const Preview = ({
         (iframeWindow as any).__linkClickInterceptor = handleLinkClick;
       } catch (err) {
         // 安静失败，避免影响其他逻辑
-      }
-      
-      // 如果是手动刷新，恢复滚动位置
-      if (isManualRefresh.current) {
-        try { 
-          iframeWindow.scrollTo(0, lastScrollTop.current); 
-        } catch(e) {
-          // ignore 
-        }
-        isManualRefresh.current = false;
       }
     }
   };
@@ -1485,14 +1560,14 @@ export const Preview = ({
         }
       )}
       onClick={(e) => {
-        if (isAiWorking) {
+        if (isAnyGenerating) {  // ✅ 使用计算属性
           e.preventDefault();
           e.stopPropagation();
           toast.warning("等待AI生成.");
         }
       }}
     >
-      {mode === "ui" && !isAiWorking && hoveredElement && selectedElementForUI && (
+      {mode === "ui" && !isAnyGenerating && hoveredElement && selectedElementForUI && (  // ✅ 使用计算属性
         <div className="cursor-pointer absolute bg-sky-500/10 border-[2px] border-dashed border-sky-500 rounded-r-lg rounded-b-lg p-3 z-10 pointer-events-none" style={{ top: selectedElementForUI.getBoundingClientRect().top + (currentTab === "preview" ? 0 : 24), left: selectedElementForUI.getBoundingClientRect().left + (currentTab === "preview" ? 0 : 24), width: selectedElementForUI.getBoundingClientRect().width, height: selectedElementForUI.getBoundingClientRect().height }}>
           <span className="bg-sky-500 rounded-t-md text-sm text-neutral-100 px-2 py-0.5 -translate-y-7 absolute top-0 left-0">{htmlTagToText(selectedElementForUI.tagName.toLowerCase())}</span>
         </div>
@@ -1507,8 +1582,8 @@ export const Preview = ({
         className={classNames(
           "w-full select-none transition-all duration-200 bg-background h-full",
           isMounted && {
-            "pointer-events-none": isResizing || isAiWorking,
-            "cursor-text": mode === "ppt" && isEditMode && !isResizing && !isAiWorking,
+            "pointer-events-none": isResizing || isAnyGenerating,  // ✅ 使用计算属性
+            "cursor-text": mode === "ppt" && isEditMode && !isResizing && !isAnyGenerating,  // ✅ 使用计算属性
             // 移动设备样式（UI 和 PPT 模式通用）
             "lg:max-w-md lg:mx-auto lg:!rounded-[42px] lg:border-[8px] lg:border-border lg:shadow-2xl lg:h-[80dvh] lg:max-h-[996px]":
               device === "mobile" && (mode === "ui" || mode === "ppt"),
@@ -1625,11 +1700,11 @@ export const Preview = ({
                 />
                 <button
                   title="红色"
-                  onMouseDown={e => { e.preventDefault(); execCommand('foreColor', 'red'); setShowColorPicker(false); }}
+                  onMouseDown={e => { e.preventDefault(); execCommand('foreColor', 'rgb(192, 0, 0)'); setShowColorPicker(false); }}
                   style={{
                     width: '20px',
                     height: '20px',
-                    backgroundColor: 'red',
+                    backgroundColor: 'rgb(192, 0, 0)',
                     border: '2px solid white',
                     borderRadius: '4px',
                     cursor: 'pointer'
