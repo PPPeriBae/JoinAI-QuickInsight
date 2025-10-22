@@ -982,7 +982,7 @@ const generateOutlineFromFile = async () => {
             </main>
           </div>
         )}
-        {selectedElement && (
+        {selectedElement && mode === 'ui' && (  // ✅ 只在UI模式下显示选中元素block
           <div className="px-4 pt-3">
             <SelectedHtmlElement
               element={selectedElement}
