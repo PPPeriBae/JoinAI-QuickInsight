@@ -1599,7 +1599,20 @@ export const Preview = ({
 
       {mode === "ppt" && (
         <div className="absolute bottom-3 lg:bottom-5 right-3 lg:right-5 flex gap-2 z-20">
-          <button className={classNames("shadow-md text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border transition-all duration-100 cursor-pointer", { "bg-blue-600 border-blue-500 hover:bg-blue-700 text-white": isEditMode, "bg-card border-border hover:brightness-150 text-card-foreground": !isEditMode })} onClick={toggleEditMode}>
+          <button
+            className={classNames(
+              "shadow-md text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border transition-all duration-100",
+              {
+                "bg-blue-600 border-blue-500 hover:bg-blue-700 text-white": isEditMode,
+                "bg-card border-border hover:brightness-150 text-card-foreground": !isEditMode,
+                // ✅ PPT生成中置灰禁用
+                "opacity-50 cursor-not-allowed": isPPTGenerating,
+                "cursor-pointer": !isPPTGenerating
+              }
+            )}
+            onClick={toggleEditMode}
+            disabled={isPPTGenerating}  // ✅ PPT生成中禁用按钮
+          >
             {isEditMode ? <TbEye /> : <TbEdit />}
             {isEditMode ? "保存" : "编辑"}
           </button>
