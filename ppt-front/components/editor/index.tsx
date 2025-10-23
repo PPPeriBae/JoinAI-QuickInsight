@@ -84,8 +84,9 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
   const [pptHtml, setPptHtml] = useState<string>('');
   const [outlineData, setOutlineData] = useState<TreeNode[]>([]);
 
-  // ✅ 计算大纲是否为只读模式：PPT生成完成后（preview阶段）为只读
-  const isOutlineReadonly = pptStage === 'preview';
+  // ✅ 计算大纲是否为只读模式：只有在大纲编辑阶段才可以编辑
+  // pptStage = 'editing' 专门用来标识大纲编辑阶段
+  const isOutlineReadonly = pptStage !== 'editing';
   const [rawOutlineText, setRawOutlineText] = useState<string>('');
   const [originalOutlineJSON, setOriginalOutlineJSON] = useState<any>(null);
   const [isDownloading, setIsDownloading] = useState(false);
@@ -599,8 +600,8 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
                   <div className={classNames(
                     "h-full w-full bg-card p-4 overflow-y-auto transition-all duration-200",
                     {
-                      "pointer-events-none opacity-50": isAnyGenerating, // ✅ 生成中：整体置灰
-                      // preview阶段不需要置灰，由readonly控制
+                      // ✅ 只在PPT生成阶段置灰，大纲生成阶段不置灰
+                      "pointer-events-none opacity-50": pptStatus === 'generating',
                     }
                   )}>
                     <TreeOutlineEditor
