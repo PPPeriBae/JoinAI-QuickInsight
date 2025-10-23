@@ -481,6 +481,7 @@ export const Preview = ({
   onHtmlChange,
   sessionDir,
   pptStatus,
+  saveCheckpoint,
 }: {
   html: string;
   isResizing: boolean;
@@ -496,6 +497,7 @@ export const Preview = ({
   onHtmlChange?: (newHtml: string) => void;
   sessionDir?: string | undefined;
   pptStatus?: 'idle' | 'outlining' | 'generating' | 'done';
+  saveCheckpoint?: (type: 'generate' | 'edit', htmlContent?: string) => void;
 }) => {
   // ✅ 添加计算属性：任一模式正在生成
   const isAnyGenerating = isUIGenerating || isPPTGenerating;
@@ -854,6 +856,11 @@ export const Preview = ({
 </html>`;
 
           onHtmlChange(originalHtml);
+
+          // ✅ 保存编辑后的检查点，传递 originalHtml
+          if (saveCheckpoint) {
+            saveCheckpoint('edit', originalHtml);
+          }
         }
       }
       setSelectedElement(null);
@@ -1480,13 +1487,6 @@ export const Preview = ({
             // 更新body最小宽度
             const scaledSlideWidth = slideWidth * scale;
             document.body.style.minWidth = Math.max(scaledSlideWidth + leftMargin, 220) + 'px';
-            
-            console.log('PPT缩放更新:', {
-              containerWidth,
-              availableWidth,
-              scale: scale.toFixed(3),
-              scaledWidth: scaledSlideWidth.toFixed(0)
-            });
           }
 
           // 使用ResizeObserver监听iframe尺寸变化
