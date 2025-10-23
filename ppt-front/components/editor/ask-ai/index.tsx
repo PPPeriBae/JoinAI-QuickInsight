@@ -184,6 +184,7 @@ export function AskAI({
   setOriginalOutlineJSON,
   isDownloading,
   setIsDownloading,
+  isRestoringCheckpointRef,
 }: {
   html: string;
   setHtml: (html: string) => void;
@@ -230,6 +231,7 @@ export function AskAI({
   setOriginalOutlineJSON: React.Dispatch<React.SetStateAction<any>>;
   isDownloading: boolean;
   setIsDownloading: React.Dispatch<React.SetStateAction<boolean>>;
+  isRestoringCheckpointRef?: React.MutableRefObject<boolean>;  // ✅ 新增：恢复检查点标志位
 }) {
   const refThink = useRef<HTMLDivElement | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
@@ -563,7 +565,23 @@ const generateOutlineFromFile = async () => {
       setHtml(pptContent);
       setPptStage('preview');
       setPptStatus('done');
-      
+
+      // ✅ 方案A改进版：PPT生成完成后，手动恢复用户编辑的大纲
+      // 确保大纲显示的是用户编辑的版本，而不是从生成的HTML解析的版本
+      if (currentOutline && currentOutline.length > 0) {
+        setOutline(currentOutline);
+        if (setUserEditedOutline) {
+          setUserEditedOutline(currentOutline);
+        }
+      } else {
+        if (outlineData && outlineData.length > 0) {
+          setOutline(outlineData);
+          if (setUserEditedOutline) {
+            setUserEditedOutline(outlineData);
+          }
+        }
+      }
+
       toast.success('PPT生成完成！请在右侧预览');
       onSuccess(pptContent, `基于文件 "${uploadedFile?.name}" 生成的PPT`);
 
@@ -1085,14 +1103,15 @@ const generateOutlineFromFile = async () => {
               </Tooltip> */}
           </div>
           <div className="flex items-center justify-end gap-2">
-            <History 
-              history={htmlHistory} 
+            <History
+              history={htmlHistory}
               setHtml={setHtml}
               setOutline={setOutline}
               setSessionDir={setSessionDir}
               setPptStatus={setPptStatus}
               setUserEditedOutline={setUserEditedOutline}
               mode={mode}
+              isRestoringCheckpointRef={isRestoringCheckpointRef}  // ✅ 传递恢复检查点标志位
             />
             <FileUpload
               mode={mode}
