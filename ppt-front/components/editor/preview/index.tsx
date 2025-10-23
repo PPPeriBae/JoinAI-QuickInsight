@@ -481,6 +481,7 @@ export const Preview = ({
   onHtmlChange,
   sessionDir,
   pptStatus,
+  saveCheckpoint,
 }: {
   html: string;
   isResizing: boolean;
@@ -496,6 +497,7 @@ export const Preview = ({
   onHtmlChange?: (newHtml: string) => void;
   sessionDir?: string | undefined;
   pptStatus?: 'idle' | 'outlining' | 'generating' | 'done';
+  saveCheckpoint?: (type: 'generate' | 'edit', htmlContent?: string) => void;
 }) => {
   // ✅ 添加计算属性：任一模式正在生成
   const isAnyGenerating = isUIGenerating || isPPTGenerating;
@@ -854,6 +856,11 @@ export const Preview = ({
 </html>`;
 
           onHtmlChange(originalHtml);
+
+          // ✅ 保存编辑后的检查点，传递 originalHtml
+          if (saveCheckpoint) {
+            saveCheckpoint('edit', originalHtml);
+          }
         }
       }
       setSelectedElement(null);
@@ -1480,13 +1487,6 @@ export const Preview = ({
             // 更新body最小宽度
             const scaledSlideWidth = slideWidth * scale;
             document.body.style.minWidth = Math.max(scaledSlideWidth + leftMargin, 220) + 'px';
-            
-            console.log('PPT缩放更新:', {
-              containerWidth,
-              availableWidth,
-              scale: scale.toFixed(3),
-              scaledWidth: scaledSlideWidth.toFixed(0)
-            });
           }
 
           // 使用ResizeObserver监听iframe尺寸变化
@@ -1599,7 +1599,20 @@ export const Preview = ({
 
       {mode === "ppt" && (
         <div className="absolute bottom-3 lg:bottom-5 right-3 lg:right-5 flex gap-2 z-20">
-          <button className={classNames("shadow-md text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border transition-all duration-100 cursor-pointer", { "bg-blue-600 border-blue-500 hover:bg-blue-700 text-white": isEditMode, "bg-card border-border hover:brightness-150 text-card-foreground": !isEditMode })} onClick={toggleEditMode}>
+          <button
+            className={classNames(
+              "shadow-md text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border transition-all duration-100",
+              {
+                "bg-blue-600 border-blue-500 hover:bg-blue-700 text-white": isEditMode,
+                "bg-card border-border hover:brightness-150 text-card-foreground": !isEditMode,
+                // ✅ PPT生成中置灰禁用
+                "opacity-50 cursor-not-allowed": isPPTGenerating,
+                "cursor-pointer": !isPPTGenerating
+              }
+            )}
+            onClick={toggleEditMode}
+            disabled={isPPTGenerating}  // ✅ PPT生成中禁用按钮
+          >
             {isEditMode ? <TbEye /> : <TbEdit />}
             {isEditMode ? "保存" : "编辑"}
           </button>

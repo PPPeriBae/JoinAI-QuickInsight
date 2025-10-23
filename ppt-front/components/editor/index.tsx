@@ -84,8 +84,9 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
   const [pptHtml, setPptHtml] = useState<string>('');
   const [outlineData, setOutlineData] = useState<TreeNode[]>([]);
 
-  // ✅ 计算大纲是否为只读模式：PPT生成完成后（preview阶段）为只读
-  const isOutlineReadonly = pptStage === 'preview';
+  // ✅ 计算大纲是否为只读模式：只有在大纲编辑阶段才可以编辑
+  // pptStage = 'editing' 专门用来标识大纲编辑阶段
+  const isOutlineReadonly = pptStage !== 'editing';
   const [rawOutlineText, setRawOutlineText] = useState<string>('');
   const [originalOutlineJSON, setOriginalOutlineJSON] = useState<any>(null);
   const [isDownloading, setIsDownloading] = useState(false);
@@ -93,6 +94,9 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
 
   // 定义一个重置AskAI组件的引用
   const resetAskAI = useRef<() => void>(() => {});
+
+  // ✅ 添加标志位：标记是否正在恢复检查点
+  const isRestoringCheckpoint = useRef<boolean>(false);
 
   const handleReset = () => {
     if (isAnyGenerating) {  // ✅ 使用计算属性
@@ -286,12 +290,9 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
   };
 
   const handleOutlineChange = (newOutline: TreeNode[]) => {
-    console.log('📝 handleOutlineChange被调用，新大纲长度:', newOutline.length);
-    console.log('📝 新大纲数据:', newOutline);
     setOutline(newOutline);
     // 当用户编辑大纲时，保存编辑后的大纲
     setUserEditedOutline(newOutline);
-    console.log('📝 已更新outline和userEditedOutline状态');
   };
 
   // 触发AskAI组件的PPT生成功能
@@ -415,69 +416,108 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
   };
 
   useUpdateEffect(() => {
+    // ✅ 如果正在恢复检查点，跳过自动解析逻辑
+    if (isRestoringCheckpoint.current) {
+      return;
+    }
+
     // 只在特定条件下才自动解析大纲，避免干扰历史回溯
     if (mode === "ppt" && html && pptStatus === 'idle') {
       // 在 idle 状态下，如果没有用户编辑的大纲或者大纲为空，才自动解析
       if (userEditedOutline.length === 0) {
-        // console.log('🔄 自动解析HTML为大纲');
         const newOutline = htmlToOutline(html);
         setOutline(newOutline);
         setUserEditedOutline(newOutline);
-      } else {
-        // console.log('⚠️ 跳过自动解析，保持用户编辑的大纲');
       }
     }
     // 在PPT生成过程中，确保大纲仍然显示用户编辑的内容
     else if (mode === "ppt" && pptStatus !== 'idle' && userEditedOutline.length > 0) {
-      console.log('🔄 恢复用户编辑的大纲');
       setOutline(userEditedOutline);
     }
   }, [html, mode, pptStatus, userEditedOutline.length]);
 
-  // 当PPT生成完成后，恢复用户编辑的大纲内容
-  useUpdateEffect(() => {
-    if (pptStatus === 'done' && userEditedOutline.length > 0) {
-      // 延迟恢复，确保HTML更新完成后再恢复大纲
-      setTimeout(() => {
-        setOutline(userEditedOutline);
-      }, 100);
-    }
-  }, [pptStatus]);
+  // 从HTML中提取文件名的辅助函数
+  const extractTitleFromHtml = useCallback((htmlString: string): string => {
+    const titleMatch = htmlString.match(/<title[^>]*>(.*?)<\/title>/i);
+    return titleMatch ? titleMatch[1] : '未命名PPT';
+  }, []);
 
-  // 统一的历史记录保存逻辑 - 当PPT状态变为done时保存
-  useUpdateEffect(() => {
-    if (pptStatus === 'done' && sessionDir && html) {
-      console.log('📝 PPT生成完成，保存历史记录', { sessionDir, pptStatus, outlineLength: outline.length });
-      
-      const currentHistory = [...htmlHistory];
-      //检查是否已存在相同sessionDir的记录，避免重复
-      const existingIndex = currentHistory.findIndex(item => item.sessionDir === sessionDir);
-      
+  // 统一的检查点保存函数
+  const saveCheckpoint = useCallback((type: 'generate' | 'edit', htmlContent?: string) => {
+    if (!sessionDir || mode !== "ppt") return;
+
+    const htmlToUse = htmlContent || html;
+    if (!htmlToUse) return;
+
+    setHtmlHistory(prevHistory => {
+      const currentHistory = [...prevHistory];
+
+      // ✅ 查找当前 sessionDir 的生成记录，获取文件名
+      const generateRecord = currentHistory.find(
+        item => item.sessionDir === sessionDir && !item.sessionDir?.includes('_edit_')
+      );
+
+      let fileName: string;
+      if (type === 'generate') {
+        // 生成时：从HTML中提取文件名
+        fileName = extractTitleFromHtml(htmlToUse);
+      } else {
+        // 编辑时：优先使用生成记录的文件名
+        if (generateRecord) {
+          // 从生成记录的 prompt 中提取文件名
+          // "PPT生成-文件名" -> "文件名"
+          fileName = generateRecord.prompt.replace('PPT生成-', '');
+        } else {
+          // 如果找不到生成记录，从HTML中提取
+          fileName = extractTitleFromHtml(htmlToUse);
+        }
+      }
+
+      const promptText = type === 'generate'
+        ? `PPT生成-${fileName}`
+        : `手动编辑-${fileName}`;
+
+      // ✅ 生成唯一的 sessionDir
+      // 生成：使用原始 sessionDir
+      // 编辑：使用 sessionDir_edit_timestamp
+      const uniqueSessionDir = type === 'generate'
+        ? sessionDir
+        : `${sessionDir}_edit_${Date.now()}`;
+
+      // ✅ 查找是否已存在相同 uniqueSessionDir 的记录
+      const existingIndex = currentHistory.findIndex(item => item.sessionDir === uniqueSessionDir);
+
       const historyItem: HtmlHistory = {
-        html: html,
-        createdAt: new Date(),
-        prompt: `PPT生成完成 - 会话: ${sessionDir}`,
-        // PPT相关数据 - 保存生成完成时的正确状态
-        outline: mode === "ppt" ? [...outline] : undefined,
-        sessionDir: sessionDir,
-        pptStatus: 'done', // 明确保存为done状态
+        html: htmlToUse,
+        createdAt: existingIndex !== -1
+          ? currentHistory[existingIndex].createdAt  // 保留原有时间戳
+          : new Date(),                               // 新记录使用当前时间
+        prompt: promptText,
+        outline: [...outline],
+        sessionDir: uniqueSessionDir,  // ✅ 使用唯一的 sessionDir
+        pptStatus: 'done',
       };
 
       if (existingIndex !== -1) {
-        // 如果已存在相同sessionDir的记录，更新它而不是添加新记录
+        // 如果已存在，覆盖更新（理论上编辑记录不会重复，因为有时间戳）
         currentHistory[existingIndex] = historyItem;
-        console.log('📝 更新已存在的历史记录');
       } else {
-        // 如果不存在，则添加新记录
+        // 如果不存在，新增记录
         currentHistory.unshift(historyItem);
-        console.log('📝 添加新的历史记录');
       }
 
-      setHtmlHistory(currentHistory);
-      
-      toast.success('已保存到历史记录');
+      return currentHistory;
+    });
+
+    toast.success(type === 'generate' ? '已保存到历史记录' : 'PPT编辑已保存到历史记录');
+  }, [sessionDir, html, mode, outline, extractTitleFromHtml]); // ✅ 移除 htmlHistory
+
+  // 统一的历史记录保存逻辑 - 当PPT状态变为done时保存
+  useUpdateEffect(() => {
+    if (pptStatus === 'done') {
+      saveCheckpoint('generate');
     }
-  }, [pptStatus, sessionDir]);
+  }, [pptStatus]); // ✅ 移除 saveCheckpoint，避免无限循环
 
   return (
     <section className="h-[100dvh] bg-background flex flex-col">
@@ -560,8 +600,8 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
                   <div className={classNames(
                     "h-full w-full bg-card p-4 overflow-y-auto transition-all duration-200",
                     {
-                      "pointer-events-none opacity-50": isAnyGenerating, // ✅ 生成中：整体置灰
-                      // preview阶段不需要置灰，由readonly控制
+                      // ✅ 只在PPT生成阶段置灰，大纲生成阶段不置灰
+                      "pointer-events-none opacity-50": pptStatus === 'generating',
                     }
                   )}>
                     <TreeOutlineEditor
@@ -667,6 +707,7 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
                   setOriginalOutlineJSON={setOriginalOutlineJSON}
                   isDownloading={isDownloading}
                   setIsDownloading={setIsDownloading}
+                  isRestoringCheckpointRef={isRestoringCheckpoint}  // ✅ 传递恢复检查点标志位
                   />
               </div>
             </div>
@@ -700,6 +741,7 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
           }}
           sessionDir={sessionDir}
           pptStatus={pptStatus}
+          saveCheckpoint={saveCheckpoint}
         />
       </main>
     </section>

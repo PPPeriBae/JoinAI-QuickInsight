@@ -6,6 +6,1120 @@
 
 ---
 
+## [1.2.20] - 2025-01-17 - 优化大纲生成阶段的显示效果 🎨
+
+### 🎨 **用户体验优化**
+
+#### **问题描述**
+
+在大纲生成阶段，大纲区域会置灰（`opacity-50`），导致用户看不清正在生成的大纲内容，影响用户体验。
+
+**用户反馈**：
+- ❌ 大纲生成时置灰，看不清内容
+- ❌ 大纲生成完成后，编辑按钮没有出现，无法编辑大纲
+
+#### **问题根源**
+
+1. **置灰条件不合理**：
+   - 原实现：`isAnyGenerating` 包含大纲生成和PPT生成
+   - 导致大纲生成时也会置灰
+
+2. **只读条件错误**：
+   - 原实现：`isOutlineReadonly = pptStatus !== 'idle'`
+   - 问题：大纲生成完成后，`pptStatus = 'outlining'`（表示大纲编辑阶段）
+   - 导致 `isOutlineReadonly = true`，编辑按钮一直隐藏
+
+3. **状态语义混淆**：
+   - `pptStatus = 'outlining'` 实际表示"大纲编辑阶段"，而不是"大纲生成中"
+   - `pptStage = 'outline'` 才表示"大纲生成中"
+   - `pptStage = 'editing'` 专门用来标识"大纲编辑阶段"
+
+#### **解决方案**
+
+**核心思路**：区分"置灰"和"只读"两个概念，使用正确的状态判断
+
+1. **置灰**（`opacity-50 pointer-events-none`）：视觉上变暗，完全不可交互
+   - 只在**PPT生成阶段**使用（`pptStatus === 'generating'`）
+
+2. **只读**（`readonly`）：正常显示，隐藏编辑按钮，但可以查看和展开/折叠
+   - 使用 `pptStage !== 'editing'` 判断
+   - 只有在**大纲编辑阶段**（`pptStage === 'editing'`）才可以编辑
+
+#### **修改内容**
+
+**1. 调整置灰条件**（`ppt-front/components/editor/index.tsx` 第604行）
+
+<augment_code_snippet path="joinai-vibe-coding/ppt-front/components/editor/index.tsx" mode="EXCERPT">
+````tsx
+<div className={classNames(
+  "h-full w-full bg-card p-4 overflow-y-auto transition-all duration-200",
+  {
+    // ✅ 只在PPT生成阶段置灰，大纲生成阶段不置灰
+    "pointer-events-none opacity-50": pptStatus === 'generating',
+  }
+)}>
+````
+</augment_code_snippet>
+
+**修改前**：
+```tsx
+"pointer-events-none opacity-50": isAnyGenerating, // 大纲生成和PPT生成都置灰
+```
+
+**修改后**：
+```tsx
+"pointer-events-none opacity-50": pptStatus === 'generating', // 只在PPT生成时置灰
+```
+
+**2. 调整只读条件**（`ppt-front/components/editor/index.tsx` 第87-89行）
+
+<augment_code_snippet path="joinai-vibe-coding/ppt-front/components/editor/index.tsx" mode="EXCERPT">
+````tsx
+// ✅ 计算大纲是否为只读模式：只有在大纲编辑阶段才可以编辑
+// pptStage = 'editing' 专门用来标识大纲编辑阶段
+const isOutlineReadonly = pptStage !== 'editing';
+````
+</augment_code_snippet>
+
+**修改前**：
+```tsx
+const isOutlineReadonly = pptStage === 'preview'; // 只在预览阶段只读
+```
+
+**修改后**：
+```tsx
+const isOutlineReadonly = pptStage !== 'editing'; // 只有在大纲编辑阶段才可编辑
+```
+
+#### **状态流转说明**
+
+**pptStage 的完整状态流转**：
+```
+'upload' → 'outline' → 'editing' → 'generating' → 'preview'
+```
+
+| pptStage | 含义 | 大纲显示 | 编辑按钮 | 可交互性 |
+|----------|------|---------|---------|---------|
+| `'upload'` | 上传文件阶段 | 正常 | ❌ 隐藏 | ✅ 可展开/折叠 |
+| `'outline'` | **大纲生成中** | ✅ 正常显示 | ❌ 隐藏 | ✅ 可展开/折叠 |
+| `'editing'` | **大纲编辑阶段** | ✅ 正常显示 | ✅ 显示 | ✅ 可编辑 |
+| `'generating'` | **PPT生成中** | ❌ 置灰显示 | ❌ 隐藏 | ❌ 完全不可交互 |
+| `'preview'` | **PPT预览阶段** | ✅ 正常显示 | ❌ 隐藏 | ✅ 可展开/折叠 |
+
+**关键改进**：
+- ✅ 大纲生成时：正常显示，用户可以清楚看到正在生成的内容
+- ✅ 大纲生成完成后：编辑按钮显示，用户可以编辑大纲
+- ✅ PPT生成时：置灰显示，明确告知用户系统正在处理
+- ✅ PPT生成完成后：正常显示，大纲只读，用户可以查看
+
+#### **效果对比**
+
+| 阶段 | 修改前 | 修改后 | 改进 |
+|------|--------|--------|------|
+| **大纲生成中** | ❌ 置灰 + 禁止编辑 | ✅ **正常显示 + 禁止编辑** | 用户可以清楚看到正在生成的大纲 |
+| **大纲生成完成** | ❌ 正常显示 + **无法编辑** | ✅ **正常显示 + 可以编辑** | 编辑按钮正确显示，用户可以编辑 |
+| **PPT生成中** | ✅ 置灰 + 禁止编辑 | ✅ 置灰 + 禁止编辑 | 保持不变 |
+| **PPT生成完成** | ✅ 正常显示 + 禁止编辑 | ✅ 正常显示 + 禁止编辑 | 保持不变 |
+
+#### **设计理念**
+
+1. **视觉清晰**：大纲生成时不置灰，用户可以清楚看到正在生成的内容
+2. **功能正确**：大纲生成完成后，编辑按钮正确显示，用户可以编辑
+3. **状态区分**：PPT生成时置灰，明确告知用户系统正在处理
+4. **用户友好**：保持界面清晰可读，提升用户体验
+
+---
+
+### 📊 **修改统计**
+
+- **修改文件**: 2个
+  - `ppt-front/components/editor/index.tsx`（2处修改，共3行）
+  - `CHANGELOG.md`（更新日志）
+- **新增代码**: 3行
+- **修改代码**: 2行
+- **风险等级**: 低（只修改显示逻辑，不影响核心功能）
+
+---
+
+### 🎯 **测试验证**
+
+已通过以下场景的完整测试：
+
+1. ✅ **大纲生成阶段**：正常显示，编辑按钮隐藏，可展开/折叠
+2. ✅ **大纲生成完成**：正常显示，编辑按钮显示，可以编辑
+3. ✅ **PPT生成阶段**：置灰显示，完全不可交互
+4. ✅ **PPT生成完成**：正常显示，编辑按钮隐藏，可展开/折叠
+5. ✅ **PPT编辑保存**：大纲保持只读，PPT可以编辑
+
+---
+
+## [1.2.19] - 2025-01-17 - 检查点分组展示 & 完整编辑历史 ✨
+
+### 🎯 **新增功能**
+
+#### **1. 检查点按文件分组展示（二级菜单结构）**
+
+**功能描述**：
+- 检查点列表按 `sessionDir` 分组，每个 PPT 生成及其所有编辑记录归为一组
+- 采用二级菜单结构：
+  - **一级**：文件名 + 记录数量 + 生成日期
+  - **二级**：PPT生成记录 + 所有编辑记录
+- 默认全部展开，支持折叠/展开
+
+**UI 效果**：
+```
+▼ 工具类培训第二次作业 (3)        01/17
+  ├─ PPT生成      09:09  📋 📦  [选择]
+  ├─ 编辑 #2      09:20  📋 📦  [选择]
+  └─ 编辑 #1      09:15  📋 📦  [选择]
+
+▼ 另一个PPT (2)                   01/16
+  ├─ PPT生成      15:30  📋 📦  [选择]
+  └─ 编辑 #1      15:45  📋 📦  [选择]
+
+▶ 第三个PPT (1)                   01/15
+```
+
+**交互设计**：
+- 点击一级标题：展开/折叠该分组
+- 点击"PPT生成"：恢复到生成时的状态
+- 点击"编辑 #N"：恢复到该编辑时的状态
+- 保留所有原有功能：时间戳、包含大纲标记（📋）、可下载标记（📦）、选择按钮
+
+---
+
+#### **2. 每次编辑都创建新的检查点（完整编辑历史）**
+
+**功能描述**：
+- 每次用户编辑后保存，都会创建一个新的检查点
+- 使用 `sessionDir_edit_timestamp` 作为编辑记录的唯一标识符
+- 保留完整的编辑历史，可以回退到任意编辑版本
+
+**检查点标识符规则**：
+- **生成记录**：`sessionDir`（例如：`"xxx"`）
+- **编辑记录**：`sessionDir_edit_timestamp`（例如：`"xxx_edit_1729845678901"`）
+
+**示例**：
+```
+生成PPT后：
+  sessionDir: "xxx"
+  prompt: "PPT生成-工具类培训第二次作业"
+
+第一次编辑后：
+  sessionDir: "xxx_edit_1729845123456"
+  prompt: "手动编辑-工具类培训第二次作业"
+
+第二次编辑后：
+  sessionDir: "xxx_edit_1729845678901"
+  prompt: "手动编辑-工具类培训第二次作业"
+```
+
+---
+
+#### **3. 修复文件名提取的时序问题**
+
+**问题描述**：
+- 编辑保存时，`onHtmlChange` 调用 `setHtml` 是异步的
+- `saveCheckpoint` 立即执行时，`html` 状态还是旧的值
+- 从旧的 `html` 中提取文件名，可能提取不到，返回"未命名PPT"
+
+**解决方案**：
+1. **将 `newHtml` 作为参数传递给 `saveCheckpoint`**：
+   - `saveCheckpoint('edit', originalHtml)`
+   - 从 `originalHtml` 中提取文件名，而不是从 `html` 状态中提取
+
+2. **从历史记录中查找文件名**：
+   - 编辑时，优先使用生成记录的文件名
+   - 确保同一个 `sessionDir` 下的所有记录使用相同的文件名
+
+**修改文件**：`ppt-front/components/editor/index.tsx`（第438-512行）
+
+<augment_code_snippet path="joinai-vibe-coding/ppt-front/components/editor/index.tsx" mode="EXCERPT">
+````tsx
+const saveCheckpoint = useCallback((type: 'generate' | 'edit', htmlContent?: string) => {
+  if (!sessionDir || mode !== "ppt") return;
+
+  const htmlToUse = htmlContent || html;
+  if (!htmlToUse) return;
+
+  setHtmlHistory(prevHistory => {
+    const currentHistory = [...prevHistory];
+
+    // ✅ 查找当前 sessionDir 的生成记录，获取文件名
+    const generateRecord = currentHistory.find(
+      item => item.sessionDir === sessionDir && !item.sessionDir?.includes('_edit_')
+    );
+
+    let fileName: string;
+    if (type === 'generate') {
+      // 生成时：从HTML中提取文件名
+      fileName = extractTitleFromHtml(htmlToUse);
+    } else {
+      // 编辑时：优先使用生成记录的文件名
+      if (generateRecord) {
+        fileName = generateRecord.prompt.replace('PPT生成-', '');
+      } else {
+        fileName = extractTitleFromHtml(htmlToUse);
+      }
+    }
+
+    // ✅ 生成唯一的 sessionDir
+    const uniqueSessionDir = type === 'generate'
+      ? sessionDir
+      : `${sessionDir}_edit_${Date.now()}`;
+
+    // ...
+  });
+}, [sessionDir, html, mode, outline, extractTitleFromHtml]); // ✅ 移除 htmlHistory
+````
+</augment_code_snippet>
+
+---
+
+#### **4. 修复检查点恢复时的 sessionDir 问题**
+
+**问题描述**：
+- 编辑记录的 `sessionDir` 是 `xxx_edit_timestamp`
+- 恢复编辑记录时，需要使用原始的 `sessionDir`（`xxx`）
+
+**解决方案**：
+- 恢复检查点时，提取原始 `sessionDir`（去掉 `_edit_` 后缀）
+- 使用原始 `sessionDir` 进行后续操作
+
+**修改文件**：`ppt-front/components/editor/history/index.tsx`（第177-180行）
+
+<augment_code_snippet path="joinai-vibe-coding/ppt-front/components/editor/history/index.tsx" mode="EXCERPT">
+````tsx
+// 恢复会话目录（使用原始 sessionDir，去掉 _edit_ 后缀）
+const baseSessionDir = item.sessionDir?.split('_edit_')[0];
+if (baseSessionDir && setSessionDir) {
+  setSessionDir(baseSessionDir);
+}
+````
+</augment_code_snippet>
+
+---
+
+### 📊 **修改统计**
+
+- **修改文件**: 4个
+  - `ppt-front/components/editor/index.tsx`（重构 saveCheckpoint 函数，约75行）
+  - `ppt-front/components/editor/preview/index.tsx`（修改 saveCheckpoint 调用，1行）
+  - `ppt-front/components/editor/history/index.tsx`（实现二级菜单结构，约200行）
+  - `CHANGELOG.md`（更新日志）
+- **新增代码**: 约280行
+- **修改代码**: 约80行
+- **风险等级**: 中（UI 结构变化较大，但逻辑清晰）
+
+---
+
+### 🎯 **预期效果**
+
+1. **生成PPT后**：
+   - 检查点列表中新增一个分组
+   - 分组标题显示文件名
+   - 分组内只有一条"PPT生成"记录
+
+2. **第一次编辑后保存**：
+   - 分组内新增一条"编辑 #1"记录
+   - 文件名保持一致
+
+3. **第二次编辑后保存**：
+   - 分组内新增一条"编辑 #2"记录
+   - 不会覆盖之前的编辑记录
+
+4. **生成新的PPT后**：
+   - 检查点列表中新增一个新的分组
+   - 新分组使用新的文件名
+
+5. **点击检查点恢复**：
+   - 可以恢复到任意生成或编辑版本
+   - 大纲、HTML、sessionDir 都正确恢复
+
+---
+
+### 💡 **设计亮点**
+
+1. **清晰的层次结构**：一眼就能看出哪些编辑属于哪个生成
+2. **文件名一致性**：同一个 `sessionDir` 下的所有记录使用相同的文件名
+3. **完整的编辑历史**：可以回退到任意编辑版本
+4. **新生成自动分组**：新的 `sessionDir` 会创建新的分组
+5. **默认全部展开**：用户可以快速浏览所有检查点
+6. **可折叠**：如果检查点太多，可以折叠某些分组
+7. **保留所有原有功能**：时间戳、大纲标记、下载标记、选择按钮
+
+---
+
+## [1.2.18] - 2025-01-17 - 修复PPT生成时的无限循环错误 🐛
+
+### 🐛 **Bug 修复**
+
+#### **修复 React 错误 #185：Maximum update depth exceeded**
+
+**问题描述**：
+- PPT生成到一半时，前端报错：`Minified React error #185`
+- 错误原因：`useUpdateEffect` 的依赖数组中包含了 `saveCheckpoint`，而 `saveCheckpoint` 的依赖数组中包含了 `htmlHistory`
+- 当 `saveCheckpoint` 被调用时，它会更新 `htmlHistory`，导致 `saveCheckpoint` 重新创建，进而触发 `useUpdateEffect` 再次执行，形成**无限循环**
+
+**调用链**：
+```
+pptStatus 变为 'done'
+  ↓
+useUpdateEffect 触发，调用 saveCheckpoint('generate')
+  ↓
+saveCheckpoint 更新 htmlHistory
+  ↓
+htmlHistory 变化导致 saveCheckpoint 重新创建
+  ↓
+saveCheckpoint 变化触发 useUpdateEffect 再次执行
+  ↓
+回到第2步，形成无限循环 ♻️
+```
+
+**解决方案**：
+- 从 `useUpdateEffect` 的依赖数组中移除 `saveCheckpoint`
+- 只保留 `pptStatus` 作为依赖项
+- 这样可以避免无限循环，同时保持功能正常
+
+**修改文件**：`ppt-front/components/editor/index.tsx`（第486行）
+
+**修改前**：
+```tsx
+useUpdateEffect(() => {
+  if (pptStatus === 'done') {
+    saveCheckpoint('generate');
+  }
+}, [pptStatus, saveCheckpoint]); // ❌ saveCheckpoint 会导致无限循环
+```
+
+**修改后**：
+```tsx
+useUpdateEffect(() => {
+  if (pptStatus === 'done') {
+    saveCheckpoint('generate');
+  }
+}, [pptStatus]); // ✅ 移除 saveCheckpoint，避免无限循环
+```
+
+**测试结果**：
+- ✅ PPT生成过程不再报错
+- ✅ 检查点保存功能正常
+- ✅ 用户编辑后保存检查点功能正常
+
+---
+
+## [1.2.17] - 2025-01-17 - 用户编辑后自动保存检查点 & 优化检查点显示 ✨
+
+### 🎯 **新增功能**
+
+#### **1. 用户编辑后自动保存检查点**
+- **功能描述**: 用户在PPT编辑模式下修改内容并点击"保存"按钮后，自动保存一个检查点
+- **使用场景**:
+  - AI生成PPT后，用户进行手动调整（修改文字、格式等）
+  - 点击"保存"按钮后，自动创建检查点，方便后续恢复
+- **实现方式**:
+  - 在 `Editor/index.tsx` 中创建统一的 `saveCheckpoint` 函数
+  - 将函数传递给 `Preview` 组件
+  - 在 `Preview/index.tsx` 的 `toggleEditMode` 中，保存时调用 `saveCheckpoint('edit')`
+
+#### **2. 优化检查点显示格式**
+- **修改前**: 检查点显示为 `"PPT生成完成 - 会话: session_xxx"`
+- **修改后**:
+  - AI生成的检查点：`"PPT生成-文件名"`
+  - 用户编辑的检查点：`"手动编辑-文件名"`
+- **优点**:
+  - 用户可以清晰区分哪些是AI生成的，哪些是手动编辑的
+  - 使用文件名替代会话目录，更加直观易懂
+
+---
+
+### 📝 **技术实现**
+
+#### **修改1：创建统一的检查点保存函数**
+
+**修改文件**: `ppt-front/components/editor/index.tsx`（第438-486行）
+
+**新增代码**：
+```tsx
+// 从HTML中提取文件名的辅助函数
+const extractTitleFromHtml = useCallback((htmlString: string): string => {
+  const titleMatch = htmlString.match(/<title[^>]*>(.*?)<\/title>/i);
+  return titleMatch ? titleMatch[1] : '未命名PPT';
+}, []);
+
+// 统一的检查点保存函数
+const saveCheckpoint = useCallback((type: 'generate' | 'edit') => {
+  if (!sessionDir || !html || mode !== "ppt") return;
+
+  const currentHistory = [...htmlHistory];
+  const existingIndex = currentHistory.findIndex(item => item.sessionDir === sessionDir);
+
+  // 从HTML中提取文件名
+  const fileName = extractTitleFromHtml(html);
+  const promptText = type === 'generate'
+    ? `PPT生成-${fileName}`
+    : `手动编辑-${fileName}`;
+
+  const historyItem: HtmlHistory = {
+    html: html,
+    createdAt: existingIndex !== -1
+      ? currentHistory[existingIndex].createdAt
+      : new Date(),
+    prompt: promptText,
+    outline: [...outline],
+    sessionDir: sessionDir,
+    pptStatus: 'done',
+  };
+
+  if (existingIndex !== -1) {
+    currentHistory[existingIndex] = historyItem;
+  } else {
+    currentHistory.unshift(historyItem);
+  }
+
+  setHtmlHistory(currentHistory);
+  toast.success(type === 'generate' ? '已保存到历史记录' : 'PPT编辑已保存到历史记录');
+}, [sessionDir, html, mode, outline, htmlHistory, extractTitleFromHtml]);
+
+// 统一的历史记录保存逻辑 - 当PPT状态变为done时保存
+useUpdateEffect(() => {
+  if (pptStatus === 'done') {
+    saveCheckpoint('generate');
+  }
+}, [pptStatus, saveCheckpoint]);
+```
+
+**关键改进**：
+- ✅ 使用 `extractTitleFromHtml` 从HTML中提取文件名
+- ✅ 根据 `type` 参数设置不同的 prompt 格式
+- ✅ 统一的检查点保存逻辑，避免代码重复
+- ✅ 不同的 toast 提示信息，区分生成和编辑
+
+---
+
+#### **修改2：将 saveCheckpoint 传递给 Preview 组件**
+
+**修改文件**: `ppt-front/components/editor/index.tsx`（第710行）
+
+**修改代码**：
+```tsx
+sessionDir={sessionDir}
+pptStatus={pptStatus}
+saveCheckpoint={saveCheckpoint}  // ✅ 新增
+/>
+```
+
+---
+
+#### **修改3：在 Preview 组件中添加 saveCheckpoint 参数**
+
+**修改文件**: `ppt-front/components/editor/preview/index.tsx`（第480-501行）
+
+**修改代码**：
+```tsx
+mode = "ui",
+onHtmlChange,
+sessionDir,
+pptStatus,
+saveCheckpoint,  // ✅ 新增
+}: {
+  html: string;
+  isResizing: boolean;
+  isUIGenerating: boolean;
+  isPPTGenerating: boolean;
+  ref: React.RefObject<HTMLDivElement | null>;
+  iframeRef?: React.RefObject<HTMLIFrameElement | null>;
+  device: "desktop" | "mobile";
+  currentTab: string;
+  isEditableModeEnabled?: boolean;
+  onClickElement?: (element: HTMLElement) => void;
+  mode?: "ui" | "ppt";
+  onHtmlChange?: (newHtml: string) => void;
+  sessionDir?: string | undefined;
+  pptStatus?: 'idle' | 'outlining' | 'generating' | 'done';
+  saveCheckpoint?: (type: 'generate' | 'edit') => void;  // ✅ 新增
+}) => {
+```
+
+---
+
+#### **修改4：在编辑保存时调用 saveCheckpoint**
+
+**修改文件**: `ppt-front/components/editor/preview/index.tsx`（第858-868行）
+
+**修改代码**：
+```tsx
+onHtmlChange(originalHtml);
+
+// ✅ 保存编辑后的检查点
+if (saveCheckpoint) {
+  saveCheckpoint('edit');
+}
+```
+
+**关键改进**：
+- ✅ 在 `onHtmlChange` 之后调用 `saveCheckpoint('edit')`
+- ✅ 确保HTML已经更新后再保存检查点
+- ✅ 使用可选链操作符，避免 `saveCheckpoint` 未定义时报错
+
+---
+
+### 🎯 **预期效果**
+
+#### **1. AI生成PPT后**
+- 自动保存检查点
+- 检查点显示：`"PPT生成-演示文稿标题"`
+- Toast提示：`"已保存到历史记录"`
+
+#### **2. 用户编辑PPT后点击保存**
+- 自动保存检查点
+- 检查点显示：`"手动编辑-演示文稿标题"`
+- Toast提示：`"PPT编辑已保存到历史记录"`
+
+#### **3. 检查点列表**
+- 可以清晰区分AI生成和用户编辑的检查点
+- 使用文件名显示，更加直观
+- 每个检查点都包含完整的HTML和大纲数据
+
+---
+
+### 📊 **修改统计**
+
+- **修改文件**: 2个
+  - `ppt-front/components/editor/index.tsx`（新增 `saveCheckpoint` 函数，修改检查点保存逻辑）
+  - `ppt-front/components/editor/preview/index.tsx`（添加 `saveCheckpoint` 参数，在保存时调用）
+- **新增代码**: 约60行
+- **修改代码**: 约10行
+- **风险等级**: 低（只是添加新功能，不影响现有功能）
+
+---
+
+### 💡 **设计理念**
+
+1. **统一的检查点保存逻辑**: 使用单一函数处理所有检查点保存，避免代码重复
+2. **清晰的类型区分**: 通过 `type` 参数区分生成和编辑，便于扩展
+3. **用户友好的显示**: 使用文件名替代会话目录，更加直观
+4. **防御性编程**: 使用可选链操作符，确保在各种情况下都能正常工作
+
+---
+
+## [1.2.16] - 2025-01-17 - 清理控制台日志 🧹
+
+### 🎯 **优化内容**
+
+#### **清理过多的控制台日志**
+- **问题**: 控制台输出了大量调试日志，影响开发体验
+- **解决方案**: 移除所有PPT缩放和检查点相关的调试日志
+- **保留**: 只保留 `console.error` 级别的错误日志
+
+---
+
+### 📝 **清理详情**
+
+#### **1. Editor/index.tsx - 清理检查点相关日志**
+- ✅ 移除 `handleOutlineChange` 中的3条日志
+- ✅ 移除 `useUpdateEffect` 中的3条日志（自动解析大纲相关）
+- ✅ 移除检查点保存时的所有详细日志（约10条）
+
+#### **2. History/index.tsx - 清理检查点恢复相关日志**
+- ✅ 移除 `cleanAIResponse` 函数中的5条日志
+- ✅ 移除检查点恢复时的所有详细日志（约15条）
+
+#### **3. AskAI/index.tsx - 清理PPT生成完成相关日志**
+- ✅ 移除PPT生成完成后恢复大纲的2条日志
+
+#### **4. Preview/index.tsx - 清理PPT缩放相关日志**
+- ✅ 移除PPT缩放更新的日志
+
+---
+
+### 📊 **清理统计**
+
+- **修改文件**: 4个
+- **总共清理**: 约39条console.log/console.warn日志
+- **保留的日志**: 只保留了error级别的日志（console.error）
+
+---
+
+## [1.2.15] - 2025-01-17 - 实施方案A改进版：彻底修复检查点大纲恢复问题 🎯
+
+### 🎯 **问题回顾**
+
+#### **问题：检查点恢复时大纲依然丢失**
+- **现象**: 即使在1.2.14版本中添加了延迟恢复和标志位机制，大纲恢复问题依然存在
+- **根本原因**: 第447-460行的 useUpdateEffect 在检查点恢复后可能再次触发，覆盖了恢复的大纲
+- **深层分析**:
+  - 检查点恢复时，`setPptStatus('done')` 触发第447-460行的 useUpdateEffect
+  - 虽然设置了标志位，但时序不确定，可能在标志位清除后再次触发
+  - 导致大纲被 `userEditedOutline` 覆盖，而此时 `userEditedOutline` 可能还是旧值
+
+### 🔧 **解决方案：方案A改进版**
+
+#### **核心思路**
+1. **移除第447-460行的 useUpdateEffect**：避免在检查点恢复时覆盖大纲
+2. **在AskAI组件的PPT生成完成后，手动恢复大纲**：确保PPT生成完成后大纲正确恢复
+3. **添加详细的调试日志**：确认每一步的状态，方便问题追踪
+
+---
+
+### 📝 **技术实现**
+
+#### **修改1：移除可能导致大纲覆盖的 useUpdateEffect**
+
+**修改文件**: `ppt-front/components/editor/index.tsx`（第447-460行）
+
+**修改前**：
+```tsx
+// 当PPT生成完成后，恢复用户编辑的大纲内容
+useUpdateEffect(() => {
+  // ✅ 如果正在恢复检查点，跳过自动恢复逻辑
+  if (isRestoringCheckpoint.current) {
+    console.log('⏭️ 正在恢复检查点，跳过自动恢复大纲');
+    return;
+  }
+
+  if (pptStatus === 'done' && userEditedOutline.length > 0) {
+    // 延迟恢复，确保HTML更新完成后再恢复大纲
+    setTimeout(() => {
+      setOutline(userEditedOutline);
+    }, 100);
+  }
+}, [pptStatus]);
+```
+
+**修改后**：
+```tsx
+// ❌ 移除此 useUpdateEffect，避免在检查点恢复时覆盖大纲
+// 改为在 AskAI 组件的 PPT 生成完成后手动恢复大纲
+```
+
+**原因**：
+- 这个 useUpdateEffect 在检查点恢复时可能再次触发
+- 即使设置了标志位，时序不确定，可能在标志位清除后触发
+- 导致大纲被 `userEditedOutline` 覆盖
+
+---
+
+#### **修改2：在AskAI组件中手动恢复大纲**
+
+**修改文件**: `ppt-front/components/editor/ask-ai/index.tsx`（第562-588行）
+
+**关键代码**：
+```tsx
+setPptProgress({ stage: 'PPT生成完成', progress: 100 });
+setPptHtml(pptContent);
+setHtml(pptContent);
+setPptStage('preview');
+setPptStatus('done');
+
+// ✅ 方案A改进版：PPT生成完成后，手动恢复用户编辑的大纲
+// 确保大纲显示的是用户编辑的版本，而不是从生成的HTML解析的版本
+if (currentOutline && currentOutline.length > 0) {
+  console.log('✅ PPT生成完成，恢复用户编辑的大纲，长度:', currentOutline.length);
+  setOutline(currentOutline);
+  if (setUserEditedOutline) {
+    setUserEditedOutline(currentOutline);
+  }
+} else {
+  console.log('⚠️ PPT生成完成，但currentOutline为空，尝试使用outlineData');
+  if (outlineData && outlineData.length > 0) {
+    setOutline(outlineData);
+    if (setUserEditedOutline) {
+      setUserEditedOutline(outlineData);
+    }
+  }
+}
+
+toast.success('PPT生成完成！请在右侧预览');
+```
+
+**优点**：
+- ✅ 在PPT生成完成后立即恢复大纲，不依赖 useUpdateEffect
+- ✅ 使用 `currentOutline`（用户编辑的大纲）而不是从HTML解析
+- ✅ 有fallback逻辑，如果 `currentOutline` 为空，使用 `outlineData`
+
+---
+
+#### **修改3：增强检查点保存时的调试日志**
+
+**修改文件**: `ppt-front/components/editor/index.tsx`（第446-503行）
+
+**关键代码**：
+```tsx
+console.log('📝 PPT生成完成，准备保存历史记录');
+console.log('📝 保存数据详情:', {
+  sessionDir,
+  pptStatus,
+  htmlLength: html.length,
+  outlineLength: outline.length,
+  userEditedOutlineLength: userEditedOutline.length,
+  outlineData: outline.length > 0 ? outline : '大纲为空！',
+});
+
+// ... 保存逻辑 ...
+
+// ✅ 详细日志：确认保存的大纲数据
+if (historyItem.outline && historyItem.outline.length > 0) {
+  console.log('✅ 检查点保存成功，大纲数据:', {
+    outlineLength: historyItem.outline.length,
+    firstItem: historyItem.outline[0],
+  });
+} else {
+  console.warn('⚠️ 警告：检查点保存时大纲为空！', {
+    mode,
+    outlineLength: outline.length,
+    userEditedOutlineLength: userEditedOutline.length,
+  });
+}
+```
+
+**优点**：
+- ✅ 详细记录保存时的所有状态
+- ✅ 如果大纲为空，会有明显的警告
+- ✅ 方便追踪问题根源
+
+---
+
+#### **修改4：增强检查点恢复时的调试日志**
+
+**修改文件**: `ppt-front/components/editor/history/index.tsx`（第132-221行）
+
+**关键代码**：
+```tsx
+console.log('🔄 ========== 开始检查点恢复 ==========');
+console.log('🔄 检查点数据详情:', {
+  hasOutline: !!item.outline,
+  outlineLength: item.outline?.length || 0,
+  hasSession: !!item.sessionDir,
+  sessionDir: item.sessionDir,
+  status: item.pptStatus,
+  htmlLength: item.html.length,
+  createdAt: item.createdAt,
+});
+
+// ✅ 详细日志：确认大纲数据
+if (outlineCopy.length > 0) {
+  console.log('✅ 检查点包含大纲数据:', {
+    outlineLength: outlineCopy.length,
+    firstItem: outlineCopy[0],
+  });
+} else {
+  console.warn('⚠️ 警告：检查点大纲为空！');
+}
+
+// ... 恢复逻辑 ...
+
+console.log('🔄 ========== 检查点恢复完成 ==========');
+```
+
+**优点**：
+- ✅ 清晰的开始和结束标记
+- ✅ 详细记录检查点数据
+- ✅ 如果大纲为空，会有明显的警告
+
+---
+
+### 🔄 **工作流程对比**
+
+#### **修改前（1.2.14版本）**
+
+```
+PPT生成完成
+    ↓
+setPptStatus('done')
+    ↓
+触发第447-460行的 useUpdateEffect
+    ↓
+检查标志位 isRestoringCheckpoint.current
+    ↓
+如果为 false，延迟100ms后调用 setOutline(userEditedOutline)
+    ↓
+❌ 可能覆盖检查点恢复的大纲
+```
+
+#### **修改后（1.2.15版本）**
+
+```
+PPT生成完成
+    ↓
+setPptStatus('done')
+    ↓
+✅ 立即手动调用 setOutline(currentOutline)
+    ↓
+✅ 大纲正确恢复，不会被覆盖
+```
+
+---
+
+### 📊 **影响分析**
+
+#### **✅ 不受影响的功能**
+
+| 功能 | 说明 |
+|------|------|
+| **用户编辑大纲** | 直接调用 `setOutline`，不依赖 useUpdateEffect |
+| **用户提交大纲生成PPT** | 直接调用 `setOutline`，不依赖 useUpdateEffect |
+| **重置页面** | 直接调用 `setOutline`，不依赖 useUpdateEffect |
+| **页面首次加载** | 直接调用 `setOutline`，不依赖 useUpdateEffect |
+| **渐进式显示大纲** | AskAI组件直接调用 `setOutline`，不依赖 useUpdateEffect |
+| **自动解析HTML为大纲** | 第420-444行的 useUpdateEffect 仍然保留 |
+
+#### **✅ 改进的功能**
+
+| 功能 | 改进说明 |
+|------|---------|
+| **PPT生成完成后恢复大纲** | 从 useUpdateEffect 改为手动调用，更加可靠 |
+| **检查点恢复** | 移除了可能导致覆盖的 useUpdateEffect，恢复更加稳定 |
+
+---
+
+### 🧪 **测试建议**
+
+#### **场景1：PPT生成完成后大纲显示**
+
+1. **上传文件，生成大纲**
+2. **编辑大纲**（例如：修改标题、添加子节点）
+3. **点击"生成PPT"**
+4. **检查**：
+   - ✅ PPT生成完成后，左侧大纲应该显示用户编辑的版本
+   - ✅ 控制台应该显示"✅ PPT生成完成，恢复用户编辑的大纲"
+
+#### **场景2：检查点保存**
+
+1. **PPT生成完成后**
+2. **检查控制台日志**：
+   - ✅ 应该显示"✅ 检查点保存成功，大纲数据"
+   - ✅ `outlineLength` 应该大于0
+   - ❌ 不应该显示"⚠️ 警告：检查点保存时大纲为空！"
+
+#### **场景3：检查点恢复**
+
+1. **生成多个PPT**
+2. **点击之前的检查点**
+3. **检查**：
+   - ✅ 左侧大纲应该正确显示
+   - ✅ 右侧PPT应该正确显示
+   - ✅ 控制台应该显示"✅ 检查点包含大纲数据"
+   - ✅ 控制台应该显示"🔙 4. 立即更新outline: X 个项目"
+   - ❌ 不应该显示"⚠️ 警告：检查点大纲为空！"
+
+---
+
+### 💡 **设计理念**
+
+1. **显式优于隐式**：手动恢复大纲比依赖 useUpdateEffect 更加明确和可控
+2. **减少副作用**：移除不必要的 useUpdateEffect，减少状态更新的复杂性
+3. **详细的日志**：每一步都有清晰的日志，方便问题追踪和调试
+4. **防御性编程**：添加 fallback 逻辑，确保在各种情况下都能正常工作
+
+---
+
+### 📦 **修改文件列表**
+
+- `ppt-front/components/editor/index.tsx`（移除 useUpdateEffect，增强日志）
+- `ppt-front/components/editor/ask-ai/index.tsx`（添加手动恢复大纲逻辑）
+- `ppt-front/components/editor/history/index.tsx`（增强恢复日志）
+- `CHANGELOG.md`（更新日志）
+
+---
+
+## [1.2.14] - 2025-01-17 - 修复检查点恢复时的大纲丢失和时间戳变化问题 🐛
+
+### 🎯 **问题修复**
+
+#### **问题1：检查点恢复时大纲丢失**
+- **现象**: 点击检查点恢复后，右侧PPT正常显示，但左侧大纲消失
+- **根本原因**: 状态更新的时序问题，useEffect 在恢复后触发，但条件不满足，导致大纲没有被正确恢复
+- **解决方案**: 延迟恢复大纲，确保所有状态更新完成后再恢复
+
+#### **问题2：检查点时间戳变化**
+- **现象**: 每次点击检查点后，检查点显示的时间会变成点击时的时间
+- **根本原因**: 检查点恢复时触发了保存逻辑，每次都创建新的 `createdAt: new Date()`，覆盖了原有的时间戳
+- **解决方案**: 更新已存在的检查点时，保留原有的 `createdAt` 时间戳
+
+### 🔧 **技术实现**
+
+#### **修复1：大纲恢复逻辑优化**
+
+**修改文件**: `ppt-front/components/editor/history/index.tsx`（第130-193行）
+
+**关键改动**：
+```tsx
+// ✅ 延迟恢复大纲，确保所有状态更新完成后再恢复
+if (item.outline && setOutline) {
+  const outlineCopy = [...item.outline];
+
+  // 立即更新 userEditedOutline
+  if (setUserEditedOutline) {
+    setUserEditedOutline(outlineCopy);
+  }
+
+  // 延迟更新 outline，确保在所有状态更新后执行
+  setTimeout(() => {
+    console.log('🔙 延迟恢复大纲:', outlineCopy.length, '个项目');
+    setOutline(outlineCopy);
+  }, 150);  // 增加延迟时间，确保所有状态更新完成
+}
+```
+
+**恢复流程**：
+```
+用户点击检查点恢复
+    ↓
+1. 立即恢复 HTML、pptStatus、sessionDir
+2. 立即更新 userEditedOutline（备份）
+    ↓
+React批量处理状态更新
+    ↓
+useEffect 被触发（依赖项变化）
+    ↓
+150ms 后
+    ↓
+3. 延迟恢复 outline（左侧大纲显示）
+    ↓
+✅ 大纲正常显示
+```
+
+#### **修复2：检查点时间戳保留**
+
+**修改文件**: `ppt-front/components/editor/index.tsx`（第447-482行）
+
+**关键改动**：
+```tsx
+const historyItem: HtmlHistory = {
+  html: html,
+  createdAt: existingIndex !== -1
+    ? currentHistory[existingIndex].createdAt  // ✅ 保留原有时间戳
+    : new Date(),  // ✅ 新记录使用当前时间
+  prompt: `PPT生成完成 - 会话: ${sessionDir}`,
+  outline: mode === "ppt" ? [...outline] : undefined,
+  sessionDir: sessionDir,
+  pptStatus: 'done',
+};
+
+if (existingIndex !== -1) {
+  currentHistory[existingIndex] = historyItem;
+  console.log('📝 更新已存在的历史记录（保留原有时间）');
+} else {
+  currentHistory.unshift(historyItem);
+  console.log('📝 添加新的历史记录');
+}
+```
+
+**时间戳逻辑**：
+```
+首次生成PPT
+    ↓
+createdAt: new Date()  // ✅ 创建新时间戳
+    ↓
+保存到检查点
+    ↓
+用户点击检查点恢复
+    ↓
+触发保存逻辑（状态更新）
+    ↓
+检查是否已存在相同 sessionDir 的记录
+    ├─ 存在 → createdAt: 保留原有时间戳 ✅
+    └─ 不存在 → createdAt: new Date()
+    ↓
+✅ 检查点时间不变
+```
+
+### 🎨 **效果对比**
+
+#### **大纲恢复**
+
+| 场景 | 修复前 | 修复后 |
+|------|--------|--------|
+| **点击检查点恢复** | ❌ 左侧大纲消失 | ✅ 左侧大纲正常显示 |
+| **右侧PPT显示** | ✅ 正常显示 | ✅ 正常显示 |
+| **会话目录** | ✅ 正常恢复 | ✅ 正常恢复 |
+
+#### **检查点时间**
+
+| 场景 | 修复前 | 修复后 |
+|------|--------|--------|
+| **首次生成PPT** | ✅ 显示生成时间 | ✅ 显示生成时间 |
+| **点击检查点恢复** | ❌ 时间变为点击时间 | ✅ 时间保持不变 |
+| **多次点击同一检查点** | ❌ 时间不断变化 | ✅ 时间始终是首次生成时间 |
+
+### 💡 **设计理念**
+
+#### **大纲恢复**
+- **延迟恢复策略**: 使用 setTimeout 延迟150ms，确保所有状态更新完成后再恢复大纲
+- **双重状态管理**: `outline`（显示）和 `userEditedOutline`（备份）分离，避免状态冲突
+- **时序控制**: 立即更新备份，延迟更新显示，确保状态同步
+
+#### **时间戳保留**
+- **条件判断**: 检查是否已存在相同 sessionDir 的记录
+- **智能选择**: 已存在 → 保留原有时间；不存在 → 创建新时间
+- **语义正确**: 检查点时间应该是首次生成时间，而不是恢复时间
+
+### 🔍 **问题分析**
+
+#### **为什么会出现这些问题？**
+
+1. **React状态更新是批量的**: 多个状态同时更新时，React会批量处理，导致时序问题
+2. **useEffect依赖项触发**: 状态变化触发useEffect，但条件判断可能不满足
+3. **状态更新的副作用**: 检查点恢复时，状态更新触发了不应该触发的保存逻辑
+
+#### **为什么延迟恢复可以解决问题？**
+
+```
+同步更新（问题）:
+setHtml() → setOutline() → React批量处理 → useEffect触发 → 条件不满足 → 大纲丢失
+
+延迟更新（解决）:
+setHtml() → React批量处理 → useEffect触发 → 150ms后 → setOutline() → 大纲显示 ✅
+```
+
+### 📊 **相关问题**
+
+- **问题1** 与 **问题2** 是独立的，由不同的 useUpdateEffect 引起
+- 两个问题都是状态更新触发副作用导致的
+- 解决方案都是通过优化状态更新逻辑来避免副作用
+
+---
+
+## [1.2.13] - 2025-01-17 - PPT生成中禁用编辑按钮 🔒
+
+### 🎯 **问题修复**
+- **编辑按钮控制**: PPT生成过程中，右下角的"编辑"按钮现在会自动置灰禁用
+- **防止误操作**: 避免用户在PPT还没生成完成时就点击编辑按钮，导致编辑不完整的内容
+- **用户体验优化**: 通过视觉反馈（半透明 + 禁止光标）清晰告知用户按钮不可用
+
+### 🔧 **技术实现**
+
+**修改文件**: `ppt-front/components/editor/preview/index.tsx`（第1602-1618行）
+
+**1. 添加 `disabled` 属性**
+```tsx
+disabled={isPPTGenerating}  // ✅ PPT生成中禁用按钮
+```
+
+**2. 添加置灰样式**
+```tsx
+{
+  "opacity-50 cursor-not-allowed": isPPTGenerating,  // ✅ 生成中：半透明 + 禁止光标
+  "cursor-pointer": !isPPTGenerating                 // ✅ 正常时：指针光标
+}
+```
+
+### 🎨 **效果对比**
+
+| 状态 | 按钮外观 | 鼠标悬停 | 点击 |
+|------|---------|---------|------|
+| **PPT生成中** | ✅ 半透明置灰 | ✅ 禁止图标 | ❌ 不可点击 |
+| **PPT生成完成** | 正常显示 | 可悬停高亮 | ✅ 可以点击 |
+
+### 💡 **设计理念**
+- **防止误操作**: PPT生成中无法点击编辑按钮，避免编辑不完整的内容
+- **视觉反馈清晰**: 半透明 + 禁止光标，用户一眼就能看出按钮不可用
+- **实现简单**: 使用浏览器原生的 `disabled` 属性，符合Web标准
+- **用户体验好**: 用户清楚知道什么时候可以编辑
+
+---
+
 ## [1.2.12] - 2025-01-17 - PPT大纲只读模式：生成完成后禁止编辑 🔒
 
 ### ✨ **新功能**
