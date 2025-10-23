@@ -98,6 +98,29 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
   // ✅ 添加标志位：标记是否正在恢复检查点
   const isRestoringCheckpoint = useRef<boolean>(false);
 
+  // ✅ 重置PPT相关状态的函数，供AskAI组件调用（用于删除文件时重置）
+  const resetPPTState = useCallback(() => {
+    // 清理父组件的PPT相关状态
+    const initialOutline = htmlToOutline(defaultHTML);
+    setOutline(initialOutline);
+    setHtml(defaultHTML);
+    setSessionDir(undefined);
+    setPptStatus('idle');
+    setUserEditedOutline(initialOutline);
+    setPptHtml('');
+    setOutlineData([]);
+    setRawOutlineText('');
+    setOriginalOutlineJSON(null);
+    setPptStage('upload');
+    setPptProgress({ stage: '', progress: 0 });
+    setUploadedFile(null);
+    setCurrentSession(null);
+    setIsPPTGenerating(false);
+    setIsDownloading(false);
+    setSelectedElement(null);
+    setIsEditableModeEnabled(false);
+  }, [setHtml]);
+
   const handleReset = () => {
     if (isAnyGenerating) {  // ✅ 使用计算属性
       toast.warning("正在等待 AI 生成完成");
@@ -685,6 +708,7 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
                   triggerPPTGeneration={triggerPPTGeneration}
                   setUserEditedOutline={setUserEditedOutline}
                   resetRef={resetAskAI}
+                  onResetPPTState={resetPPTState}  // ✅ 传递重置PPT状态的函数
 
                   // PPT工作流状态props
                   pptStage={pptStage}

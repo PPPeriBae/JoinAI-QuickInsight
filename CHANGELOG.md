@@ -6,6 +6,239 @@
 
 ---
 
+## [1.2.21] - 2025-01-17 - 修复删除文件后状态残留问题 🐛
+
+### 🐛 **问题修复**
+
+#### **问题描述**
+
+用户完成一次完整的PPT生成流程后，点击文件名后面的叉号按钮删除文件，然后再次上传新文件时，出现以下问题：
+
+1. ❌ **对话框显示旧文件名**：例如 "为文件'旧文件.docx'生成PPT演示文稿"
+2. ❌ **大纲显示旧内容**：左侧大纲区域显示的是上一次生成的大纲
+3. ❌ **右侧iframe显示旧PPT**：预览区域显示的是上一次生成的PPT
+4. ❌ **点击生成按钮后，新大纲覆盖旧大纲**：导致用户困惑
+
+**用户期望**：
+- ✅ 删除文件后，应该像重置按钮一样重置整个页面
+- ✅ 界面完全清空，用户可以重新开始
+- ✅ 如果需要查看之前的内容，可以从检查点恢复
+
+#### **问题根源**
+
+**1. handleRemoveFile 的原实现不完整**
+
+<augment_code_snippet path="joinai-vibe-coding/ppt-front/components/editor/ask-ai/index.tsx" mode="EXCERPT">
+````tsx
+// 原实现（第298-307行）
+const handleRemoveFile = () => {
+  setUploadedFile(null);
+  setPptStage('upload');
+  setOutlineData([]);
+  setOriginalOutlineJSON(null);
+  setRawOutlineText('');
+  setPptHtml('');
+  setCurrentSession(null);
+  // ❌ 没有清空 prompt
+  // ❌ 没有清理父组件状态
+};
+````
+</augment_code_snippet>
+
+**问题**：
+- ✅ 清理了 AskAI 组件内部的部分状态
+- ❌ **没有清空 prompt**：导致对话框显示旧文件名
+- ❌ **没有清理 Editor 组件（父组件）的状态**：
+  - `outline`（大纲）
+  - `html`（右侧iframe显示的HTML）
+  - `sessionDir`（会话目录）
+  - `pptStatus`（PPT状态）
+  - `userEditedOutline`（用户编辑的大纲）
+
+**2. prompt 的自动生成逻辑**
+
+<augment_code_snippet path="joinai-vibe-coding/ppt-front/components/editor/ask-ai/index.tsx" mode="EXCERPT">
+````tsx
+// 第291行：文件上传时自动生成 prompt
+const handleFileUpload = (file: File) => {
+  setUploadedFile(file);
+  setPrompt(prev => prev || `为文件 "${file.name}" 生成PPT演示文稿`);  // ✅ 自动生成
+  setPptStage('upload');
+  toast.success(`文件 "${file.name}" 上传成功`);
+};
+````
+</augment_code_snippet>
+
+**逻辑**：
+- 如果 `prev` 为空，则自动生成新的 prompt
+- 如果 `prev` 不为空（用户已经输入了内容），则保留用户的输入
+
+**问题**：
+- 删除文件后，`prompt` 没有被清空
+- 再次上传新文件时，`prev` 不为空（仍然是旧文件名）
+- 导致不会生成新的 prompt
+
+**3. 状态分布导致的问题**
+
+| 状态 | 位置 | handleRemoveFile 是否清理 | 导致的问题 |
+|------|------|--------------------------|-----------|
+| `uploadedFile` | AskAI | ✅ 清理 | - |
+| `prompt` | AskAI | ❌ **未清理** | 对话框显示旧文件名 |
+| `outlineData` | AskAI | ✅ 清理 | - |
+| `pptHtml` | AskAI | ✅ 清理 | - |
+| `currentSession` | AskAI | ✅ 清理 | - |
+| **`outline`** | **Editor** | ❌ **未清理** | **大纲显示旧内容** |
+| **`html`** | **Editor** | ❌ **未清理** | **右侧iframe显示旧PPT** |
+| **`sessionDir`** | **Editor** | ❌ **未清理** | 可能影响后续操作 |
+| **`pptStatus`** | **Editor** | ❌ **未清理** | 可能影响状态判断 |
+| **`userEditedOutline`** | **Editor** | ❌ **未清理** | 可能影响大纲恢复 |
+
+#### **解决方案**
+
+**核心思路**：让 `handleRemoveFile` 和重置按钮一样，完整重置整个页面
+
+**实现步骤**：
+
+**1. 在 Editor 组件中添加 resetPPTState 函数**（`ppt-front/components/editor/index.tsx` 第101-122行）
+
+<augment_code_snippet path="joinai-vibe-coding/ppt-front/components/editor/index.tsx" mode="EXCERPT">
+````tsx
+// ✅ 重置PPT相关状态的函数，供AskAI组件调用（用于删除文件时重置）
+const resetPPTState = useCallback(() => {
+  // 清理父组件的PPT相关状态
+  const initialOutline = htmlToOutline(defaultHTML);
+  setOutline(initialOutline);
+  setHtml(defaultHTML);
+  setSessionDir(undefined);
+  setPptStatus('idle');
+  setUserEditedOutline(initialOutline);
+  setPptHtml('');
+  setOutlineData([]);
+  setRawOutlineText('');
+  setOriginalOutlineJSON(null);
+  setPptStage('upload');
+  setPptProgress({ stage: '', progress: 0 });
+  setUploadedFile(null);
+  setCurrentSession(null);
+  setIsPPTGenerating(false);
+  setIsDownloading(false);
+  setSelectedElement(null);
+  setIsEditableModeEnabled(false);
+}, [setHtml]);
+````
+</augment_code_snippet>
+
+**2. 通过 props 传递给 AskAI 组件**（`ppt-front/components/editor/index.tsx` 第711行）
+
+<augment_code_snippet path="joinai-vibe-coding/ppt-front/components/editor/index.tsx" mode="EXCERPT">
+````tsx
+<AskAI
+  // ... 其他props
+  onResetPPTState={resetPPTState}  // ✅ 传递重置PPT状态的函数
+/>
+````
+</augment_code_snippet>
+
+**3. 修改 handleRemoveFile 函数**（`ppt-front/components/editor/ask-ai/index.tsx` 第298-309行）
+
+<augment_code_snippet path="joinai-vibe-coding/ppt-front/components/editor/ask-ai/index.tsx" mode="EXCERPT">
+````tsx
+const handleRemoveFile = () => {
+  // ✅ 添加确认提示
+  if (!confirm('删除文件后将重置页面并清空所有内容，确定继续吗？')) {
+    return;
+  }
+
+  // ✅ 调用完整的重置逻辑
+  resetAll();  // 清理 AskAI 内部状态（包括 prompt）
+  onResetPPTState?.();  // 清理父组件状态（大纲、HTML、sessionDir等）
+
+  toast.info('文件已移除，页面已重置');
+};
+````
+</augment_code_snippet>
+
+#### **修改内容总结**
+
+**1. 添加确认提示**：
+- ✅ 使用 `confirm()` 弹出确认对话框
+- ✅ 提示文本："删除文件后将重置页面并清空所有内容，确定继续吗？"
+- ✅ 用户点击"取消"时，不执行删除操作
+
+**2. 调用完整的重置逻辑**：
+- ✅ `resetAll()`：清理 AskAI 内部状态
+  - 清空 `prompt`（解决对话框显示旧文件名的问题）
+  - 清空 `uploadedFile`
+  - 清空 `outlineData`、`pptHtml`、`currentSession` 等
+  - 重置 `hasAsked`、`previousPrompt`、`isThinking` 等对话状态
+- ✅ `onResetPPTState()`：清理父组件状态
+  - 重置 `outline` 为初始大纲（解决大纲显示旧内容的问题）
+  - 重置 `html` 为 `defaultHTML`（解决右侧iframe显示旧PPT的问题）
+  - 重置 `sessionDir`、`pptStatus`、`userEditedOutline` 等
+  - 重置 `pptStage`、`pptProgress` 等工作流状态
+  - 清空 `selectedElement`、`isEditableModeEnabled` 等编辑状态
+
+**3. 显示提示信息**：
+- ✅ 使用 `toast.info()` 显示 "文件已移除，页面已重置"
+
+#### **效果对比**
+
+| 场景 | 修改前 | 修改后 | 改进 |
+|------|--------|--------|------|
+| **删除文件** | ❌ 无确认提示 | ✅ **弹出确认对话框** | 防止误操作 |
+| **对话框显示** | ❌ 显示旧文件名 | ✅ **清空，等待新文件** | prompt 被清空 |
+| **大纲显示** | ❌ 显示旧大纲 | ✅ **重置为初始大纲** | outline 被重置 |
+| **右侧iframe** | ❌ 显示旧PPT | ✅ **重置为默认HTML** | html 被重置 |
+| **再次上传** | ❌ 新大纲覆盖旧大纲 | ✅ **从头开始，正常生成** | 所有状态已清空 |
+
+#### **设计理念**
+
+1. **用户体验优先**：删除文件后，界面完全清空，用户可以重新开始
+2. **防止误操作**：添加确认提示，避免用户误删文件
+3. **逻辑统一**：删除文件和重置按钮的行为一致
+4. **状态完整性**：确保所有相关状态都被清理，不留残留
+
+---
+
+### 📊 **修改统计**
+
+- **修改文件**: 3个
+  - `ppt-front/components/editor/index.tsx`（添加 `resetPPTState` 函数，共23行）
+  - `ppt-front/components/editor/ask-ai/index.tsx`（修改 `handleRemoveFile` 函数，添加类型定义，共14行）
+  - `CHANGELOG.md`（更新日志）
+- **新增代码**: 37行
+- **修改代码**: 10行
+- **风险等级**: 低（只修改删除文件逻辑，不影响其他功能）
+
+---
+
+### 🎯 **测试验证**
+
+需要测试以下场景：
+
+1. ✅ **删除文件时的确认提示**：
+   - 点击文件名后面的叉号按钮
+   - 应该弹出确认对话框："删除文件后将重置页面并清空所有内容，确定继续吗？"
+   - 点击"取消"，不执行删除操作
+   - 点击"确定"，执行删除并重置
+
+2. ✅ **删除文件后的状态重置**：
+   - 对话框的 prompt 应该被清空
+   - 左侧大纲应该重置为初始大纲
+   - 右侧iframe应该重置为默认HTML
+   - 所有PPT相关状态应该被清空
+
+3. ✅ **再次上传新文件**：
+   - 上传新文件后，prompt 应该自动生成为 "为文件'新文件名'生成PPT演示文稿"
+   - 点击生成按钮，应该正常生成新的大纲和PPT
+   - 不应该出现旧内容的残留
+
+4. ✅ **检查点恢复功能**：
+   - 删除文件后，历史记录应该保留
+   - 用户可以从检查点恢复之前的内容
+
+---
+
 ## [1.2.20] - 2025-01-17 - 优化大纲生成阶段的显示效果 🎨
 
 ### 🎨 **用户体验优化**

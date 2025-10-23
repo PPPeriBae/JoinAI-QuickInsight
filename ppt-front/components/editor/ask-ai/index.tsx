@@ -162,6 +162,7 @@ export function AskAI({
   triggerPPTGeneration = false,
   setUserEditedOutline,
   resetRef,
+  onResetPPTState,  // ✅ 新增：重置PPT状态的回调函数
 
   // PPT工作流状态props
   pptStage,
@@ -209,6 +210,7 @@ export function AskAI({
   triggerPPTGeneration?: boolean;
   setUserEditedOutline?: (outline: TreeNode[]) => void;
   resetRef?: React.RefObject<() => void>;
+  onResetPPTState?: () => void;  // ✅ 新增：重置PPT状态的回调函数类型
 
   // PPT工作流状态props类型
   pptStage: 'upload' | 'outline' | 'editing' | 'generating' | 'preview';
@@ -300,14 +302,16 @@ export function AskAI({
   };
   
   const handleRemoveFile = () => {
-    setUploadedFile(null);
-    // 如果移除的是当前使用的文件，重置所有相关状态
-    setPptStage('upload');
-    setOutlineData([]);
-    setOriginalOutlineJSON(null);
-    setRawOutlineText('');
-    setPptHtml('');
-    setCurrentSession(null);
+    // ✅ 添加确认提示
+    if (!confirm('删除文件后将重置页面并清空所有内容，确定继续吗？')) {
+      return;
+    }
+
+    // ✅ 调用完整的重置逻辑
+    resetAll();  // 清理 AskAI 内部状态（包括 prompt）
+    onResetPPTState?.();  // 清理父组件状态（大纲、HTML、sessionDir等）
+
+    toast.info('文件已移除，页面已重置');
   };
 
 const generateOutlineFromFile = async () => {
