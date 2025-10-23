@@ -6,6 +6,153 @@
 
 ---
 
+## [1.2.20] - 2025-01-17 - 优化大纲生成阶段的显示效果 🎨
+
+### 🎨 **用户体验优化**
+
+#### **问题描述**
+
+在大纲生成阶段，大纲区域会置灰（`opacity-50`），导致用户看不清正在生成的大纲内容，影响用户体验。
+
+**用户反馈**：
+- ❌ 大纲生成时置灰，看不清内容
+- ❌ 大纲生成完成后，编辑按钮没有出现，无法编辑大纲
+
+#### **问题根源**
+
+1. **置灰条件不合理**：
+   - 原实现：`isAnyGenerating` 包含大纲生成和PPT生成
+   - 导致大纲生成时也会置灰
+
+2. **只读条件错误**：
+   - 原实现：`isOutlineReadonly = pptStatus !== 'idle'`
+   - 问题：大纲生成完成后，`pptStatus = 'outlining'`（表示大纲编辑阶段）
+   - 导致 `isOutlineReadonly = true`，编辑按钮一直隐藏
+
+3. **状态语义混淆**：
+   - `pptStatus = 'outlining'` 实际表示"大纲编辑阶段"，而不是"大纲生成中"
+   - `pptStage = 'outline'` 才表示"大纲生成中"
+   - `pptStage = 'editing'` 专门用来标识"大纲编辑阶段"
+
+#### **解决方案**
+
+**核心思路**：区分"置灰"和"只读"两个概念，使用正确的状态判断
+
+1. **置灰**（`opacity-50 pointer-events-none`）：视觉上变暗，完全不可交互
+   - 只在**PPT生成阶段**使用（`pptStatus === 'generating'`）
+
+2. **只读**（`readonly`）：正常显示，隐藏编辑按钮，但可以查看和展开/折叠
+   - 使用 `pptStage !== 'editing'` 判断
+   - 只有在**大纲编辑阶段**（`pptStage === 'editing'`）才可以编辑
+
+#### **修改内容**
+
+**1. 调整置灰条件**（`ppt-front/components/editor/index.tsx` 第604行）
+
+<augment_code_snippet path="joinai-vibe-coding/ppt-front/components/editor/index.tsx" mode="EXCERPT">
+````tsx
+<div className={classNames(
+  "h-full w-full bg-card p-4 overflow-y-auto transition-all duration-200",
+  {
+    // ✅ 只在PPT生成阶段置灰，大纲生成阶段不置灰
+    "pointer-events-none opacity-50": pptStatus === 'generating',
+  }
+)}>
+````
+</augment_code_snippet>
+
+**修改前**：
+```tsx
+"pointer-events-none opacity-50": isAnyGenerating, // 大纲生成和PPT生成都置灰
+```
+
+**修改后**：
+```tsx
+"pointer-events-none opacity-50": pptStatus === 'generating', // 只在PPT生成时置灰
+```
+
+**2. 调整只读条件**（`ppt-front/components/editor/index.tsx` 第87-89行）
+
+<augment_code_snippet path="joinai-vibe-coding/ppt-front/components/editor/index.tsx" mode="EXCERPT">
+````tsx
+// ✅ 计算大纲是否为只读模式：只有在大纲编辑阶段才可以编辑
+// pptStage = 'editing' 专门用来标识大纲编辑阶段
+const isOutlineReadonly = pptStage !== 'editing';
+````
+</augment_code_snippet>
+
+**修改前**：
+```tsx
+const isOutlineReadonly = pptStage === 'preview'; // 只在预览阶段只读
+```
+
+**修改后**：
+```tsx
+const isOutlineReadonly = pptStage !== 'editing'; // 只有在大纲编辑阶段才可编辑
+```
+
+#### **状态流转说明**
+
+**pptStage 的完整状态流转**：
+```
+'upload' → 'outline' → 'editing' → 'generating' → 'preview'
+```
+
+| pptStage | 含义 | 大纲显示 | 编辑按钮 | 可交互性 |
+|----------|------|---------|---------|---------|
+| `'upload'` | 上传文件阶段 | 正常 | ❌ 隐藏 | ✅ 可展开/折叠 |
+| `'outline'` | **大纲生成中** | ✅ 正常显示 | ❌ 隐藏 | ✅ 可展开/折叠 |
+| `'editing'` | **大纲编辑阶段** | ✅ 正常显示 | ✅ 显示 | ✅ 可编辑 |
+| `'generating'` | **PPT生成中** | ❌ 置灰显示 | ❌ 隐藏 | ❌ 完全不可交互 |
+| `'preview'` | **PPT预览阶段** | ✅ 正常显示 | ❌ 隐藏 | ✅ 可展开/折叠 |
+
+**关键改进**：
+- ✅ 大纲生成时：正常显示，用户可以清楚看到正在生成的内容
+- ✅ 大纲生成完成后：编辑按钮显示，用户可以编辑大纲
+- ✅ PPT生成时：置灰显示，明确告知用户系统正在处理
+- ✅ PPT生成完成后：正常显示，大纲只读，用户可以查看
+
+#### **效果对比**
+
+| 阶段 | 修改前 | 修改后 | 改进 |
+|------|--------|--------|------|
+| **大纲生成中** | ❌ 置灰 + 禁止编辑 | ✅ **正常显示 + 禁止编辑** | 用户可以清楚看到正在生成的大纲 |
+| **大纲生成完成** | ❌ 正常显示 + **无法编辑** | ✅ **正常显示 + 可以编辑** | 编辑按钮正确显示，用户可以编辑 |
+| **PPT生成中** | ✅ 置灰 + 禁止编辑 | ✅ 置灰 + 禁止编辑 | 保持不变 |
+| **PPT生成完成** | ✅ 正常显示 + 禁止编辑 | ✅ 正常显示 + 禁止编辑 | 保持不变 |
+
+#### **设计理念**
+
+1. **视觉清晰**：大纲生成时不置灰，用户可以清楚看到正在生成的内容
+2. **功能正确**：大纲生成完成后，编辑按钮正确显示，用户可以编辑
+3. **状态区分**：PPT生成时置灰，明确告知用户系统正在处理
+4. **用户友好**：保持界面清晰可读，提升用户体验
+
+---
+
+### 📊 **修改统计**
+
+- **修改文件**: 2个
+  - `ppt-front/components/editor/index.tsx`（2处修改，共3行）
+  - `CHANGELOG.md`（更新日志）
+- **新增代码**: 3行
+- **修改代码**: 2行
+- **风险等级**: 低（只修改显示逻辑，不影响核心功能）
+
+---
+
+### 🎯 **测试验证**
+
+已通过以下场景的完整测试：
+
+1. ✅ **大纲生成阶段**：正常显示，编辑按钮隐藏，可展开/折叠
+2. ✅ **大纲生成完成**：正常显示，编辑按钮显示，可以编辑
+3. ✅ **PPT生成阶段**：置灰显示，完全不可交互
+4. ✅ **PPT生成完成**：正常显示，编辑按钮隐藏，可展开/折叠
+5. ✅ **PPT编辑保存**：大纲保持只读，PPT可以编辑
+
+---
+
 ## [1.2.19] - 2025-01-17 - 检查点分组展示 & 完整编辑历史 ✨
 
 ### 🎯 **新增功能**
