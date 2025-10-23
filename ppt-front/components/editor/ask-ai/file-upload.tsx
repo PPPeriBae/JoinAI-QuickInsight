@@ -36,10 +36,10 @@ export function FileUpload({ mode, disabled = false, onFileUpload }: FileUploadP
     // 支持的文件类型 (根据后端文档调整)
     const supportedTypes = [
       'text/plain',
-      'text/markdown',
+      // 'text/markdown',
       'application/pdf',
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document', // docx
-      'application/msword', // doc
+      // 'application/msword', // doc
       // 'application/vnd.openxmlformats-officedocument.presentationml.presentation' // README中未明确提及PPTX作为输入
     ];
 
@@ -49,13 +49,14 @@ export function FileUpload({ mode, disabled = false, onFileUpload }: FileUploadP
     const isSupported = 
       supportedTypes.includes(file.type) || 
       (fileExtension === 'docx' && file.type === 'application/zip') || // 有些浏览器将docx识别为zip
-      (fileExtension === 'doc' && (file.type === 'application/zip' || file.type === '')) || // 兼容性处理
-      fileExtension === 'txt' ||
-      fileExtension === 'md' ||
-      fileExtension === 'markdown';
+      fileExtension === 'txt';
+      // (fileExtension === 'doc' && (file.type === 'application/zip' || file.type === '')) || // 兼容性处理
+      // fileExtension === 'txt' ||
+      // fileExtension === 'md' ||
+      // fileExtension === 'markdown';
 
     if (!isSupported) {
-      toast.error("暂不支持该文件类型，请上传 PDF、DOCX、DOC、TXT、MD 文件");
+      toast.error("暂不支持该文件类型，请上传 PDF、DOCX、TXT 文件");
       // 清空文件输入，以便用户可以重新选择同一个文件
       if (fileInputRef.current) fileInputRef.current.value = '';
       return;
@@ -94,7 +95,7 @@ export function FileUpload({ mode, disabled = false, onFileUpload }: FileUploadP
           className="bg-popover text-xs text-popover-foreground py-1 px-2 rounded-md -translate-y-0.5"
         >
           {isPPTMode 
-            ? "支持 PDF, DOC, TXT(最大30MB)" 
+            ? "支持 PDF, DOCX, TXT(最大30MB)" 
             : "仅在 PPT 模式下可用"
           }
           {/* {isPPTMode 
@@ -109,7 +110,7 @@ export function FileUpload({ mode, disabled = false, onFileUpload }: FileUploadP
         type="file"
         className="hidden"
         // --- UPDATED ACCEPT ATTRIBUTE ---
-        accept=".pdf,.docx,.doc,.txt,.md,.markdown"
+        accept=".pdf,.docx,.txt"
         onChange={handleFileChange}
         disabled={isDisabled}
       />

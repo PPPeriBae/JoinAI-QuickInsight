@@ -288,7 +288,13 @@ export function AskAI({
   // 处理文件上传
   const handleFileUpload = (file: File) => {
     setUploadedFile(file); // Store the raw File object directly
-    setPrompt(prev => prev || `为文件 "${file.name}" 生成PPT演示文稿`);
+    // 如果当前 prompt 是之前自动生成的文件提示，则更新；否则保留用户自定义的内容
+    setPrompt((prev: string) => {
+      if (!prev || prev.match(/^为文件 ".*" 生成PPT演示文稿$/)) {
+        return `为文件 "${file.name}" 生成PPT演示文稿`;
+      }
+      return prev;
+    });
     setPptStage('upload');
     toast.success(`文件 "${file.name}" 上传成功`);
   };
