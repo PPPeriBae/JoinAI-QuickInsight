@@ -112,7 +112,7 @@ def get_provider_config(model_value: str = "DeepSeek-V3") -> dict:
         "DeepSeek-V3": {
             "name": "DeepSeek V3",
             "provider": "local",
-            "base_url": "http://10.252.122.15:30105/openapi/flames/api/v1/openai/chat",# os.getenv("DEEPSEEK_V3_BASE_URL", ""),
+            "base_url": "http://10.246.162.200:9062/openapi/flames/api/v1/openai/chat",# os.getenv("DEEPSEEK_V3_BASE_URL", ""),
             "api_key": "BD907C40E98C417EACF1",
             "api_secret": "57AEDFBEBBE94F679BDD0243A638BB67",
             "model_id": "c1eab462-b433-4dcf-87eb-83fea974743b",
@@ -120,7 +120,7 @@ def get_provider_config(model_value: str = "DeepSeek-V3") -> dict:
         "DeepSeek-R1": {
             "name": "DeepSeek R1",
             "provider": "local",
-            "base_url": "http://10.252.122.15:30105/openapi/flames/api/v1/openai/chat",
+            "base_url": "http://10.246.162.200:9062/openapi/flames/api/v1/openai/chat",
             "api_key": "BD907C40E98C417EACF1",
             "api_secret": "57AEDFBEBBE94F679BDD0243A638BB67",
             "model_id":"eafbff3b-b65d-4909-bab9-59f3dee1102e",
@@ -128,7 +128,7 @@ def get_provider_config(model_value: str = "DeepSeek-V3") -> dict:
         "qwen3_coder": {
             "name": "Qwen3 Coder",
             "provider": "local",
-            "base_url": "http://10.252.122.15:30105/openapi/flames/api/v1/openai/chat",
+            "base_url": "http://10.246.162.200:9062/openapi/flames/api/v1/openai/chat",
             "api_key": "545813E08FD8419E87AC",
             "api_secret": "17702C85E1AD4124A96365ED43DC5501",
             "model_id":"95fbc1f8-fc4a-44ec-a591-3a2149de8942",
@@ -136,7 +136,7 @@ def get_provider_config(model_value: str = "DeepSeek-V3") -> dict:
         "Qwen3-235B_sort1": {
             "name": "Qwen3 235B",
             "provider": "local",
-            "base_url": "http://10.252.122.15:30105/openapi/flames/api/v1/openai/chat",
+            "base_url": "http://10.246.162.200:9062/openapi/flames/api/v1/openai/chat",
             "api_key": "545813E08FD8419E87AC",
             "api_secret": "17702C85E1AD4124A96365ED43DC5501",
             "model_id":"fbd95b0d-a225-4228-955b-abb58140091b",
