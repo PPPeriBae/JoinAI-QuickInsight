@@ -496,16 +496,16 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
         }
       }
 
-      const promptText = type === 'generate'
-        ? `PPT生成-${fileName}`
-        : `手动编辑-${fileName}`;
+      const promptText =
+        type === 'generate' ? `PPT生成-${fileName}` :
+        `手动编辑-${fileName}`;
 
       // ✅ 生成唯一的 sessionDir
       // 生成：使用原始 sessionDir
       // 编辑：使用 sessionDir_edit_timestamp
-      const uniqueSessionDir = type === 'generate'
-        ? sessionDir
-        : `${sessionDir}_edit_${Date.now()}`;
+      const uniqueSessionDir =
+        type === 'generate' ? sessionDir :
+        `${sessionDir}_edit_${Date.now()}`;
 
       // ✅ 查找是否已存在相同 uniqueSessionDir 的记录
       const existingIndex = currentHistory.findIndex(item => item.sessionDir === uniqueSessionDir);
@@ -522,7 +522,7 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
       };
 
       if (existingIndex !== -1) {
-        // 如果已存在，覆盖更新（理论上编辑记录不会重复，因为有时间戳）
+        // 如果已存在，覆盖更新
         currentHistory[existingIndex] = historyItem;
       } else {
         // 如果不存在，新增记录
@@ -533,7 +533,7 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
     });
 
     toast.success(type === 'generate' ? '已保存到历史记录' : 'PPT编辑已保存到历史记录');
-  }, [sessionDir, html, mode, outline, extractTitleFromHtml]); // ✅ 移除 htmlHistory
+  }, [sessionDir, html, mode, outline, extractTitleFromHtml]);
 
   // 统一的历史记录保存逻辑 - 当PPT状态变为done时保存
   useUpdateEffect(() => {

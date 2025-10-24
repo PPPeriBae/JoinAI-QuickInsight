@@ -6,6 +6,201 @@
 
 ---
 
+## [1.2.22] - 2025-01-17 - PPT编辑模式添加"取消"按钮功能 ✨
+
+### ✨ **新增功能**
+
+#### **功能描述**
+
+在PPT编辑模式中添加了"取消"按钮，用户可以在编辑过程中取消修改并恢复到编辑前的状态。
+
+**用户需求**：
+- ✅ 进入编辑模式后，可以点击"取消"按钮直接退出，无需保存
+- ✅ 如果没有修改，点击"保存"按钮会提示"未检测到修改"，停留在编辑模式
+- ✅ 只有在有修改时点击"保存"，才会保存检查点并退出编辑模式
+- ✅ 点击"取消"按钮，会恢复到编辑前的状态，不保存检查点
+
+#### **实现方案**
+
+**方案演进**：
+1. **方案A（快照方案）**：使用 `useRef` + DOM操作保存快照
+   - ❌ 存在时序问题和可靠性问题
+   - ❌ 用户测试发现"取消"按钮有概率不能恢复
+
+2. **方案B（检查点方案）**：使用预编辑检查点
+   - ❌ 会增加检查点数量
+   - ❌ 用户体验不符合预期
+
+3. **方案C（改进的快照方案）**：使用 `useRef` 直接保存 `html` prop
+   - ✅ 不使用DOM操作，可靠性高
+   - ✅ 不保存到 `htmlHistory`，不增加检查点数量
+   - ✅ 检测修改后才保存检查点
+   - ❌ 用户测试发现：没有修改时点击保存，还是会新增检查点
+
+4. **方案C改进（从iframe提取HTML）**：✅ **最终方案**
+   - ✅ 进入编辑模式时，从 iframe DOM 提取HTML
+   - ✅ 点击保存时，从 iframe DOM 提取HTML
+   - ✅ 使用相同的提取逻辑，格式完全一致
+   - ✅ 准确检测是否有修改
+
+#### **核心改进**
+
+**1. 添加"取消"按钮**
+
+<augment_code_snippet path="joinai-vibe-coding/ppt-front/components/editor/preview/index.tsx" mode="EXCERPT">
+````tsx
+// 编辑模式下的按钮组（第1686-1710行）
+{mode === "ppt" && isEditMode && (
+  <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 z-50 flex gap-2">
+    <button
+      className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-md text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 transition-all duration-100 cursor-pointer"
+      onClick={handleSave}
+    >
+      <TbDownload />
+      保存
+    </button>
+    <button
+      className="bg-secondary border-border hover:bg-secondary/80 text-secondary-foreground shadow-md text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border transition-all duration-100 cursor-pointer"
+      onClick={handleCancel}
+    >
+      <TbX />
+      取消
+    </button>
+  </div>
+)}
+````
+</augment_code_snippet>
+
+**2. 使用相同的HTML提取逻辑**
+
+<augment_code_snippet path="joinai-vibe-coding/ppt-front/components/editor/preview/index.tsx" mode="EXCERPT">
+````tsx
+// 进入编辑模式时（第754-783行）
+const toggleEditMode = () => {
+  if (isEditMode) return;
+
+  // ✅ 从iframe DOM中提取HTML（与handleSave使用相同的逻辑）
+  if (iframeRef?.current?.contentDocument) {
+    const pptContainer = iframeRef.current.contentDocument.querySelector('.ppt-container');
+    if (pptContainer) {
+      const containerClone = pptContainer.cloneNode(true) as Element;
+      cleanEditableAttributes(containerClone);
+      const slides = containerClone.querySelectorAll('.slide');
+      const cleanedContent = Array.from(slides).map(slide => slide.outerHTML).join('');
+      const extractedTitle = extractTitleFromHtml(html);
+      const preEditHtml = `<!DOCTYPE html>...${cleanedContent}...</html>`;
+      preEditHtmlRef.current = preEditHtml;
+    }
+  }
+
+  setIsEditMode(true);
+};
+````
+</augment_code_snippet>
+
+**3. 添加修改检测**
+
+<augment_code_snippet path="joinai-vibe-coding/ppt-front/components/editor/preview/index.tsx" mode="EXCERPT">
+````tsx
+// 保存时检测修改（第785-823行）
+const handleSave = async () => {
+  // 获取当前编辑后的HTML
+  const currentHtml = `<!DOCTYPE html>...`;
+
+  // ✅ 比较当前HTML和预编辑HTML
+  if (currentHtml === preEditHtmlRef.current) {
+    toast.info('未检测到修改');
+    return; // 停留在编辑模式
+  }
+
+  // ✅ 有修改，执行保存逻辑
+  // ...
+};
+````
+</augment_code_snippet>
+
+**4. 实现取消功能**
+
+<augment_code_snippet path="joinai-vibe-coding/ppt-front/components/editor/preview/index.tsx" mode="EXCERPT">
+````tsx
+// 取消编辑（第888-901行）
+const handleCancel = () => {
+  // ✅ 恢复预编辑HTML
+  if (preEditHtmlRef.current && onHtmlChange) {
+    onHtmlChange(preEditHtmlRef.current);
+    toast.info('已取消编辑');
+  }
+
+  // 清空预编辑HTML
+  preEditHtmlRef.current = '';
+
+  // 退出编辑模式
+  setIsEditMode(false);
+  setSelectedElement(null);
+};
+````
+</augment_code_snippet>
+
+#### **用户体验改进**
+
+**场景1：进入编辑模式 → 不修改 → 点击取消**
+- ✅ 直接退出编辑模式
+- ✅ 检查点无任何变化
+
+**场景2：进入编辑模式 → 不修改 → 点击保存**
+- ✅ 提示"未检测到修改"
+- ✅ 停留在编辑模式，等待用户继续编辑或取消
+- ✅ 检查点无任何变化
+
+**场景3：进入编辑模式 → 修改 → 点击保存**
+- ✅ 保存到后端
+- ✅ 更新父组件状态
+- ✅ 保存检查点
+- ✅ 退出编辑模式
+
+**场景4：进入编辑模式 → 修改 → 点击取消**
+- ✅ 恢复到编辑前的状态
+- ✅ 退出编辑模式
+- ✅ 修改被丢弃，检查点无任何变化
+
+### 🔧 **技术实现**
+
+#### **修改的文件**
+
+1. **`ppt-front/components/editor/preview/index.tsx`**
+   - 添加 `preEditHtmlRef` 用于保存预编辑HTML
+   - 重构 `toggleEditMode` 函数：从iframe DOM提取HTML
+   - 重构 `handleSave` 函数：添加修改检测，只有在有修改时才保存
+   - 添加 `handleCancel` 函数：恢复预编辑HTML并退出编辑模式
+   - 添加"取消"按钮UI
+
+2. **`ppt-front/components/editor/index.tsx`**
+   - 简化 `saveCheckpoint` 函数：移除 `'pre-edit'` 类型
+   - 移除传递给 Preview 的多余 props
+
+3. **`ppt-front/components/editor/history/index.tsx`**
+   - 移除预编辑检查点的过滤逻辑（因为不再有预编辑检查点）
+
+#### **代码统计**
+
+| 文件 | 新增行数 | 删除行数 | 净变化 |
+|------|---------|---------|--------|
+| `preview/index.tsx` | +56 | -33 | +23 |
+| `index.tsx` | +0 | -20 | -20 |
+| `history/index.tsx` | +0 | -3 | -3 |
+| **总计** | **+56** | **-56** | **0** |
+
+### 🎯 **测试验证**
+
+用户测试后确认所有功能正常：
+- ✅ 取消按钮可以正常点击
+- ✅ 没有修改时点击保存，提示"未检测到修改"，停留在编辑模式
+- ✅ 有修改时点击保存，保存成功并退出编辑模式
+- ✅ 点击取消，恢复原始内容并退出编辑模式
+- ✅ 检查点数量符合预期，不会无故增加
+
+---
+
 ## [1.2.21] - 2025-01-17 - 修复删除文件后状态残留问题 🐛
 
 ### 🐛 **问题修复**

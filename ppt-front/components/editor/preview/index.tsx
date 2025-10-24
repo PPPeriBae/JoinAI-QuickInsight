@@ -3,7 +3,7 @@ import { useUpdateEffect } from "react-use";
 import { useMemo, useState, useRef, useEffect } from "react";
 import classNames from "classnames";
 import { toast } from "sonner";
-import { TbReload, TbEdit, TbEye, TbPointer, TbKeyboard, TbBold, TbItalic, TbUnderline, TbPalette, TbDownload } from "react-icons/tb";
+import { TbReload, TbEdit, TbEye, TbPointer, TbKeyboard, TbBold, TbItalic, TbUnderline, TbPalette, TbDownload, TbX } from "react-icons/tb";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { htmlTagToText } from "@/lib/html-tag-to-text";
 import { createPPTApiClient } from "@/lib/ppt-api";
@@ -556,6 +556,8 @@ export const Preview = ({
   // PPT助手按页标记机制（仅用于编辑保存）
   const currentSlideIndex = useRef<number>(-1);
   const isSlideRestore = useRef(false);
+  // ✅ 保存进入编辑模式前的原始HTML，用于取消编辑时恢复
+  const preEditHtmlRef = useRef<string>('');
 
   // 下载PPT
   const downloadPPT = async () => {
@@ -748,62 +750,20 @@ export const Preview = ({
     });
   };
 
-  const toggleEditMode = async () => {
-    const newEditMode = !isEditMode;
-    setIsEditMode(newEditMode);
-    if (!newEditMode) {
-      // 多重备用方案保存页面索引
-      let slideIndex = -1;
+  // ✅ 进入编辑模式
+  const toggleEditMode = () => {
+    if (isEditMode) return; // 如果已经在编辑模式，不做任何操作
 
-      console.log('🔍 编辑保存 - 开始保存页面索引:', {
-        selectedElement: !!selectedElement,
-        selectedElementTag: selectedElement?.tagName,
-        selectedElementClass: selectedElement?.className
-      });
-
-      // 方案1：基于selectedElement
-      if (selectedElement) {
-        slideIndex = getSlideIndexByElement(selectedElement);
-        console.log('🔍 方案1 - selectedElement索引:', slideIndex);
-      }
-
-      // 方案2：基于当前视口中心（备用）
-      if (slideIndex === -1) {
-        slideIndex = getCurrentSlideIndex();
-        console.log('🔍 方案2 - 视口中心索引:', slideIndex);
-      }
-
-      // 方案3：至少保存为0（最后备用）
-      if (slideIndex === -1) {
-        slideIndex = 0;
-        console.log('🔍 方案3 - 使用默认索引: 0');
-      }
-
-      currentSlideIndex.current = slideIndex;
-      isSlideRestore.current = true;
-
-      console.log('🔍 编辑保存 - 最终保存的页面索引:', slideIndex);
-
-      // 保存时调用 modify_html 接口
-      if (sessionDir && iframeRef?.current?.contentDocument) {
-        try {
-          // 获取PPT容器内容
-          const pptContainer = iframeRef.current.contentDocument.querySelector('.ppt-container');
-
-          if (pptContainer) {
-            // 创建副本并清理编辑相关属性
-            const containerClone = pptContainer.cloneNode(true) as Element;
-            cleanEditableAttributes(containerClone);
-
-            // 精确提取slide元素，避免包含其他内容
-            const slides = containerClone.querySelectorAll('.slide');
-            const cleanedContent = Array.from(slides).map(slide => slide.outerHTML).join('');
-
-            // 从原始HTML中提取title
-            const extractedTitle = extractTitleFromHtml(html);
-
-            // 重建原始HTML结构
-            const originalHtml = `<!DOCTYPE html>
+    // ✅ 从iframe DOM中提取HTML（与handleSave使用相同的逻辑）
+    if (iframeRef?.current?.contentDocument) {
+      const pptContainer = iframeRef.current.contentDocument.querySelector('.ppt-container');
+      if (pptContainer) {
+        const containerClone = pptContainer.cloneNode(true) as Element;
+        cleanEditableAttributes(containerClone);
+        const slides = containerClone.querySelectorAll('.slide');
+        const cleanedContent = Array.from(slides).map(slide => slide.outerHTML).join('');
+        const extractedTitle = extractTitleFromHtml(html);
+        const preEditHtml = `<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
@@ -815,56 +775,129 @@ export const Preview = ({
   ${cleanedContent}
 </body>
 </html>`;
-
-            const apiClient = createPPTApiClient();
-            await apiClient.modifyHTML(sessionDir, originalHtml);
-            toast.success('PPT内容已保存');
-          }
-        } catch (error: any) {
-          console.error('保存PPT内容失败:', error);
-          toast.error(`保存失败: ${error.message}`);
-        }
+        preEditHtmlRef.current = preEditHtml;
       }
-
-      // 保持原有的回调逻辑 - 也需要重建原始结构
-      if (onHtmlChange && iframeRef?.current?.contentDocument) {
-        const pptContainer = iframeRef.current.contentDocument.querySelector('.ppt-container');
-
-        if (pptContainer) {
-          const containerClone = pptContainer.cloneNode(true) as Element;
-          cleanEditableAttributes(containerClone);
-
-          // 精确提取slide元素，避免包含其他内容
-          const slides = containerClone.querySelectorAll('.slide');
-          const cleanedContent = Array.from(slides).map(slide => slide.outerHTML).join('');
-
-          // 从原始HTML中提取title
-          const extractedTitle = extractTitleFromHtml(html);
-
-          // 重建原始HTML结构
-          const originalHtml = `<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${extractedTitle}</title>
-  <link rel="stylesheet" type="text/css" href="style.css">
-</head>
-<body>
-  ${cleanedContent}
-</body>
-</html>`;
-
-          onHtmlChange(originalHtml);
-
-          // ✅ 保存编辑后的检查点，传递 originalHtml
-          if (saveCheckpoint) {
-            saveCheckpoint('edit', originalHtml);
-          }
-        }
-      }
-      setSelectedElement(null);
     }
+
+    setIsEditMode(true);
+  };
+
+  // ✅ 保存编辑并退出编辑模式
+  const handleSave = async () => {
+    // ✅ 检测是否有修改
+    if (!iframeRef?.current?.contentDocument) {
+      toast.error('无法获取PPT内容');
+      return;
+    }
+
+    const pptContainer = iframeRef.current.contentDocument.querySelector('.ppt-container');
+    if (!pptContainer) {
+      toast.error('无法获取PPT内容');
+      return;
+    }
+
+    // 获取当前编辑后的HTML
+    const containerClone = pptContainer.cloneNode(true) as Element;
+    cleanEditableAttributes(containerClone);
+    const slides = containerClone.querySelectorAll('.slide');
+    const cleanedContent = Array.from(slides).map(slide => slide.outerHTML).join('');
+    const extractedTitle = extractTitleFromHtml(html);
+    const currentHtml = `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${extractedTitle}</title>
+  <link rel="stylesheet" type="text/css" href="style.css">
+</head>
+<body>
+  ${cleanedContent}
+</body>
+</html>`;
+
+    // ✅ 比较当前HTML和预编辑HTML
+    if (currentHtml === preEditHtmlRef.current) {
+      toast.info('未检测到修改');
+      return; // 停留在编辑模式
+    }
+
+    // ✅ 有修改，执行保存逻辑
+    // 多重备用方案保存页面索引
+    let slideIndex = -1;
+
+    console.log('🔍 编辑保存 - 开始保存页面索引:', {
+      selectedElement: !!selectedElement,
+      selectedElementTag: selectedElement?.tagName,
+      selectedElementClass: selectedElement?.className
+    });
+
+    // 方案1：基于selectedElement
+    if (selectedElement) {
+      slideIndex = getSlideIndexByElement(selectedElement);
+      console.log('🔍 方案1 - selectedElement索引:', slideIndex);
+    }
+
+    // 方案2：基于当前视口中心（备用）
+    if (slideIndex === -1) {
+      slideIndex = getCurrentSlideIndex();
+      console.log('🔍 方案2 - 视口中心索引:', slideIndex);
+    }
+
+    // 方案3：至少保存为0（最后备用）
+    if (slideIndex === -1) {
+      slideIndex = 0;
+      console.log('🔍 方案3 - 使用默认索引: 0');
+    }
+
+    currentSlideIndex.current = slideIndex;
+    isSlideRestore.current = true;
+
+    console.log('🔍 编辑保存 - 最终保存的页面索引:', slideIndex);
+
+    // 保存时调用 modify_html 接口（使用已经生成的 currentHtml）
+    if (sessionDir) {
+      try {
+        const apiClient = createPPTApiClient();
+        await apiClient.modifyHTML(sessionDir, currentHtml);
+        toast.success('PPT内容已保存');
+      } catch (error: any) {
+        console.error('保存PPT内容失败:', error);
+        toast.error(`保存失败: ${error.message}`);
+        return; // 保存失败，停留在编辑模式
+      }
+    }
+
+    // 保持原有的回调逻辑（使用已经生成的 currentHtml）
+    if (onHtmlChange) {
+      onHtmlChange(currentHtml);
+
+      // ✅ 保存编辑后的检查点，传递 currentHtml
+      if (saveCheckpoint) {
+        saveCheckpoint('edit', currentHtml);
+      }
+    }
+
+    // ✅ 清空预编辑HTML
+    preEditHtmlRef.current = '';
+
+    setIsEditMode(false);
+    setSelectedElement(null);
+  };
+
+  // ✅ 取消编辑并退出编辑模式
+  const handleCancel = () => {
+    // ✅ 恢复预编辑HTML
+    if (preEditHtmlRef.current && onHtmlChange) {
+      onHtmlChange(preEditHtmlRef.current);
+      toast.info('已取消编辑');
+    }
+
+    // 清空预编辑HTML
+    preEditHtmlRef.current = '';
+
+    // 退出编辑模式
+    setIsEditMode(false);
+    setSelectedElement(null);
   };
 
   const setupEditMode = () => {
@@ -1599,24 +1632,58 @@ export const Preview = ({
 
       {mode === "ppt" && (
         <div className="absolute bottom-3 lg:bottom-5 right-3 lg:right-5 flex gap-2 z-20">
-          <button
-            className={classNames(
-              "shadow-md text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border transition-all duration-100",
-              {
-                "bg-blue-600 border-blue-500 hover:bg-blue-700 text-white": isEditMode,
-                "bg-card border-border hover:brightness-150 text-card-foreground": !isEditMode,
-                // ✅ PPT生成中置灰禁用
-                "opacity-50 cursor-not-allowed": isPPTGenerating,
-                "cursor-pointer": !isPPTGenerating
-              }
-            )}
-            onClick={toggleEditMode}
-            disabled={isPPTGenerating}  // ✅ PPT生成中禁用按钮
-          >
-            {isEditMode ? <TbEye /> : <TbEdit />}
-            {isEditMode ? "保存" : "编辑"}
-          </button>
-          {isEditMode && (<button className="bg-secondary shadow-md text-secondary-foreground text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border border-border hover:bg-secondary/80 transition-all duration-100 cursor-pointer" onClick={() => setShowShortcuts(!showShortcuts)} title="显示快捷键"><TbKeyboard />快捷键</button>)}
+          {/* 编辑/保存/取消按钮 */}
+          {!isEditMode ? (
+            // 非编辑模式：显示"编辑"按钮
+            <button
+              className={classNames(
+                "shadow-md text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border transition-all duration-100",
+                "bg-card border-border hover:brightness-150 text-card-foreground",
+                {
+                  // ✅ PPT生成中置灰禁用
+                  "opacity-50 cursor-not-allowed": isPPTGenerating,
+                  "cursor-pointer": !isPPTGenerating
+                }
+              )}
+              onClick={toggleEditMode}
+              disabled={isPPTGenerating}  // ✅ PPT生成中禁用按钮
+            >
+              <TbEdit />
+              编辑
+            </button>
+          ) : (
+            // 编辑模式：显示"保存"和"取消"按钮
+            <>
+              <button
+                className="bg-blue-600 border-blue-500 hover:bg-blue-700 text-white shadow-md text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border transition-all duration-100 cursor-pointer"
+                onClick={handleSave}
+              >
+                <TbEye />
+                保存
+              </button>
+              <button
+                className="bg-secondary border-border hover:bg-secondary/80 text-secondary-foreground shadow-md text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border transition-all duration-100 cursor-pointer"
+                onClick={handleCancel}
+              >
+                <TbX />
+                取消
+              </button>
+            </>
+          )}
+
+          {/* 快捷键按钮 */}
+          {isEditMode && (
+            <button
+              className="bg-secondary shadow-md text-secondary-foreground text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border border-border hover:bg-secondary/80 transition-all duration-100 cursor-pointer"
+              onClick={() => setShowShortcuts(!showShortcuts)}
+              title="显示快捷键"
+            >
+              <TbKeyboard />
+              快捷键
+            </button>
+          )}
+
+          {/* 下载按钮 */}
           <TooltipProvider>
                 <Tooltip>
                   <TooltipTrigger asChild>
