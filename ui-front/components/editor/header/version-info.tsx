@@ -3,14 +3,14 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 
 // 版本信息数据
 const VERSION_INFO = {
-  version: "v0.2.0",
-  buildDate: "2025-08-28",
-  content: `✅ 版本更新看板 - 查看当前版本更新亮点
-    ✅ 访问量看板 - 查看访问量统计，含近七日折线图
-    ✅ 一键跳转 - 一键跳转至PPT助手
-    ✅ 优化样式 - 修复部分样式Bug`,
-  upcoming: `💥 在线编辑 
-    💥 图片上传、插入
+  version: "v0.4.0",
+  buildDate: "2025-10-24",
+  content: `🎉 聚智UI助手v0.4.0稳定版上线！！！
+    ✅ 优化在离线生产环境的样式效果
+    ✅ 优化生成样式和效果
+    ✅ 优化编辑功能
+    ✅ 优化检查点功能`,
+  upcoming: `💥 更多模版支持
     💥 一键导入、导出`,
 };
 

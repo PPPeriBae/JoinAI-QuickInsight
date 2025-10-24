@@ -3,14 +3,14 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 
 // 版本信息数据
 const VERSION_INFO = {
-  version: "v0.3.0",
-  buildDate: "2025-09-28",
-  content: `🎉 聚智PPT助手正式上线！！！
-    ✅ 任意文档生成PPT页面内容
+  version: "v0.4.0",
+  buildDate: "2025-10-24",
+  content: `🎉 聚智PPT助手v0.4.0稳定版上线！！！
+    ✅ 任意文档生成PPT页面内容，现已加入图片功能
     ✅ 生成移动样式PPT，前端渲染预览
-    ✅ 带图片生成PPT
-    ✅ 在线简单编辑
-    ✅ 无损HTML2PPT转换，下载至本地文件`,
+    ✅ 无损HTML2PPT转换，下载至本地文件
+    ✅ 优化检查点功能
+    ✅ 优化编辑功能`,
   upcoming: `💥 更多样式支持`,
 };
 
