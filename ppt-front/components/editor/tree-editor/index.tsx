@@ -1,14 +1,15 @@
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { 
-  ChevronRight, 
-  ChevronDown, 
-  Plus, 
-  Minus, 
+import {
+  ChevronRight,
+  ChevronDown,
+  Plus,
+  Minus,
   Edit2,
   Check,
-  X
+  X,
+  Copy
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -25,6 +26,7 @@ interface TreeOutlineEditorProps {
   onChange: (data: TreeNode[]) => void;
   onSubmit?: (data: TreeNode[]) => void;
   readonly?: boolean;  // ✅ 新增：只读模式
+  onCopy?: () => void;  // ✅ 新增：复制回调
 }
 
 interface TreeNodeItemProps {
@@ -182,7 +184,8 @@ export const TreeOutlineEditor: React.FC<TreeOutlineEditorProps> = ({
   data,
   onChange,
   onSubmit,
-  readonly = false  // ✅ 新增：只读模式，默认为false
+  readonly = false,  // ✅ 新增：只读模式，默认为false
+  onCopy  // ✅ 新增：复制回调
 }) => {
   // 添加调试日志
   // console.log('🌳 TreeOutlineEditor渲染，data长度:', data.length, 'data:', data);
@@ -305,15 +308,18 @@ export const TreeOutlineEditor: React.FC<TreeOutlineEditorProps> = ({
       <div className="flex items-center justify-between p-3 border-b border-border bg-card rounded-t-lg shrink-0 relative z-10">
 
         <h3 className="text-700 font-medium text-muted-foreground">内容编辑器</h3>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={handleAddRoot}
-          className="flex items-center gap-1 h-7 px-2 text-xs bg-green-50 border-green-300 hover:bg-green-100 dark:bg-green-950 dark:border-green-700 dark:hover:bg-green-900"
-        >
-          <Plus className="h-3 w-3 text-black-700 dark:text-white-300" />
-          <span className="text-black-700 dark:text-green-300 font-medium">添加页面</span>
-        </Button>
+        {onCopy && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onCopy}
+            className="flex items-center gap-1 h-7 px-2 text-xs bg-green-50 border-green-300 hover:bg-green-100 dark:bg-green-950 dark:border-green-700 dark:hover:bg-green-900"
+            title="复制大纲内容"
+          >
+            <Copy className="h-3 w-3 text-green-700 dark:text-green-300" />
+            <span className="text-green-700 dark:text-green-300 font-medium">复制大纲</span>
+          </Button>
+        )}
       </div>
       
       {/* 主内容区域 - 固定高度，独立滚动 */}
