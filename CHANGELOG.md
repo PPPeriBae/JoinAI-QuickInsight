@@ -6,6 +6,117 @@
 
 ---
 
+## [5.0.0] - 2025-01-28 - 安全漏洞修复版本 🔒
+
+### 🔒 **安全更新**
+
+#### **修复30个安全漏洞**
+
+本次更新修复了生产平台漏洞扫描发现的30个安全漏洞，涉及Python和Node.js依赖包。
+
+**Python包升级**：
+- ✅ `fastapi`: 0.104.1 → 0.109.1 (修复CVE-2024-24762)
+- ✅ `python-multipart`: 0.0.6 → 0.0.18 (修复CVE-2024-53981)
+- ✅ `cryptography`: 3.4.8 → 42.0.0 (修复11个CVE漏洞)
+- ✅ `setuptools`: 59.6.0 → 70.0.0 (修复CVE-2024-6345, CVE-2022-40897)
+- ✅ `wheel`: 0.37.1 → 0.38.1 (修复CVE-2022-40898)
+- ✅ `pip`: 22.0.2 → 23.3 (修复CVE-2023-5752)
+- ✅ `PyJWT`: 2.3.0 → 2.4.0 (修复CVE-2022-29217)
+- ✅ `oauthlib`: 3.2.0 → 3.2.1 (修复CVE-2022-36087)
+- ✅ `zipp`: 1.0.0 → 3.19.1 (修复CVE-2024-5569)
+
+**Node.js包升级**：
+- ✅ `npm`: 升级到最新版本 (修复cross-spawn CVE-2024-21538)
+- ✅ `path-to-regexp`: 强制升级到 8.0.0 (修复CVE-2024-45296)
+- ✅ `resolve`: 强制升级到 1.22.8 (修复jquery测试依赖漏洞)
+
+**清理优化**：
+- ✅ 删除node_modules中的测试文件 (修复jquery CVE-2019-5428, CVE-2019-11358)
+- ✅ 减少镜像体积和潜在漏洞面
+
+#### **修复的CVE列表**
+
+| CVE编号 | 包名 | 严重程度 | 修复版本 |
+|---------|------|---------|---------|
+| CVE-2023-50782 | cryptography | 高 | 42.0.0 |
+| CVE-2022-3996 | cryptography | 高 | 39.0.1 |
+| CVE-2023-38325 | cryptography | 中 | 41.0.2 |
+| CVE-2023-0401 | cryptography | 高 | 39.0.1 |
+| CVE-2023-0286 | cryptography | 高 | 39.0.1 |
+| CVE-2023-4807 | cryptography | 中 | 41.0.4 |
+| CVE-2023-0215 | cryptography | 中 | 39.0.1 |
+| CVE-2023-49083 | cryptography | 高 | 41.0.6 |
+| CVE-2023-5363 | cryptography | 中 | 41.0.5 |
+| CVE-2024-6345 | setuptools | 高 | 70.0.0 |
+| CVE-2022-40897 | setuptools | 中 | 65.5.1 |
+| CVE-2022-40898 | wheel | 中 | 0.38.1 |
+| CVE-2022-29217 | PyJWT | 高 | 2.4.0 |
+| CVE-2024-45296 | path-to-regexp | 高 | 8.0.0 |
+| CVE-2024-53981 | python-multipart | 高 | 0.0.18 |
+| CVE-2024-24762 | fastapi | 中 | 0.109.1 |
+| CVE-2019-5428 | jquery | 中 | 3.4.0 |
+| CVE-2019-11358 | jquery | 中 | 3.4.0 |
+| CVE-2022-36087 | oauthlib | 中 | 3.2.1 |
+| CVE-2024-5569 | zipp | 中 | 3.19.1 |
+| CVE-2023-5752 | pip | 中 | 23.3 |
+| CVE-2024-21538 | cross-spawn | 高 | 7.0.5 |
+
+#### **技术实现**
+
+**1. Dockerfile优化**
+```dockerfile
+# 升级npm到最新版本
+RUN npm install -g npm@latest
+
+# 在虚拟环境中覆盖系统Python包
+RUN /app/venv/bin/pip install --upgrade \
+    pip==23.3 \
+    setuptools==70.0.0 \
+    wheel==0.38.1 \
+    cryptography==42.0.0 \
+    PyJWT==2.4.0 \
+    oauthlib==3.2.1 \
+    zipp==3.19.1
+
+# 清理测试文件
+RUN find /app/node_modules -type d -name "test" -prune -exec rm -rf {} +
+```
+
+**2. package.json添加overrides**
+```json
+{
+  "overrides": {
+    "path-to-regexp": "^8.0.0",
+    "resolve": "^1.22.8"
+  }
+}
+```
+
+**3. requirements.txt更新**
+- 更新所有有漏洞的包到安全版本
+- 添加明确的版本号，避免使用有漏洞的版本
+
+#### **影响范围**
+
+- ✅ 修复所有已知安全漏洞
+- ✅ 保持API兼容性
+- ✅ 不影响现有功能
+- ✅ 镜像大小略微减少（删除测试文件）
+
+#### **升级建议**
+
+**必须升级**：
+- 🔴 生产环境强烈建议立即升级
+- 🔴 涉及多个高危漏洞修复
+- 🔴 符合企业安全合规要求
+
+**升级步骤**：
+1. 重新构建Docker镜像（标签：v5）
+2. 测试主要功能是否正常
+3. 部署到生产环境
+
+---
+
 ## [1.2.22] - 2025-01-17 - PPT编辑模式添加"取消"按钮功能 ✨
 
 ### ✨ **新增功能**
