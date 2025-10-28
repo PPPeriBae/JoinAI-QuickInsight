@@ -770,6 +770,9 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
           sessionDir={sessionDir}
           pptStatus={pptStatus}
           saveCheckpoint={saveCheckpoint}
+          isDownloading={isDownloading}  // ✅ 新增：传递下载状态
+          setIsDownloading={setIsDownloading}  // ✅ 新增：传递下载状态设置函数
+          uploadedFile={uploadedFile}  // ✅ 新增：传递上传的文件信息
         />
       </main>
     </section>

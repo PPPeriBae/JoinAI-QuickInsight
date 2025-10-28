@@ -482,6 +482,9 @@ export const Preview = ({
   sessionDir,
   pptStatus,
   saveCheckpoint,
+  isDownloading,  // ✅ 新增：从父组件接收下载状态
+  setIsDownloading,  // ✅ 新增：从父组件接收下载状态设置函数
+  uploadedFile,  // ✅ 新增：从父组件接收上传的文件信息
 }: {
   html: string;
   isResizing: boolean;
@@ -498,13 +501,17 @@ export const Preview = ({
   sessionDir?: string | undefined;
   pptStatus?: 'idle' | 'outlining' | 'generating' | 'done';
   saveCheckpoint?: (type: 'generate' | 'edit', htmlContent?: string) => void;
+  isDownloading: boolean;  // ✅ 新增：下载状态
+  setIsDownloading: React.Dispatch<React.SetStateAction<boolean>>;  // ✅ 新增：下载状态设置函数
+  uploadedFile?: File | null;  // ✅ 新增：上传的文件信息
 }) => {
   // ✅ 添加计算属性：任一模式正在生成
   const isAnyGenerating = isUIGenerating || isPPTGenerating;
 
   const [isMounted, setIsMounted] = useState(false);
   const [blobUrl, setBlobUrl] = useState<string>('');
-  const [isDownloading, setIsDownloading] = useState(false);
+  // ❌ 移除内部的 isDownloading state，改用父组件传入的 props
+  // const [isDownloading, setIsDownloading] = useState(false);
 
   // 使用useState和useEffect确保baseUrl只在客户端设置，避免hydration mismatch
   const [baseUrl, setBaseUrl] = useState('');
@@ -573,16 +580,17 @@ export const Preview = ({
     try {
       const apiClient = createPPTApiClient();
       const blob = await apiClient.downloadPPT(sessionDir);
-      
+
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `presentation-${sessionDir}.pptx`;
+      // ✅ 修改：使用原始文件名，与左侧按钮保持一致
+      a.download = `${uploadedFile?.name.split('.')[0] || 'presentation'}.pptx`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      
+
       toast.success('PPT下载成功！');
     } catch (error: any) {
       console.error('下载PPT失败:', error);
