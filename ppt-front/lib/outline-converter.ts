@@ -190,6 +190,25 @@ ${bodyContent}
 </html>`;
 }
 
+// 将树形大纲转换为纯文本格式（用于复制）
+export function outlineToText(outline: TreeNode[]): string {
+  const renderOutline = (nodes: TreeNode[], depth = 0): string => {
+    return nodes.map(node => {
+      const indent = '  '.repeat(depth);
+      const bullet = depth === 0 ? '📌' : depth === 1 ? '  •' : '    ◦';
+      let result = `${indent}${bullet} ${node.title}\n`;
+
+      if (node.children.length > 0) {
+        result += renderOutline(node.children, depth + 1);
+      }
+
+      return result;
+    }).join('');
+  };
+
+  return renderOutline(outline).trim();  // ✅ 只返回大纲内容，去除首尾空白
+}
+
 // 从树形大纲生成AI提示词
 export function outlineToPrompt(outline: TreeNode[]): string {
   const renderOutline = (nodes: TreeNode[], depth = 0): string => {
@@ -197,11 +216,11 @@ export function outlineToPrompt(outline: TreeNode[]): string {
       const indent = '  '.repeat(depth);
       const bullet = depth === 0 ? '📌' : depth === 1 ? '  •' : '    ◦';
       let result = `${indent}${bullet} ${node.title}\n`;
-      
+
       if (node.children.length > 0) {
         result += renderOutline(node.children, depth + 1);
       }
-      
+
       return result;
     }).join('');
   };

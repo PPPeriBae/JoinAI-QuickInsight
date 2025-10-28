@@ -25,7 +25,7 @@ import { Project, HtmlHistory } from "@/types";
 import { isTheSameHtml } from "@/lib/compare-html-diff";
 import { useTheme } from "@/components/contexts/theme-context";
 import { TreeOutlineEditor, TreeNode } from "@/components/editor/tree-editor";
-import { htmlToOutline, outlineToHtml, outlineToPrompt } from "@/lib/outline-converter";
+import { htmlToOutline, outlineToHtml, outlineToPrompt, outlineToText } from "@/lib/outline-converter";
 import { configureMonaco } from "@/lib/monaco-config";
 
 // 配置Monaco Editor使用本地文件（离线模式）
@@ -224,7 +224,7 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
       const confirmed = window.confirm(
         "即将跳转到 UI 助手页面，当前的工作进度可能会丢失。\n确定要继续吗？"
       );
-      
+
       if (confirmed) {
         const uiServiceUrl = process.env.NEXT_PUBLIC_UI_SERVICE_URL || "http://localhost:3010/agentV2/general-agent/vibe-coding";
         toast.info("正在跳转到 UI 助手...");
@@ -234,7 +234,7 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
       const confirmed = window.confirm(
         "即将跳转到 PPT 助手页面，当前的工作进度可能会丢失。\n确定要继续吗？"
       );
-      
+
       if (confirmed) {
         const pptServiceUrl = process.env.NEXT_PUBLIC_PPT_SERVICE_URL || "http://localhost:3011/agentV2/general-agent/ppt";
         toast.info("正在跳转到 PPT 助手...");
@@ -243,7 +243,14 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
     } else {
       setMode(newMode);
     }
-  }; 
+  };
+
+  // ✅ 复制大纲内容的处理函数
+  const handleCopyOutline = () => {
+    const outlineText = outlineToText(outline);  // ✅ 使用新函数，只复制纯大纲内容
+    copyToClipboard(outlineText);
+    toast.success("已复制页面内容");
+  };
 
   const resetLayout = () => {
     if (!editor.current || !preview.current) return;
@@ -561,20 +568,16 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
               ref={editor}
               className="bg-card relative flex-1 overflow-hidden h-full flex flex-col gap-2 pb-3"
             >
-              <CopyIcon
-                className="size-4 absolute top-2 right-5 text-muted-foreground hover:text-foreground z-10 cursor-pointer"
-                onClick={() => {
-                  if (mode === "ppt") {
-                    const outlineText = outlineToPrompt(outline);
-                    copyToClipboard(outlineText);
-                    toast.success("已复制页面内容");
-                  } else {
+              {mode === "ui" && (
+                <CopyIcon
+                  className="size-4 absolute top-2 right-5 text-muted-foreground hover:text-foreground z-10 cursor-pointer"
+                  onClick={() => {
                     copyToClipboard(html);
                     toast.success("已复制HTML");
-                  }
-                }}
-              />
-              
+                  }}
+                />
+              )}
+
               <div className="flex-1 relative">
                 {mode === "ui" ? (
                   <Editor
@@ -632,6 +635,7 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
                       onChange={handleOutlineChange}
                       onSubmit={handleOutlineSubmit}
                       readonly={isOutlineReadonly}  // ✅ 传递只读状态
+                      onCopy={handleCopyOutline}  // ✅ 传递复制回调
                     />
                   </div>
                 )}
