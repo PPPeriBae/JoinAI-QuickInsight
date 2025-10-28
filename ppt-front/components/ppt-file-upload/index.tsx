@@ -250,25 +250,23 @@ export function PPTFileUpload({ onPPTGenerated, onError }: PPTFileUploadProps) {
 
         {/* 操作按钮 */}
         <div className="mt-6 flex gap-3">
-          {!isGenerating ? (
-            <Button
-              onClick={startGeneration}
-              disabled={!file}
-              className="flex-1"
-            >
-              <Play className="w-4 h-4 mr-2" />
-              开始生成PPT
-            </Button>
-          ) : (
-            <Button
-              onClick={stopGeneration}
-              variant="destructive"
-              className="flex-1"
-            >
-              <Square className="w-4 h-4 mr-2" />
-              停止生成
-            </Button>
-          )}
+          <Button
+            onClick={startGeneration}
+            disabled={!file || isGenerating}
+            className="flex-1"
+          >
+            {isGenerating ? (
+              <>
+                <div className="w-4 h-4 mr-2 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                生成中...
+              </>
+            ) : (
+              <>
+                <Play className="w-4 h-4 mr-2" />
+                开始生成PPT
+              </>
+            )}
+          </Button>
           
           {generatedHtml && (
             <Button

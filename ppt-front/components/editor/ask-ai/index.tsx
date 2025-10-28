@@ -1016,19 +1016,12 @@ const generateOutlineFromFile = async () => {
 
         <div className="w-full relative flex items-center justify-between">
           {isAnyGenerating && (  // ✅ 使用计算属性
-            <div className="absolute bg-card rounded-lg bottom-0 left-4 w-[calc(100%-30px)] h-full z-1 flex items-center justify-between max-lg:text-sm">
+            <div className="absolute bg-card rounded-lg bottom-0 left-4 w-[calc(100%-30px)] h-full z-1 flex items-center justify-start max-lg:text-sm px-3">
               <div className="flex items-center justify-start gap-2">
                 <Loading overlay={false} className="!size-4" />
                 <p className="text-muted-foreground text-sm">
                   {isThinking ? "思考中" : "生成中"}...{" "}
                 </p>
-              </div>
-              <div
-                className="text-xs text-muted-foreground px-1 py-0.5 rounded-md border border-border flex items-center justify-center gap-1.5 bg-card hover:brightness-110 transition-all duration-200 cursor-pointer"
-                onClick={stopController}
-              >
-                <FaStopCircle />
-                停止生成
               </div>
             </div>
           )}
