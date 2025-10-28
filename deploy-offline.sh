@@ -38,8 +38,9 @@ log_ppt() {
 
 # 配置变量
 IMAGE_NAME="joinai-offline"
-#IMAGE_TAG="arm64-v4"
-IMAGE_TAG="amd64-v4"
+# 默认使用 v5 版本，根据实际架构选择
+IMAGE_TAG="arm64-v5"
+#IMAGE_TAG="amd64-v5"
 UI_FRONTEND_CONTAINER="joinai-ui-frontend-offline"
 BACKEND_CONTAINER="joinai-v5-backend-offline"
 PPT_FRONTEND_CONTAINER="joinai-ppt-frontend-offline"

@@ -1,6 +1,7 @@
 # JoinAI Vibe Coding v5.0 - 离线部署专用镜像
 # 预装所有前后端依赖，适用于离线生产环境
-FROM ubuntu:22.04-amd64
+# v5.0 更新: 修复30个安全漏洞，升级关键依赖包
+FROM ubuntu:22.04-arm64
 
 # 设置环境变量
 ENV DEBIAN_FRONTEND=noninteractive
@@ -43,6 +44,12 @@ RUN curl -fsSL https://deb.nodesource.com/setup_${NODE_VERSION} | bash - \
     && apt-get install -y nodejs \
     && rm -rf /var/lib/apt/lists/*
 
+# ================================
+# 修复npm自带依赖的安全漏洞
+# ================================
+# 升级npm到最新版本（修复cross-spawn等漏洞）
+RUN npm install -g npm@latest
+
 # 安装MongoDB
 RUN wget -qO - https://www.mongodb.org/static/pgp/server-${MONGODB_VERSION}.asc | apt-key add - \
     && echo "deb [ arch=amd64,arm64 ] https://repo.mongodb.org/apt/ubuntu jammy/mongodb-org/${MONGODB_VERSION} multiverse" | tee /etc/apt/sources.list.d/mongodb-org-${MONGODB_VERSION}.list \
@@ -71,6 +78,19 @@ RUN python3.11 -m venv /app/venv \
     && /app/venv/bin/pip install --upgrade pip
 
 # ================================
+# 修复系统级Python包的安全漏洞
+# ================================
+# 在虚拟环境中安装新版本覆盖系统包
+RUN /app/venv/bin/pip install --upgrade \
+    pip==23.3 \
+    setuptools==70.0.0 \
+    wheel==0.38.1 \
+    cryptography==42.0.0 \
+    PyJWT==2.4.0 \
+    oauthlib==3.2.1 \
+    zipp==3.19.1
+
+# ================================
 # 预安装依赖（离线环境支持）
 # ================================
 
@@ -93,9 +113,18 @@ RUN python3.11 -m venv /app/venv \
 COPY ui-front/package.json ui-front/package-lock.json /app/
 # 设置环境变量跳过Puppeteer下载
 # ENV PUPPETEER_SKIP_DOWNLOAD=true
-RUN cd /app && npm ci --no-audit --no-fund \
+# 使用 npm install 而不是 npm ci，因为 package.json 的 overrides 需要更新 lock 文件
+RUN cd /app && npm install --no-audit --no-fund \
     && npm cache clean --force \
     && rm package.json package-lock.json
+
+# ================================
+# 清理Node.js测试文件（修复jquery等测试依赖漏洞）
+# ================================
+# 删除node_modules中的测试文件，减少漏洞和体积
+RUN find /app/node_modules -type d -name "test" -prune -exec rm -rf {} + 2>/dev/null || true && \
+    find /app/node_modules -type d -name "tests" -prune -exec rm -rf {} + 2>/dev/null || true && \
+    find /app/node_modules -type d -name "__tests__" -prune -exec rm -rf {} + 2>/dev/null || true
 
 # 预安装后端依赖
 COPY backend/requirements.txt /app/backend/
