@@ -90,6 +90,9 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
   const [rawOutlineText, setRawOutlineText] = useState<string>('');
   const [originalOutlineJSON, setOriginalOutlineJSON] = useState<any>(null);
   const [isDownloading, setIsDownloading] = useState(false);
+  
+  // ✅ PPT模板选择状态（每次刷新都恢复为默认值 cmit）
+  const [selectedTemplate, setSelectedTemplate] = useState('cmit');
 
 
   // 定义一个重置AskAI组件的引用
@@ -119,6 +122,8 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
     setIsDownloading(false);
     setSelectedElement(null);
     setIsEditableModeEnabled(false);
+    // ✅ 重置模板为默认值
+    setSelectedTemplate('cmit');
   }, [setHtml]);
 
   const handleReset = () => {
@@ -736,6 +741,10 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
                   isDownloading={isDownloading}
                   setIsDownloading={setIsDownloading}
                   isRestoringCheckpointRef={isRestoringCheckpoint}  // ✅ 传递恢复检查点标志位
+                  
+                  // ✅ PPT模板选择props
+                  selectedTemplate={selectedTemplate}
+                  setSelectedTemplate={setSelectedTemplate}
                   />
               </div>
             </div>
@@ -773,6 +782,7 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
           isDownloading={isDownloading}  // ✅ 新增：传递下载状态
           setIsDownloading={setIsDownloading}  // ✅ 新增：传递下载状态设置函数
           uploadedFile={uploadedFile}  // ✅ 新增：传递上传的文件信息
+          selectedTemplate={selectedTemplate}  // ✅ 新增：传递模板选择
         />
       </main>
     </section>
