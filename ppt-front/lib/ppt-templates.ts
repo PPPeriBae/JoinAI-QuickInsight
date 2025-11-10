@@ -30,7 +30,7 @@ export const PPT_TEMPLATES: PPTTemplate[] = [
     name: "中国移动科技模板",
     description: "现代科技感设计，适合科技类演示",
     previewImage: "/agentV2/general-agent/ppt/ppt-templates/tech/tech.png",
-    enabled: false, // 暂未启用
+    enabled: true,
   },
 ];
 
