@@ -36,10 +36,11 @@ log_info "部署模式: 离线生产环境"
 # 检查必要的环境变量
 if [ -z "${SERVICE_MODE}" ]; then
     log_error "未指定SERVICE_MODE环境变量"
-    log_info "请设置 SERVICE_MODE=frontend、SERVICE_MODE=ppt-frontend 或 SERVICE_MODE=backend"
+    log_info "请设置 SERVICE_MODE=frontend、SERVICE_MODE=ppt-frontend、SERVICE_MODE=report-frontend 或 SERVICE_MODE=backend"
     log_info "示例："
     log_info "  docker run -e SERVICE_MODE=frontend joinai-offline:latest"
     log_info "  docker run -e SERVICE_MODE=ppt-frontend joinai-offline:latest"
+    log_info "  docker run -e SERVICE_MODE=report-frontend joinai-offline:latest"
     log_info "  docker run -e SERVICE_MODE=backend joinai-offline:latest"
     exit 1
 fi
@@ -62,13 +63,17 @@ case "${SERVICE_MODE}" in
         log_info "🎨 启动PPT前端服务模式（离线）..."
         exec /usr/local/bin/joinai/start-ppt-frontend.sh
         ;;
+    "report-frontend")
+        log_info "📊 启动Report前端服务模式（离线）..."
+        exec /usr/local/bin/joinai/start-report-frontend.sh
+        ;;
     "backend")
         log_info "🚀 启动后端服务模式（离线）..."
         exec /usr/local/bin/joinai/start-backend.sh
         ;;
     *)
         log_error "无效的SERVICE_MODE: ${SERVICE_MODE}"
-        log_info "支持的模式: frontend, ppt-frontend, backend"
+        log_info "支持的模式: frontend, ppt-frontend, report-frontend, backend"
         exit 1
         ;;
 esac

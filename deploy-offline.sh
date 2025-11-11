@@ -38,11 +38,12 @@ log_ppt() {
 
 # 配置变量
 IMAGE_NAME="joinai-offline"
-IMAGE_TAG="arm64-v4"
-#IMAGE_TAG="amd64-v4"
+#IMAGE_TAG="arm64-v4"
+IMAGE_TAG="amd64-v4"
 UI_FRONTEND_CONTAINER="joinai-ui-frontend-offline"
 BACKEND_CONTAINER="joinai-v5-backend-offline"
 PPT_FRONTEND_CONTAINER="joinai-ppt-frontend-offline"
+REPORT_FRONTEND_CONTAINER="joinai-report-frontend-offline"
 NETWORK_NAME="joinai-v5-network-offline"
 
 # 显示帮助信息
@@ -63,15 +64,18 @@ show_help() {
     echo "  build     - 构建多架构离线镜像（本地加载）"
     echo ""
     echo "单独服务管理:"
-    echo "  start-backend    - 仅启动后端服务"
-    echo "  start-ui-front   - 仅启动UI前端服务"
-    echo "  start-ppt-front  - 仅启动PPT前端服务"
-    echo "  stop-backend     - 仅停止后端服务"
-    echo "  stop-ui-front    - 仅停止UI前端服务"
-    echo "  stop-ppt-front   - 仅停止PPT前端服务"
-    echo "  logs-backend     - 查看后端日志"
-    echo "  logs-ui-front    - 查看UI前端日志"
-    echo "  logs-ppt-front   - 查看PPT前端日志"
+    echo "  start-backend      - 仅启动后端服务"
+    echo "  start-ui-front     - 仅启动UI前端服务"
+    echo "  start-ppt-front    - 仅启动PPT前端服务"
+    echo "  start-report-front - 仅启动Report前端服务"
+    echo "  stop-backend       - 仅停止后端服务"
+    echo "  stop-ui-front      - 仅停止UI前端服务"
+    echo "  stop-ppt-front     - 仅停止PPT前端服务"
+    echo "  stop-report-front  - 仅停止Report前端服务"
+    echo "  logs-backend       - 查看后端日志"
+    echo "  logs-ui-front      - 查看UI前端日志"
+    echo "  logs-ppt-front     - 查看PPT前端日志"
+    echo "  logs-report-front  - 查看Report前端日志"
     echo ""
     echo "Log系统管理:"
     echo "  log-status       - 切换到状态模式（只记录基本信息，生产推荐）"
@@ -101,6 +105,7 @@ show_help() {
     echo "  - UI前端: 默认3010端口"
     echo "  - 后端API: 默认8079端口"
     echo "  - PPT前端: 默认3011端口"
+    echo "  - Report前端: 默认3012端口"
     echo "  - MongoDB: 默认27017端口"
     echo ""
     echo "环境变量控制:"
@@ -197,6 +202,16 @@ check_ppt_frontend() {
     if [ ! -d "ppt-front" ]; then
         log_error "未找到ppt-front目录"
         log_info "请确保PPT助手前端代码位于ppt-front目录中"
+        return 1
+    fi
+    return 0
+}
+
+# 检查Report前端目录
+check_report_frontend() {
+    if [ ! -d "report-front" ]; then
+        log_error "未找到report-front目录"
+        log_info "请确保Report前端代码位于report-front目录中"
         return 1
     fi
     return 0
@@ -310,6 +325,49 @@ start_ppt_frontend() {
     return 0
 }
 
+# 启动Report前端服务
+start_report_frontend() {
+    log_ppt "📊 启动Report前端服务..."
+
+    # 检查Report前端目录
+    if ! check_report_frontend; then
+        log_warning "跳过Report服务启动"
+        return 1
+    fi
+
+    # 停止现有容器（如果存在）
+    docker stop ${REPORT_FRONTEND_CONTAINER} 2>/dev/null || true
+    docker rm ${REPORT_FRONTEND_CONTAINER} 2>/dev/null || true
+
+    # 启动Report前端容器（使用volume保护node_modules）
+    docker run -d \
+        --name ${REPORT_FRONTEND_CONTAINER} \
+        --network ${NETWORK_NAME} \
+        -p ${REPORT_FRONTEND_PORT:-3012}:${REPORT_FRONTEND_PORT:-3012} \
+        --env-file .env \
+        -e SERVICE_MODE=report-frontend \
+        -e NODE_ENV=${NODE_ENV:-production} \
+        -e PORT=${REPORT_FRONTEND_PORT:-3012} \
+        -v $(pwd)/report-front:/app \
+        -v /app/node_modules \
+        -v $(pwd)/shared/public:/app/public:ro \
+        -v $(pwd)/shared/types:/app/types:ro \
+        -v $(pwd)/.env:/app/.env:ro \
+        -v $(pwd)/docker/scripts-offline/start.sh:/usr/local/bin/joinai/start.sh:ro \
+        -v $(pwd)/docker/scripts-offline/start-report-frontend.sh:/usr/local/bin/joinai/start-report-frontend.sh:ro \
+        -v joinai-report-frontend-cache:/app/.next \
+        --restart unless-stopped \
+        ${IMAGE_NAME}:${IMAGE_TAG}
+
+    # 修复挂载脚本的执行权限
+    sleep 2
+    docker exec ${REPORT_FRONTEND_CONTAINER} chmod +x /usr/local/bin/joinai/start.sh 2>/dev/null || true
+    docker exec ${REPORT_FRONTEND_CONTAINER} chmod +x /usr/local/bin/joinai/start-report-frontend.sh 2>/dev/null || true
+
+    log_success "Report前端服务启动完成 - 端口: ${REPORT_FRONTEND_PORT:-3012}"
+    return 0
+}
+
 # 检查是否应该启动PPT服务
 should_start_ppt() {
     # 检查命令行参数是否有 --no-ppt
@@ -355,6 +413,16 @@ start_services() {
         log_info "⏭️  跳过PPT助手启动"
     fi
 
+    # 启动Report前端服务（默认启动）
+    if [ -d "report-front" ]; then
+        sleep 3  # 等待前面的服务启动
+        start_report_frontend
+        local report_started=$?
+    else
+        local report_started=1
+        log_info "⏭️  未找到report-front目录，跳过Report服务启动"
+    fi
+
     log_success "🎉 服务启动完成！"
     log_info "📋 服务信息："
     log_info "   - 主前端: http://localhost:${FRONTEND_PORT}"
@@ -364,6 +432,10 @@ start_services() {
     
     if [ "$ppt_started" -eq 0 ]; then
         log_ppt "   - PPT助手: http://localhost:${PPT_FRONTEND_PORT:-3011}"
+    fi
+    
+    if [ "$report_started" -eq 0 ]; then
+        log_ppt "   - Report服务: http://localhost:${REPORT_FRONTEND_PORT:-3012}"
     fi
 
     # 显示当前模式
@@ -392,6 +464,7 @@ set_default_env() {
     export BACKEND_PORT=${BACKEND_PORT:-8079}
     export FRONTEND_PORT=${FRONTEND_PORT:-3010}
     export PPT_FRONTEND_PORT=${PPT_FRONTEND_PORT:-3011}
+    export REPORT_FRONTEND_PORT=${REPORT_FRONTEND_PORT:-3012}
     export MONGODB_PORT=${MONGODB_PORT:-27017}
     export ENABLE_PPT_SERVICE=${ENABLE_PPT_SERVICE:-true}
 }
@@ -481,6 +554,7 @@ stop_ppt_frontend() {
 stop_services() {
     log_info "🛑 停止所有服务..."
     
+    docker stop ${REPORT_FRONTEND_CONTAINER} 2>/dev/null || true
     docker stop ${PPT_FRONTEND_CONTAINER} 2>/dev/null || true
     docker stop ${UI_FRONTEND_CONTAINER} 2>/dev/null || true
     docker stop ${BACKEND_CONTAINER} 2>/dev/null || true
@@ -526,6 +600,16 @@ show_status() {
         fi
     fi
     
+    if docker ps | grep -q ${REPORT_FRONTEND_CONTAINER}; then
+        echo -e "${PURPLE}✓${NC} Report前端: 运行中 (${REPORT_FRONTEND_PORT:-3012})"
+    else
+        if [ ! -d "report-front" ]; then
+            echo -e "${YELLOW}○${NC} Report前端: 未配置 (缺少report-front目录)"
+        else
+            echo -e "${RED}✗${NC} Report前端: 未运行"
+        fi
+    fi
+    
     echo ""
     log_info "容器详情："
     docker ps -a --filter name=joinai --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
@@ -556,6 +640,11 @@ show_ppt_logs() {
     docker logs --tail 50 -f ${PPT_FRONTEND_CONTAINER} 2>/dev/null || echo "PPT助手容器未运行"
 }
 
+show_report_logs() {
+    log_ppt "📋 Report前端日志："
+    docker logs --tail 50 -f ${REPORT_FRONTEND_CONTAINER} 2>/dev/null || echo "Report容器未运行"
+}
+
 # 查看所有日志
 show_logs() {
     log_info "📋 服务日志："
@@ -569,10 +658,14 @@ show_logs() {
     echo "=== PPT助手前端日志 ==="
     docker logs --tail 20 ${PPT_FRONTEND_CONTAINER} 2>/dev/null || echo "PPT助手容器未运行"
     echo ""
+    echo "=== Report前端日志 ==="
+    docker logs --tail 20 ${REPORT_FRONTEND_CONTAINER} 2>/dev/null || echo "Report容器未运行"
+    echo ""
     log_info "💡 使用以下命令查看实时日志："
     log_info "   - 后端: $0 logs-backend"
     log_info "   - UI前端: $0 logs-ui-front"
     log_info "   - PPT前端: $0 logs-ppt-front"
+    log_info "   - Report前端: $0 logs-report-front"
 }
 
 # 清理所有资源
@@ -584,14 +677,14 @@ clean_all() {
         log_info "🧹 清理所有资源..."
         
         # 停止并删除容器
-        docker stop ${PPT_FRONTEND_CONTAINER} ${UI_FRONTEND_CONTAINER} ${BACKEND_CONTAINER} 2>/dev/null || true
-        docker rm ${PPT_FRONTEND_CONTAINER} ${UI_FRONTEND_CONTAINER} ${BACKEND_CONTAINER} 2>/dev/null || true
+        docker stop ${REPORT_FRONTEND_CONTAINER} ${PPT_FRONTEND_CONTAINER} ${UI_FRONTEND_CONTAINER} ${BACKEND_CONTAINER} 2>/dev/null || true
+        docker rm ${REPORT_FRONTEND_CONTAINER} ${PPT_FRONTEND_CONTAINER} ${UI_FRONTEND_CONTAINER} ${BACKEND_CONTAINER} 2>/dev/null || true
         
         # 删除网络
         docker network rm ${NETWORK_NAME} 2>/dev/null || true
         
         # 删除数据卷
-        docker volume rm joinai-mongodb-data joinai-backend-logs joinai-frontend-cache joinai-ppt-frontend-cache 2>/dev/null || true
+        docker volume rm joinai-mongodb-data joinai-backend-logs joinai-frontend-cache joinai-ppt-frontend-cache joinai-report-frontend-cache 2>/dev/null || true
         
         log_success "清理完成"
     else
@@ -704,6 +797,17 @@ case "${1:-help}" in
         create_network
         start_ppt_frontend
         ;;
+    "start-report-front")
+        if [ -f .env ]; then
+            export $(grep -v '^#' .env | xargs)
+        else
+            set_default_env
+        fi
+        check_docker
+        check_image
+        create_network
+        start_report_frontend
+        ;;
     "stop-backend")
         stop_backend
         ;;
@@ -713,6 +817,11 @@ case "${1:-help}" in
     "stop-ppt-front")
         stop_ppt_frontend
         ;;
+    "stop-report-front")
+        log_ppt "🛑 停止Report前端服务..."
+        docker stop ${REPORT_FRONTEND_CONTAINER} 2>/dev/null || true
+        log_success "Report前端服务已停止"
+        ;;
     "logs-backend")
         show_backend_logs
         ;;
@@ -721,6 +830,9 @@ case "${1:-help}" in
         ;;
     "logs-ppt-front")
         show_ppt_logs
+        ;;
+    "logs-report-front")
+        show_report_logs
         ;;
     "clean")
         clean_all
