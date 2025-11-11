@@ -93,6 +93,9 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
   
   // ✅ PPT模板选择状态（每次刷新都恢复为默认值 cmit）
   const [selectedTemplate, setSelectedTemplate] = useState('cmit');
+  
+  // ✅ 模板选择器弹窗状态（从AskAI组件提升到父组件）
+  const [openTemplateSelector, setOpenTemplateSelector] = useState(false);
 
 
   // 定义一个重置AskAI组件的引用
@@ -745,6 +748,10 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
                   // ✅ PPT模板选择props
                   selectedTemplate={selectedTemplate}
                   setSelectedTemplate={setSelectedTemplate}
+                  
+                  // ✅ 模板选择器弹窗状态props
+                  openTemplateSelector={openTemplateSelector}
+                  setOpenTemplateSelector={setOpenTemplateSelector}
                   />
               </div>
             </div>
@@ -783,6 +790,8 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
           setIsDownloading={setIsDownloading}  // ✅ 新增：传递下载状态设置函数
           uploadedFile={uploadedFile}  // ✅ 新增：传递上传的文件信息
           selectedTemplate={selectedTemplate}  // ✅ 新增：传递模板选择
+          setSelectedTemplate={setSelectedTemplate}  // ✅ 新增：传递模板选择设置函数
+          setOpenTemplateSelector={setOpenTemplateSelector}  // ✅ 新增：传递模板选择器弹窗控制函数
         />
       </main>
     </section>

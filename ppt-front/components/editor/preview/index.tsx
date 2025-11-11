@@ -27,8 +27,21 @@ const getBaseUrl = () => {
   return `${window.location.origin}${basePath}/`;
 };
 
+// ✅ 判断是否是欢迎页面（defaultHTML）
+const isWelcomePage = (html: string): boolean => {
+  // 通过多个特征判断是否是欢迎页面
+  return html.includes('聚智｜氛围编程PPT助手') || 
+         html.includes('carousel-container') ||
+         html.includes('carousel-wrapper');
+};
+
 // ✅ 删除 CSS 混淆相关函数，改为使用外部 CSS 文件
 const processHtmlForIframe = (html: string, baseUrl: string, templateId: string): string => {
+  // ✅ 如果是欢迎页面，不添加任何base标签和CSS链接，直接返回原始HTML
+  if (isWelcomePage(html)) {
+    return html;
+  }
+
   // 构建外部 CSS 文件的 URL
   const cssUrl = `/agentV2/general-agent/ppt/ppt-templates/${templateId}/style.css`;
 
@@ -86,6 +99,8 @@ export const Preview = ({
   setIsDownloading,  // ✅ 新增：从父组件接收下载状态设置函数
   uploadedFile,  // ✅ 新增：从父组件接收上传的文件信息
   selectedTemplate = "cmit",  // ✅ 新增：模板选择
+  setSelectedTemplate,  // ✅ 新增：模板选择设置函数
+  setOpenTemplateSelector,  // ✅ 新增：模板选择器弹窗控制函数
 }: {
   html: string;
   isResizing: boolean;
@@ -106,6 +121,8 @@ export const Preview = ({
   setIsDownloading: React.Dispatch<React.SetStateAction<boolean>>;  // ✅ 新增：下载状态设置函数
   uploadedFile?: File | null;  // ✅ 新增：上传的文件信息
   selectedTemplate?: string;  // ✅ 新增：PPT模板ID
+  setSelectedTemplate?: (template: string) => void;  // ✅ 新增：模板选择设置函数
+  setOpenTemplateSelector?: React.Dispatch<React.SetStateAction<boolean>>;  // ✅ 新增：模板选择器弹窗控制函数
 }) => {
   // ✅ 添加计算属性：任一模式正在生成
   const isAnyGenerating = isUIGenerating || isPPTGenerating;
@@ -143,6 +160,46 @@ export const Preview = ({
   useEffect(() => {
     setIsMounted(true);
   }, []);
+
+  // ✅ 监听来自 iframe 的模板选择消息
+  useEffect(() => {
+    const handleMessage = (event: MessageEvent) => {
+      // 验证消息来源和类型
+      if (event.data && event.data.type === 'SELECT_TEMPLATE') {
+        const templateId = event.data.templateId;
+        
+        // 验证模板ID是否有效
+        if (templateId && setSelectedTemplate) {
+          console.log('📩 收到模板选择消息:', templateId);
+          setSelectedTemplate(templateId);
+          
+          // 给用户反馈
+          const templateNames: Record<string, string> = {
+            'cmit': '中国移动经典模板',
+            'simple': '中国移动简约模板',
+            'tech': '中国移动科技模板'
+          };
+          const templateName = templateNames[templateId] || templateId;
+          toast.success(`已选择：${templateName}`, { 
+            duration: 2000 
+          });
+          
+          // ✅ 短暂延迟200ms后打开模板选择器，让用户可以确认或修改选择
+          setTimeout(() => {
+            setOpenTemplateSelector?.(true);
+          }, 200);
+        }
+      }
+    };
+
+    // 添加事件监听器
+    window.addEventListener('message', handleMessage);
+
+    // 清理函数
+    return () => {
+      window.removeEventListener('message', handleMessage);
+    };
+  }, [setSelectedTemplate, setOpenTemplateSelector]);
 
   // 🔍 调试: 监控sessionDir和pptStatus的变化
   // useEffect(() => {
@@ -1066,6 +1123,11 @@ export const Preview = ({
   const finalSrcDoc = useMemo(() => {
     if (!isMounted || !isClient) return EMPTY_IFRAME_CONTENT;
     if (mode === 'ppt') {
+      // ✅ 如果是欢迎页面，直接返回原始HTML，不添加任何包装或CSS
+      if (isWelcomePage(html)) {
+        return html;
+      }
+
       // ✅ 构建外部 CSS 文件的 URL
       const cssUrl = `/agentV2/general-agent/ppt/ppt-templates/${selectedTemplate}/style.css`;
       

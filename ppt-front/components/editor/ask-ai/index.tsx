@@ -192,6 +192,10 @@ export function AskAI({
   // ✅ 新增：模板选择props
   selectedTemplate,
   setSelectedTemplate,
+  
+  // ✅ 模板选择器弹窗状态props
+  openTemplateSelector,
+  setOpenTemplateSelector,
 }: {
   html: string;
   setHtml: (html: string) => void;
@@ -244,6 +248,10 @@ export function AskAI({
   // ✅ 新增：模板选择props类型
   selectedTemplate: string;
   setSelectedTemplate: (template: string) => void;
+  
+  // ✅ 模板选择器弹窗状态props类型
+  openTemplateSelector: boolean;
+  setOpenTemplateSelector: React.Dispatch<React.SetStateAction<boolean>>;
 }) {
   const refThink = useRef<HTMLDivElement | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
@@ -263,9 +271,7 @@ export function AskAI({
   const [isFollowUp, setIsFollowUp] = useState(false);
   const [uploadedFileContent, setUploadedFileContent] = useState<string>("");
   
-  // ✅ PPT模板选择状态已通过props传入，不再在组件内部定义
-  const [openTemplateSelector, setOpenTemplateSelector] = useState(false);
-  
+  // ✅ PPT模板选择状态和弹窗状态已通过props传入，不再在组件内部定义
   // PPT相关状态现在通过props传入，不再在组件内部定义
 
   // ✅ 添加计算属性：任一模式正在生成
@@ -1147,6 +1153,7 @@ const generateOutlineFromFile = async () => {
                 open={openTemplateSelector}
                 onClose={setOpenTemplateSelector}
                 disabled={pptStage === 'generating' || pptStage === 'preview'}  // ✅ 只在生成中和生成后置灰
+                // disabled={pptStage === 'generating'}  // ✅ 只在生成中置灰
               />
             )}
             <Settings
