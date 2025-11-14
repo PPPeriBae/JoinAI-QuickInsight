@@ -80,6 +80,8 @@
   },
   "overrides": {
     "path-to-regexp": "^8.0.0",
-    "resolve": "^1.22.8"
+    "resolve": "^1.22.8",
+    "nanoid": "3.3.8",
+    "esbuild": "^0.24.2"
   }
 }
