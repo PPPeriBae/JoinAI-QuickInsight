@@ -576,6 +576,7 @@ const generateOutlineFromFile = async () => {
         // `基于以下JSON格式大纲生成PPT:\n${outlineText}`,
         `基于JSON格式页面内容生成PPT`,
         model as string, // Pass the selected model
+        selectedTemplate as string, // 传递选中的模板
         (data: any) => {
           if (data.content) {
             pptContent += data.content;
@@ -590,8 +591,7 @@ const generateOutlineFromFile = async () => {
             }
           }
         },
-        undefined, // signal
-        selectedTemplate as string // 传递选中的模板
+        undefined // signal
       );
 
       setPptProgress({ stage: 'PPT生成完成', progress: 100 });
@@ -793,7 +793,7 @@ const generateOutlineFromFile = async () => {
               setIsUIGenerating(false);  // ✅ 修复小写错误并重命名
               setHasAsked(true);
               if (selectedModel?.isThinker) {
-                setModel(MODELS[0].value);
+                setModel(MODELS[0].value ?? "Qwen3-235B_sort1");
               }
               if (audio.current) audio.current.play();
 
@@ -1226,7 +1226,7 @@ const generateOutlineFromFile = async () => {
                 onCheckedChange={(e) => {
                   if (!isEditableModeEnabled) {
                     if (e === true && !isTheSameHtml(html) && selectedModel?.isThinker) {
-                    setModel(MODELS[0].value);
+                    setModel(MODELS[0].value ?? "Qwen3-235B_sort1");
                   }
                   setIsFollowUp(e === true);
                   }
