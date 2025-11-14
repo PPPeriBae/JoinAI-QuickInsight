@@ -28,6 +28,7 @@ export function Settings({
   isFollowUp = false,
   onChange,
   onModelChange,
+  disabled = false,
 }: {
   open: boolean;
   provider: string;
@@ -37,8 +38,8 @@ export function Settings({
   onClose: React.Dispatch<React.SetStateAction<boolean>>;
   onChange: (provider: string) => void;
   onModelChange: (model: string) => void;
+  disabled?: boolean;
 }) {
-  const [selectedModel, setSelectedModel] = useState(model); // 添加状态
   const [isClient, setIsClient] = useState(false);
 
   useEffect(() => {
@@ -69,10 +70,15 @@ export function Settings({
 
   return (
     <div className="">
-      <Popover open={open} onOpenChange={onClose}>
+      <Popover open={open && !disabled} onOpenChange={onClose}>
         <PopoverTrigger asChild>
-          <Button variant="black" size="sm" className="shadow-sm dark:shadow-none border-2 border-border/60 dark:border-border hover:border-border dark:hover:border-border hover:shadow-md dark:hover:shadow-none transition-all duration-200">
-            {isClient ? getModelLabel(selectedModel) : "DeepSeek V3"} {/* 避免Hydration错误 */}
+          <Button 
+            variant="black" 
+            size="sm" 
+            disabled={disabled}
+            className="shadow-sm dark:shadow-none border-2 border-border/60 dark:border-border hover:border-border dark:hover:border-border hover:shadow-md dark:hover:shadow-none transition-all duration-200"
+          >
+            {isClient ? getModelLabel(model) : "Qwen3 235B"} {/* ✅ 直接使用 model prop，而不是 selectedModel state */}
           </Button>
         </PopoverTrigger>
         <PopoverContent
@@ -92,12 +98,11 @@ export function Settings({
               {/* <p className="text-neutral-300 text-sm mb-2.5">
                 请选择想要使用的模型
               </p> */}
-              <Select defaultValue={model} onValueChange={(value) => {
-                onModelChange(value); // 更新模型
-                setSelectedModel(value); // 更新选中的模型
+              <Select value={model} onValueChange={(value) => {
+                onModelChange(value); // ✅ 使用 value 替代 defaultValue，确保响应外部状态变化
               }}>
                 <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Select a DeepSeek model" />
+                  <SelectValue placeholder="选择模型" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>

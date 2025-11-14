@@ -164,7 +164,8 @@ export class PPTApiClient {
     prompt: string = "",
     model: string, // CHANGE: Added model parameter
     onChunk?: (data: PPTStreamData) => void,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    template: string // 新增：模板参数
   ): Promise<string> {
     const sessionId = this.getSessionId();
     const requestId = `req_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
@@ -174,13 +175,14 @@ export class PPTApiClient {
     pptLogger.logRequestStatus('/generate_ppt', 'POST', sessionId, requestId);
 
     // 记录请求内容
-    const requestData = { session_dir: sessionDir, model, prompt };
+    const requestData = { session_dir: sessionDir, model, prompt, template };
     pptLogger.logRequestContent(requestData, sessionId, requestId);
 
     const formData = new FormData();
     formData.append('session_dir', sessionDir);
     formData.append('model', model); // CHANGE: Use the provided model
     formData.append('prompt', prompt);
+    formData.append('template', template); // 新增：添加模板参数
 
     const response = await fetch(`${this.baseUrl}/generate_ppt`, {
       method: 'POST',
@@ -254,9 +256,10 @@ export class PPTApiClient {
    * 5. 下载PPT接口
    * POST /download
    */
-  async downloadPPT(sessionDir: string): Promise<Blob> {
+  async downloadPPT(sessionDir: string, template: string): Promise<Blob> {
     const formData = new FormData();
     formData.append('session_dir', sessionDir);
+    formData.append('template', template);
 
     const response = await fetch(`${this.baseUrl}/download`, {
       method: 'POST',
@@ -624,11 +627,11 @@ export class PPTWorkflow {
   /**
    * 下载当前PPT
    */
-  async downloadCurrentPPT(): Promise<Blob> {
+  async downloadCurrentPPT(template: string): Promise<Blob> {
     if (!this.sessionDir) {
       throw new Error('没有活动的PPT会话');
     }
-    return this.apiClient.downloadPPT(this.sessionDir);
+    return this.apiClient.downloadPPT(this.sessionDir, template);
   }
 
   /**
