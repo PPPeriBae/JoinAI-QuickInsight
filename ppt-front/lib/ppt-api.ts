@@ -163,9 +163,9 @@ export class PPTApiClient {
     sessionDir: string,
     prompt: string = "",
     model: string, // CHANGE: Added model parameter
+    template: string, // 新增：模板参数（必选，放在可选参数前）
     onChunk?: (data: PPTStreamData) => void,
-    signal?: AbortSignal,
-    template: string // 新增：模板参数
+    signal?: AbortSignal
   ): Promise<string> {
     const sessionId = this.getSessionId();
     const requestId = `req_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
@@ -569,9 +569,11 @@ export class PPTWorkflow {
   private apiClient: PPTApiClient;
   private sessionDir: string | undefined = undefined;
   private model: string = 'gpt-4-turbo';
+  private template: string = 'cmit'; // 默认模板
 
-  constructor() {
+  constructor(template: string = 'cmit') {
     this.apiClient = new PPTApiClient();
+    this.template = template;
   }
 
   /**
@@ -609,6 +611,7 @@ export class PPTWorkflow {
         this.sessionDir,
         prompt,
         this.model,
+        this.template,
         (data) => {
           if (data.content) {
             onProgress?.('生成PPT中...', 90, data.content);
@@ -656,6 +659,6 @@ export function createPPTApiClient(): PPTApiClient {
 /**
  * 创建PPT工作流实例
  */
-export function createPPTWorkflow(): PPTWorkflow {
-  return new PPTWorkflow();
+export function createPPTWorkflow(template: string = 'cmit'): PPTWorkflow {
+  return new PPTWorkflow(template);
 }

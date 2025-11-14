@@ -12,9 +12,14 @@ import { PPTWorkflow, createPPTWorkflow } from '@/lib/ppt-api';
 interface PPTFileUploadProps {
   onPPTGenerated?: (html: string) => void;
   onError?: (error: string) => void;
+  selectedTemplate?: string; // 从父组件传入的模板
 }
 
-export function PPTFileUpload({ onPPTGenerated, onError }: PPTFileUploadProps) {
+export function PPTFileUpload({ 
+  onPPTGenerated, 
+  onError,
+  selectedTemplate = 'cmit' // 默认使用 cmit 模板
+}: PPTFileUploadProps) {
   const [file, setFile] = useState<File | null>(null);
   const [prompt, setPrompt] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
@@ -81,8 +86,8 @@ export function PPTFileUpload({ onPPTGenerated, onError }: PPTFileUploadProps) {
     setProgressContent('');
 
     try {
-      // 创建工作流实例
-      workflowRef.current = createPPTWorkflow();
+      // 创建工作流实例（传入选中的模板）
+      workflowRef.current = createPPTWorkflow(selectedTemplate);
       
       // 创建中断控制器
       abortControllerRef.current = new AbortController();
@@ -138,7 +143,7 @@ export function PPTFileUpload({ onPPTGenerated, onError }: PPTFileUploadProps) {
     }
 
     try {
-      const blob = await workflowRef.current.downloadCurrentPPT();
+      const blob = await workflowRef.current.downloadCurrentPPT(selectedTemplate);
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
