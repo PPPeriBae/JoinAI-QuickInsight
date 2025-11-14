@@ -270,7 +270,7 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
       let initialPreviewWidth: number;
       
       if (mode === "ppt") {
-        initialEditorWidth = availableWidth * 0.35;
+        initialEditorWidth = availableWidth * 0.4;
         initialPreviewWidth = availableWidth - initialEditorWidth;
       } else {
         initialEditorWidth = availableWidth / 3;
