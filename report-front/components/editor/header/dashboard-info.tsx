@@ -239,7 +239,7 @@ export function DashboardInfo() {
           
           {lastUpdated && (
             <div className="flex justify-between items-center text-xs text-gray-500">
-              <span>最后更新：{lastUpdated.toLocaleTimeString()}</span>
+              <span>最后更新：{lastUpdated?.toLocaleTimeString()}</span>
               <span className="flex items-center gap-1">
                 <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
                 自动刷新
