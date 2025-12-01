@@ -39,8 +39,8 @@ log_ppt() {
 # 配置变量
 IMAGE_NAME="joinai-offline"
 # 默认使用 v5 版本，根据实际架构选择
-#IMAGE_TAG="arm64-v5"
-IMAGE_TAG="amd64-v5"
+IMAGE_TAG="arm64-v5"
+# IMAGE_TAG="amd64-v5"
 UI_FRONTEND_CONTAINER="joinai-ui-frontend-offline"
 BACKEND_CONTAINER="joinai-v5-backend-offline"
 PPT_FRONTEND_CONTAINER="joinai-ppt-frontend-offline"
@@ -349,6 +349,8 @@ start_report_frontend() {
         -e SERVICE_MODE=report-frontend \
         -e NODE_ENV=${NODE_ENV:-production} \
         -e PORT=${REPORT_FRONTEND_PORT:-3012} \
+        -e NEXT_PUBLIC_BASE_PATH=/agentV2/general-agent/report \
+        -e NEXT_PUBLIC_API_URL=http://localhost:8079/agentV2/general-agent/report/backend \
         -v $(pwd)/report-front:/app \
         -v /app/node_modules \
         -v $(pwd)/shared/public:/app/public:ro \
