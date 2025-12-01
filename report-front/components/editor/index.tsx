@@ -208,11 +208,8 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
       removeHtmlStorage();
     }
 
-    if (mode === "ppt") {
-      const initialHtml = project?.html ?? (htmlStorage as string) ?? defaultHTML;
-      const initialOutline = htmlToOutline(initialHtml);
-      setOutline(initialOutline);
-    }
+    // Report mode doesn't need outline initialization
+    // mode is always "report" in this component
 
     resetLayout();
     if (!resizer.current) return;
@@ -281,14 +278,9 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
               <CopyIcon
                 className="size-4 absolute top-2 right-5 text-muted-foreground hover:text-foreground z-10 cursor-pointer"
                 onClick={() => {
-                  if (mode === "ppt") {
-                    const outlineText = outlineToPrompt(outline);
-                    copyToClipboard(outlineText);
-                    toast.success("已复制页面内容");
-                  } else {
-                    copyToClipboard(html);
-                    toast.success("已复制HTML");
-                  }
+                  // Report mode always copies HTML
+                  copyToClipboard(html);
+                  toast.success("已复制HTML");
                 }}
               />
               
