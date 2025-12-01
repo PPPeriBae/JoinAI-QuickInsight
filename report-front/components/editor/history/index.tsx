@@ -73,7 +73,7 @@ export function History({
   setSessionDir?: (sessionDir: string | undefined) => void;
   setPptStatus?: (status: 'idle' | 'outlining' | 'generating' | 'done') => void;
   setUserEditedOutline?: (outline: TreeNode[]) => void;
-  mode?: "ui" | "ppt";
+  mode?: "ui" | "ppt" | "report";
 }) {
   return (
     <Popover>

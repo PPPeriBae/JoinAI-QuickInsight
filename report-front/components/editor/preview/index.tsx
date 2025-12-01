@@ -471,7 +471,7 @@ export const Preview = ({
   currentTab: string;
   isEditableModeEnabled?: boolean;
   onClickElement?: (element: HTMLElement) => void;
-  mode?: "ui" | "ppt";
+  mode?: "ui" | "ppt" | "report";
   onHtmlChange?: (newHtml: string) => void;
   sessionDir?: string | undefined;
   pptStatus?: 'idle' | 'outlining' | 'generating' | 'done';
