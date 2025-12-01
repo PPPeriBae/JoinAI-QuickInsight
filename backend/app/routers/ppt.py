@@ -27,7 +27,7 @@ from .PPT.prompt_utils import get_prompt
 from .PPT.juzhi_html2pptx_new import html2pptx
 from .PPT.html_validator import validate_html_content
 from .PPT.outline_validator import JsonValidator
-from .PPT.html_parser import process_image_paths_in_html, extract_image_references, replace_image_urls_with_filenames
+from .PPT.html_parser import process_image_paths_in_html, extract_image_references, replace_image_urls_with_filenames, replace_css_paths
 
 from app.database import get_database
 from app.services.stats_service import StatsService
@@ -353,16 +353,23 @@ async def generate_img_desc(session_dir: str,
     # 从session_dir中提取session_id简记为sid，用于跟踪完整的数据链路，避免与大模型的log冲突
     sid = session_dir.split("/")[-1]
     img_dir = Path(session_dir) / "images"
-    
+    img_desc_file_path = Path(session_dir) / "img_desc.json"
+
     logger.info(f"[PPT-IMG-DESC][SID:{sid}] 开始图片描述生成, model={model}")
     
     if not img_dir.exists():
         logger.info(f"[PPT-IMG-DESC][SID:{sid}] 图片目录不存在: {img_dir}")
+        # 创建空img_desc.json文件
+        with open(img_desc_file_path, "w", encoding="utf-8") as f:
+            json.dump({}, f, ensure_ascii=False, indent=4) 
         return
     
     img_files = list(img_dir.glob("*.png"))
     if not img_files:
         logger.info(f"[PPT-IMG-DESC][SID:{sid}] No PNG images found in {img_dir}")
+        # 创建空img_desc.json文件
+        with open(img_desc_file_path, "w", encoding="utf-8") as f:
+            json.dump({}, f, ensure_ascii=False, indent=4)        
         return
     
     logger.info(f"[PPT-IMG-DESC][SID:{sid}] Found {len(img_files)} images to process")
@@ -472,7 +479,6 @@ async def generate_img_desc(session_dir: str,
     logger.info(f"[PPT-IMG-DESC][SID:{sid}] Image description generation completed. Successfully processed {len(img_desc)}/{len(img_files)} images")
     
     # 将图片描述保存到会话目录的img_desc.json文件
-    img_desc_file_path = Path(session_dir) / "img_desc.json"
     with open(img_desc_file_path, "w", encoding="utf-8") as f:
         json.dump(img_desc, f, ensure_ascii=False, indent=4)
     logger.info(f"[PPT-IMG-DESC][SID:{sid}] Image descriptions saved to '{img_desc_file_path}'")
@@ -483,13 +489,15 @@ async def generate_img_desc(session_dir: str,
 @router.post("/generate_ppt")
 async def generate_ppt(session_dir: str = Form(...),
                         model: str = Form(...),
-                        prompt: Optional[str] = Form(default="")):
+                        prompt: Optional[str] = Form(default=""),
+                        template: str = Form(...)):
     """
     生成PPT
     Args:
         session_dir: 会话目录
         model: 模型名称
         prompt: 用户提示词
+        template: PPT模板名称（cmit/simple/tech）
         
     Returns:
         StreamingResponse: 流式响应
@@ -523,25 +531,28 @@ async def generate_ppt(session_dir: str = Form(...),
     except Exception as stats_error:
         logger.error(f"[STATS] Exception while recording stats: {str(stats_error)}", exc_info=True)
     
-    logger.info(f"[PPT-GENERATE][SID:{sid}] Read outline success! session_dir={session_dir}, prompt={prompt}")
+    logger.info(f"[PPT-GENERATE][SID:{sid}] Read outline success! session_dir={session_dir}, prompt={prompt}, template={template}")
         
     async def generate_stream():
         # 生成会话ID用于log追踪
         session_id = f"ppt_generate_{session_dir.split('/')[-1]}"
 
         try:
-            logger.info(f"[PPT-GENERATE][SID:{sid}] Start Generating PPT... session_dir={session_dir}")
+            logger.info(f"[PPT-GENERATE][SID:{sid}] Start Generating PPT... session_dir={session_dir}, template={template}")
 
             # 按照大纲分页生成PPT的HTML
             full_html = ""
-            ppt_prompt = get_prompt("ppt")
+            ppt_prompt = get_prompt("ppt", template=template)
             
             # 生成首页HTML
             title = outline.get("title", "总标题")
             speaker = outline.get("speaker", "发言人")
             date = outline.get("date", datetime.now().strftime("%Y-%m-%d"))
             
-            cover_page_html = Template(ppt_prompt['cover_page_html']).render(title=title, speaker=speaker, date=date)
+            if template == "simple":
+                cover_page_html = Template(ppt_prompt['cover_page_html']).render(title=title, date=date)
+            else:
+                cover_page_html = Template(ppt_prompt['cover_page_html']).render(title=title, speaker=speaker, date=date)
             yield f"data: {json.dumps({'content': cover_page_html})}\n\n"
             
             full_html += cover_page_html
@@ -671,7 +682,8 @@ async def generate_ppt(session_dir: str = Form(...),
                             # 每页输出一次处理后的html代码
                             yield f"data: {json.dumps({'content': processed_page_html})}\n\n"
                             # 注意：将原始HTML添加到full_html中，而不是处理后的HTML，方便后续下载时图片引用
-                            full_html += page_html
+                            # full_html += page_html
+                            full_html += processed_page_html
                             break
                         else:
                             logger.warning(f"[PPT-GENERATE][SID:{sid}] 生成的HTML不合法: {errors}")
@@ -729,11 +741,13 @@ async def generate_ppt(session_dir: str = Form(...),
 
 
 @router.post("/download")
-async def download_ppt(session_dir: str = Form(...)):
+async def download_ppt(session_dir: str = Form(...),
+                        template: str = Form(...)):
     """
     下载PPT
     Args:
         session_dir: 会话目录
+        template: PPT模板名称（cmit/simple/tech）
     Returns:
         FileResponse: 文件响应
     """
@@ -748,6 +762,15 @@ async def download_ppt(session_dir: str = Form(...)):
         # 读取HTML内容
         with open(ppt_html_file_path, "r", encoding="utf-8") as f:
             html_content = f.read()
+        
+        # 将HTML中的图片URL替换为文件名
+        html_content = replace_image_urls_with_filenames(html_content)
+        # 将HTML中的CSS文件名替换为模板对应的名称{template}_style.css
+        if template != "cmit":
+            html_content = replace_css_paths(html_content, template)
+        # 保存处理后的HTML到result.html文件（覆盖原有内容）
+        with open(ppt_html_file_path, "w", encoding="utf-8") as f:
+            f.write(html_content)
         # 提取图片路径
         images = extract_image_references(html_content)
         images = [Path(session_dir) / "images" / img for img in images]
@@ -850,7 +873,7 @@ async def modify_html(session_dir: str = Form(...), html: str = Form(...)):
             raise HTTPException(status_code=400, detail="会话目录不存在")
         
         # 将HTML中的图片URL替换回文件名
-        html = replace_image_urls_with_filenames(html)
+        # html = replace_image_urls_with_filenames(html)
         # 保存HTML到result.html文件（覆盖原有内容）
         html_file_path = session_path / "result.html"
         with open(html_file_path, "w", encoding="utf-8") as f:

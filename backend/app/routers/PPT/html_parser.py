@@ -229,10 +229,43 @@ def validate_image_paths(html_content: str, session_dir: str) -> Tuple[bool, Lis
     
     return all_exist, missing_images
 
+def replace_css_paths(html_content: str, template: str) -> str:
+    """
+    将HTML中的CSS路径由统一的style.css替换为模板对应的名称{template}_style.css
+
+    Args:
+        html_content: 原始HTML内容
+        template: 模板名称
+        
+    Returns:
+        str: 处理后的HTML内容，CSS路径被替换为模板对应的名称{template}_style.css
+        
+    """
+    if not html_content or not template:
+        return html_content
+    
+    logger.info(f"[HTML-PARSER] Replacing CSS paths with template: {template}")
+    
+    # 匹配link标签的正则表达式，支持单引号、双引号和无引号的href属性
+    link_pattern = r'<link\s+[^>]*href\s*=\s*["\']?([^"\'>\s]+)["\']?[^>]*>'
+    
+    def replace_link_href(match):
+        full_tag = match.group(0)
+        href_value = match.group(1)
+            
+        # 替换href属性值
+        template_name ="yingxiao" if template == "simple" else template # 兼容html2pptx营销模板的PPT转换
+        new_tag = re.sub(r'href\s*=\s*["\']?[^"\'>\s]+["\']?', f'href="{template_name}_style.css"', full_tag)
+        logger.info(f"[HTML-PARSER] Replaced CSS path: {href_value} -> {template_name}_style.css")
+        return new_tag
+    
+    # 执行替换
+    processed_html = re.sub(link_pattern, replace_link_href, html_content, flags=re.IGNORECASE)
+    return processed_html
 
 if __name__ == "__main__":
-    sid = "359e8a97-302a-41e5-b1d6-bc6954278891"
+    sid = "0274a961-9255-457e-89b7-c7fb2b481818"
     with open(f"/app/output/{sid}/result.html","r") as f:
         html_content = f.read()
-    html = replace_image_urls_with_filenames(html_content)
+    html = replace_css_paths(html_content, "simple")
     print(html)

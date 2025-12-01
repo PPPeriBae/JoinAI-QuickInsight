@@ -1,0 +1,622 @@
+body {
+    margin: 0;
+    padding: 0;
+    font-family: "微软雅黑", "Microsoft YaHei", sans-serif;
+    background: white;
+    }
+    
+  /* 页面全局样式 */
+  .slide {
+    position: relative;
+    width: 1280px;
+    height: 720px;
+    margin: 0 auto 40px auto;
+    box-sizing: border-box;
+    page-break-after: always;
+  }
+  
+  
+  /* 封面页 */
+  .cover {
+    width: 100%;
+    height: 100%;
+    background-image: url("static/cover.png");
+    background-size: cover;
+    background-position: center;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 120px;
+  }
+  
+  /* 封面页-标题 */
+  .cover .title {
+    font-size: 72px;
+    font-weight: bold;
+    color:rgb(0, 112, 192);
+    text-align: center;
+    margin-top: 80px;
+  }
+  
+  /* 封面页-日期 */
+  .cover .date {
+    font-size: 24px;
+    font-weight: bold;
+    color:rgb(0, 112, 192);
+    text-align: center;
+  }
+  
+  /* 内容页 */
+  .content {
+    width: 100%;
+    height: 100%;
+    background-image: url("static/content.png");
+    background-size: cover;
+    background-position: center;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  
+  /* 内容页-标题 */
+  .title {
+    font-size: 36px;
+    font-weight: bold;
+    color: rgb(0, 112, 192);
+    text-align: left;
+    margin: 40px 20px;
+  }
+  
+  /* 内容页-目录 */
+  .toc {
+    flex: 1;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+  
+  .toc-list {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 70%;
+    width: 100%;
+    align-items: center;
+  }
+  
+  .toc-list li {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    width: 50%;
+  }
+  
+  .toc-list .num {
+    color: white;
+    font-size: 28px;
+    font-weight: bold;
+    text-align: center;
+    background-color: rgb(128, 128, 128);
+    width: 100px;
+    padding: 10px 0;
+    border-radius: 4px;
+  }
+  
+  .toc-list .text {
+    color: white;
+    font-size: 28px;
+    font-weight: bold;
+    text-align: center;
+    background-color: rgb(128, 128, 128);
+    width: 500px;
+    padding: 10px 0;
+    border-radius: 4px;
+  }
+  
+  .toc-list li.current .num,
+  .toc-list li.current .text {
+    background-color: rgb(0, 112, 192);
+  }
+  
+  /* 内容页-单栏 */
+  .single {
+    height: 70%;
+    width: 85%;
+    margin: auto;
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+  }
+  
+  .single .column {
+    height: auto;
+    width: 100%;
+    background-color: rgba(255, 255, 255, 0.9);
+    border: 1px solid rgba(152, 192, 229, 0.9);
+    padding: 25px;
+    padding-top: 50px;
+    box-sizing: border-box;
+    border-radius: 12px;
+    position: relative;
+    margin-top: 50px;
+  }
+  
+  .single .subtitle {
+    color: white;
+    background-color:rgb(91, 155, 213);
+    font-size: 24px;
+    font-weight: bold;
+    line-height: 1.5;
+    text-align: center;
+    padding: 8px 16px;
+    position: absolute;
+    top: -25px;
+    width: 50%;
+    left: 20px; 
+    box-sizing: border-box;
+  }
+  
+  /* 内容页-双栏 */
+  .double {
+    height: 70%;
+    width: 85%;
+    margin: auto;
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+  }
+  
+  .double .column {
+    height: auto;
+    width: 45%;
+    background-color: rgba(255, 255, 255, 0.9);
+    border: 1px solid rgba(152, 192, 229, 0.9);
+    padding: 20px;
+    box-sizing: border-box;
+    border-radius: 0 0 12px 12px;
+    position: relative;
+    margin-top: 50px;
+  }
+  
+  .double .subtitle {
+    color: white;
+    font-size: 24px;
+    font-weight: bold;
+    line-height: 1.5;
+    text-align: center;
+    padding: 8px 16px;
+    border-radius: 12px 12px 0 0;
+    position: absolute;
+    top: -50px;
+    width: calc(100% + 2px);
+    left: -1px; 
+    box-sizing: border-box;
+    background: linear-gradient(
+      to right,
+      rgb(91, 155, 213),
+      rgb(152, 192, 229)
+    );
+  }
+  
+  /* 内容页-三栏 */
+  .triple {
+    height: 70%;
+    width: 85%;
+    margin: auto;
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+  } 
+  
+  .triple .column {
+    height: auto;
+    width: 30%;
+    background-color: rgba(255, 255, 255, 0.9);
+    border: 2px solid rgb(165, 165, 165);
+    padding: 20px;
+    padding-top: 50px;
+    box-sizing: border-box;
+    border-radius: 12px;
+    position: relative;
+    margin-top: 50px;
+  }
+  
+  .triple .subtitle {
+    color: white;
+    font-size: 22px;
+    font-weight: bold;
+    line-height: 1.5;
+    text-align: center;
+    padding: 8px 16px;
+    position: absolute;
+    top: -25px;
+    width: 80%;
+    left: 50%;
+    transform: translateX(-50%);
+    box-sizing: border-box;
+  }
+  
+  .triple .subtitle.left {
+    background-color: rgb(152, 198, 156);
+  }
+  .triple .subtitle.middle {
+    background-color: rgb(152, 192, 229);
+  }
+  .triple .subtitle.right {
+    background-color: rgb(151, 199, 193);
+  }
+  
+  /* 内容页-四栏 */
+  .quad {
+    height: 70%;
+    width: 85%;
+    margin: auto;
+    display: grid;
+    grid-template-columns: 1fr 1fr; 
+    grid-template-rows: 1fr 1fr;
+    column-gap: 60px; 
+    row-gap: 20px; 
+  }
+  
+  .quad .column {
+    background-color: rgba(255, 255, 255, 0.9);
+    border: 1px solid rgb(165, 165, 165);
+    padding: 20px;
+    padding-top: 50px;
+    box-sizing: border-box;
+    border-radius: 12px;
+    position: relative;
+    margin-top: 50px;
+  }
+  
+  .quad .subtitle {
+    color: white;
+    font-size: 22px;
+    font-weight: bold;
+    line-height: 1.5;
+    background-color: rgb(91, 155, 213);
+    text-align: center;
+    padding: 8px 16px;
+    position: absolute;
+    top: -25px;
+    width: 75%;
+    left: 50%;
+    transform: translateX(-50%);
+    box-sizing: border-box;
+  }
+  
+  /* 内容页-五栏 */
+  .penta {
+    height: 70%;
+    width: 90%;
+    margin: auto;
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    grid-template-rows: repeat(2, 1fr);
+    column-gap: 80px;
+    row-gap: 20px;
+  }
+  
+  .penta .column {
+    background-color: rgb(245, 246, 248);
+    padding: 20px;
+    padding-top: 50px;
+    box-sizing: border-box;
+    border-radius: 12px;
+    position: relative;
+    margin-top: 50px;
+    grid-column: span 2;
+  }
+  
+  .penta .column:nth-child(1) { grid-column: 1 / span 2; grid-row: 1; }
+  .penta .column:nth-child(2) { grid-column: 3 / span 2; grid-row: 1; }
+  .penta .column:nth-child(3) { grid-column: 5 / span 2; grid-row: 1; }
+  
+  .penta .column:nth-child(4) { grid-column: 2 / span 2; grid-row: 2; }
+  .penta .column:nth-child(5) { grid-column: 4 / span 2; grid-row: 2; }
+  
+  .penta .subtitle {
+    color: white;
+    font-size: 22px;
+    font-weight: bold;
+    line-height: 1.5;
+    text-align: center;
+    border-radius: 12px;
+    padding: 8px 16px;
+    position: absolute;
+    top: -25px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: calc(100% + 20px);
+    box-sizing: border-box;
+    background: linear-gradient(
+      to right,
+      rgb(91, 155, 213),
+      rgb(152, 192, 229)
+    );
+  }
+  
+  /* 内容页-六栏 */
+  .hexa {
+    height: 70%;
+    width: 85%;
+    margin: auto;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr; 
+    grid-template-rows: 1fr 1fr;
+    column-gap: 20px; 
+    row-gap: 0px; 
+  }
+  
+  .hexa .column {
+    background-color: rgba(255, 255, 255, 0.9);
+    border: 1px solid rgb(165, 165, 165);
+    padding: 20px;
+    padding-top: 50px;
+    box-sizing: border-box;
+    border-radius: 12px;
+    position: relative;
+    margin-top: 50px;
+  }
+  
+  .hexa .subtitle {
+    color: white;
+    font-size: 22px;
+    font-weight: bold;
+    line-height: 1.5;
+    background-color: rgb(91, 155, 213);
+    text-align: center;
+    padding: 8px 16px;
+    position: absolute;
+    top: -25px;
+    width: 75%;
+    left: 50%;
+    transform: translateX(-50%);
+    box-sizing: border-box;
+  }
+  
+  /* 内容页-小标题 */
+  .item {
+    color: black;
+    font-size: 18px;
+    line-height: 1.5;
+    font-weight: bold;
+    margin-top: 5px;
+  }
+  
+  /* 内容页-正文 */
+  .text {
+    color: black;
+    font-size: 18px;
+    line-height: 1.5;
+  }
+  
+  /* 内容页-标红 */
+  .red {
+    color: rgb(192, 0, 0);
+    font-weight: bold;
+    }
+  
+  /* 内容页-图片 */
+  .image {
+    max-width: 100%; 
+    max-height: 100%; 
+    object-fit: contain;
+    display: block; 
+    margin: 10px auto; 
+  }
+  
+  /* 内容页-架构图片 */
+  .double .image-container {
+    flex: auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: auto;
+    max-width: 45%;
+  }
+  
+  /* 尾页 */
+  .end {
+    width: 100%;
+    height: 100%;
+    background-image: url("static/end.png");
+    background-size: cover;
+    background-position: center;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+  }
+  
+  /* 尾页-致谢 */
+  .end .thx {
+    font-size: 72px;
+    font-weight: bold;
+    color:rgb(0, 112, 192);
+    text-align: center;
+  }
+  
+  /* 架构图 */
+  .architecture {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: auto;
+    height: 70%;
+    width: 90%;
+  }
+  
+  /* 架构图-顶部模块 */
+  .architecture-top {
+    display: flex;
+    flex-direction: column;
+    border: 2px solid rgb(237, 125, 49);
+    border-radius: 4px;
+    padding: 10px;
+    gap: 10px;
+  }
+  
+  /* 顶部标题 */
+  .architecture-top .arch-title {
+    text-align: center;
+    font-size: 18px;
+    font-weight: bold;
+    color: rgb(0, 0, 0);
+  }
+  
+  .architecture-top .arch-items {
+    display: flex;
+    flex-direction: row; /* 水平排列 */
+    gap: 10px;
+  }
+  
+  .architecture-top .arch-item {
+    background-color: rgb(237, 125, 49);
+    color: white;
+    font-weight: bold;
+    text-align: center;
+    padding: 12px;
+    border-radius: 4px;
+    flex: 1;    /* 等分宽度*/
+    min-width: 150px;
+    white-space: normal;
+    word-break: break-word;
+    box-sizing: border-box;
+  }
+  
+  /* 架构图-下方两层模块 */
+  .architecture-bottom {
+    display: flex;
+    gap: 20px;
+  }
+  
+  .architecture-bottom .arch-section {
+    display: flex;
+    flex-direction: column;
+    border-radius: 4px;
+    padding: 10px;
+    gap: 10px;
+    box-sizing: border-box;
+  }
+  
+    /* 左右比例 */
+  .architecture-bottom .arch-section.left {
+    flex: 2;
+    border: 2px solid rgb(0, 112, 192);
+  }
+    
+  .architecture-bottom .arch-section.right {
+    flex: 1;
+    border: 2px solid rgb(95, 184, 95);
+  }
+  
+    /* 模块标题 */
+  .arch-section .section-title {
+      text-align: center;
+      font-size: 18px;
+      font-weight: bold;
+      color: rgb(0, 0, 0);
+  }
+  
+  /* 左侧 arch-item 每行3个，自动换行 */
+  .arch-section.left .section-items {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  
+  .arch-section.left .arch-item {
+    flex: 0 0 calc(33.333% - 10px);
+    display: flex;
+    flex-direction: column;
+    background-color: rgb(91, 155, 213);
+    color: white;
+    border-radius: 4px;
+    padding: 10px;
+    box-sizing: border-box;
+  }
+  
+  .arch-section.left .item-title,
+  .arch-section.right .item-title {
+    font-weight: bold;
+    text-align: center;
+    margin-bottom: 8px;
+    font-size: 16px;
+    color: white;
+  }
+  
+  /* 左侧 item-content 按列排列 */
+  .arch-section.left .item-content {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  
+  .arch-section.left .item-content div {
+    flex: 1 1 calc(33.333% - 6px);
+    background-color: rgba(255, 255, 255, 0.9);
+    color: rgb(0, 0, 0);
+    font-size: 12px;
+    border-radius: 2px;
+    padding: 4px;
+    display: flex;
+    align-items: center;      /* 垂直居中 */
+    justify-content: center;  /* 水平居中 */
+    text-align: center;       /* 多行文本居中 */
+    white-space: normal;      /* 允许换行 */
+    word-break: break-word;   /* 换行 */
+    box-sizing: border-box;
+  }
+  
+  /* 右侧 arch-item 按列排列 */
+  .arch-section.right .section-items {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  
+  .arch-section.right .arch-item {
+    background-color: rgb(95, 184, 95);
+    border-radius: 4px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+  }
+  
+  /* 右侧 item-content 每行3个，自动换行 */
+  .arch-section.right .item-content {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  
+  .arch-section.right .item-content div {
+    flex: 0 0 calc(33.333% - 6px);
+    background-color: rgba(255, 255, 255, 0.9);
+    color: rgb(0, 0, 0);
+    font-size: 12px;
+    border-radius: 2px;
+    padding: 4px;
+    display: flex;
+    align-items: center;      /* 垂直居中 */
+    justify-content: center;  /* 水平居中 */
+    text-align: center;       /* 多行文本居中 */
+    white-space: normal;      /* 允许换行 */
+    word-break: break-word;   /* 换行 */
+    box-sizing: border-box;
+  }
+  
+  @media print {
+    .slide {
+    page-break-after: always;
+    overflow: hidden;
+    }
+  }
+  
+  @page {
+    size: 1280px 720px;
+    margin: 0;
+  }

@@ -163,6 +163,7 @@ export class PPTApiClient {
     sessionDir: string,
     prompt: string = "",
     model: string, // CHANGE: Added model parameter
+    template: string, // 新增：模板参数（必选，放在可选参数前）
     onChunk?: (data: PPTStreamData) => void,
     signal?: AbortSignal
   ): Promise<string> {
@@ -174,13 +175,14 @@ export class PPTApiClient {
     pptLogger.logRequestStatus('/generate_ppt', 'POST', sessionId, requestId);
 
     // 记录请求内容
-    const requestData = { session_dir: sessionDir, model, prompt };
+    const requestData = { session_dir: sessionDir, model, prompt, template };
     pptLogger.logRequestContent(requestData, sessionId, requestId);
 
     const formData = new FormData();
     formData.append('session_dir', sessionDir);
     formData.append('model', model); // CHANGE: Use the provided model
     formData.append('prompt', prompt);
+    formData.append('template', template); // 新增：添加模板参数
 
     const response = await fetch(`${this.baseUrl}/generate_ppt`, {
       method: 'POST',
@@ -254,9 +256,10 @@ export class PPTApiClient {
    * 5. 下载PPT接口
    * POST /download
    */
-  async downloadPPT(sessionDir: string): Promise<Blob> {
+  async downloadPPT(sessionDir: string, template: string): Promise<Blob> {
     const formData = new FormData();
     formData.append('session_dir', sessionDir);
+    formData.append('template', template);
 
     const response = await fetch(`${this.baseUrl}/download`, {
       method: 'POST',
@@ -566,9 +569,11 @@ export class PPTWorkflow {
   private apiClient: PPTApiClient;
   private sessionDir: string | undefined = undefined;
   private model: string = 'gpt-4-turbo';
+  private template: string = 'cmit'; // 默认模板
 
-  constructor() {
+  constructor(template: string = 'cmit') {
     this.apiClient = new PPTApiClient();
+    this.template = template;
   }
 
   /**
@@ -606,6 +611,7 @@ export class PPTWorkflow {
         this.sessionDir,
         prompt,
         this.model,
+        this.template,
         (data) => {
           if (data.content) {
             onProgress?.('生成PPT中...', 90, data.content);
@@ -624,11 +630,11 @@ export class PPTWorkflow {
   /**
    * 下载当前PPT
    */
-  async downloadCurrentPPT(): Promise<Blob> {
+  async downloadCurrentPPT(template: string): Promise<Blob> {
     if (!this.sessionDir) {
       throw new Error('没有活动的PPT会话');
     }
-    return this.apiClient.downloadPPT(this.sessionDir);
+    return this.apiClient.downloadPPT(this.sessionDir, template);
   }
 
   /**
@@ -653,6 +659,6 @@ export function createPPTApiClient(): PPTApiClient {
 /**
  * 创建PPT工作流实例
  */
-export function createPPTWorkflow(): PPTWorkflow {
-  return new PPTWorkflow();
+export function createPPTWorkflow(template: string = 'cmit'): PPTWorkflow {
+  return new PPTWorkflow(template);
 }

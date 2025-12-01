@@ -1,7 +1,7 @@
-# JoinAI Vibe Coding v5.0 - 离线部署专用镜像
+# JoinAI Vibe Coding v5.1 - 离线部署专用镜像
 # 预装所有前后端依赖，适用于离线生产环境
-# v5.0 更新: 修复30个安全漏洞，升级关键依赖包
-FROM ubuntu:22.04-arm64
+# v5.1 更新: 修复32个安全漏洞，升级系统级Python包和Node.js依赖
+FROM ubuntu:22.04-amd64
 
 # 设置环境变量
 ENV DEBIAN_FRONTEND=noninteractive
@@ -73,22 +73,36 @@ RUN chown -R mongodb:mongodb /data/db
 # 环境准备阶段（不包含具体代码）
 # ================================
 
+# ================================
+# 修复系统级Python包的安全漏洞（第一步：升级系统包）
+# ================================
+# 先升级系统级别的Python包，修复Ubuntu 22.04自带的旧版本漏洞
+# 这是修复大部分漏洞的关键步骤
+RUN pip3 install --upgrade --no-cache-dir \
+    pip>=23.3 \
+    setuptools>=70.0.0 \
+    wheel>=0.38.1 \
+    cryptography>=43.0.1 \
+    PyJWT>=2.4.0 \
+    oauthlib>=3.2.1 \
+    zipp>=3.19.1
+
 # 创建Python虚拟环境（需要预先安装依赖）
 RUN python3.11 -m venv /app/venv \
     && /app/venv/bin/pip install --upgrade pip
 
 # ================================
-# 修复系统级Python包的安全漏洞
+# 修复虚拟环境中的Python包（第二步：确保虚拟环境也是最新版本）
 # ================================
-# 在虚拟环境中安装新版本覆盖系统包
-RUN /app/venv/bin/pip install --upgrade \
-    pip==23.3 \
-    setuptools==70.0.0 \
-    wheel==0.38.1 \
-    cryptography==42.0.0 \
-    PyJWT==2.4.0 \
-    oauthlib==3.2.1 \
-    zipp==3.19.1
+# 在虚拟环境中也安装最新版本，确保应用运行时使用的是安全版本
+RUN /app/venv/bin/pip install --upgrade --no-cache-dir \
+    pip>=23.3 \
+    setuptools>=70.0.0 \
+    wheel>=0.38.1 \
+    cryptography>=43.0.1 \
+    PyJWT>=2.4.0 \
+    oauthlib>=3.2.1 \
+    zipp>=3.19.1
 
 # ================================
 # 预安装依赖（离线环境支持）

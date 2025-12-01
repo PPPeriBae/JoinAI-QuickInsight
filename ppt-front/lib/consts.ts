@@ -454,8 +454,8 @@ export const defaultHTML = `<!DOCTYPE html>
         <div class="logo-container fade-in">
             <img class="logo" src="/agentV2/general-agent/ppt/logo.png" alt="聚智 Logo">
             <div class="title">
-                <h1>聚智｜氛围编程助手</h1>
-                <p class="p-subtitle fade-in delay-1">现在就开始您的智能编程之旅</p>
+                <h1>聚智｜氛围编程PPT助手</h1>
+                <p class="p-subtitle fade-in delay-1">专属模板·智能编排·多模态呈现</p>
             </div>
         </div>
     </header>
@@ -463,19 +463,19 @@ export const defaultHTML = `<!DOCTYPE html>
     <div class="carousel-container">
         <div class="carousel-wrapper">
             <div class="carousel">
-                <div class="carousel-item fade-in delay-1">
-                    <img src="/agentV2/general-agent/ppt/ui.png" alt="UI 设计助手">
-                    <div class="image-label">UI 设计助手</div>
+                <div class="carousel-item fade-in delay-1" data-template-id="cmit">
+                    <img src="/agentV2/general-agent/ppt/ppt-templates/cmit/cmit.png" alt="中国移动经典模板">
+                    <div class="image-label">中国移动经典模板</div>
                 </div>
                 
-                <div class="carousel-item fade-in delay-2">
-                    <img src="/agentV2/general-agent/ppt/ppt.png" alt="PPT 制作助手">
-                    <div class="image-label">PPT 制作助手</div>
+                <div class="carousel-item fade-in delay-2" data-template-id="simple">
+                    <img src="/agentV2/general-agent/ppt/ppt-templates/simple/simple.png" alt="中国移动简约模板">
+                    <div class="image-label">中国移动简约模板</div>
                 </div>
                 
-                <div class="carousel-item fade-in delay-3">
-                    <img src="/agentV2/general-agent/ppt/report.jpg" alt="报告生成助手">
-                    <div class="image-label">报告生成助手</div>
+                <div class="carousel-item fade-in delay-3" data-template-id="tech">
+                    <img src="/agentV2/general-agent/ppt/ppt-templates/tech/tech.png" alt="中国移动科技模板">
+                    <div class="image-label">中国移动科技模板</div>
                 </div>
             </div>
         </div>
@@ -512,6 +512,20 @@ export const defaultHTML = `<!DOCTYPE html>
                 button.addEventListener('click', () => {
                     currentIndex = index;
                     updateCarousel();
+                });
+            });
+            
+            // 轮播图项点击事件 - 选择模板
+            carouselItems.forEach((item) => {
+                item.addEventListener('click', (e) => {
+                    const templateId = item.getAttribute('data-template-id');
+                    if (templateId && window.parent) {
+                        // 向父窗口发送模板选择消息
+                        window.parent.postMessage({
+                            type: 'SELECT_TEMPLATE',
+                            templateId: templateId
+                        }, '*');
+                    }
                 });
             });
             
