@@ -12,7 +12,7 @@ export const api = axios.create({
 });
 
 export const apiServer = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_API_URL as string,
+  baseURL: process.env.NEXT_PUBLIC_API_URL || API_BASE_URL,
   headers: {
     cache: "no-store",
   },

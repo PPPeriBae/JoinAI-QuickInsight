@@ -53,14 +53,19 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
   );
   const [mode] = useState<"ui" | "ppt" | "report">("report");
 
-  const handleReset = () => {
-    if (isAiWorking) {
-      toast.warning("正在等待 AI 生成完成");
-      return;
-    }
-    
-    if (window.confirm("重置页面后将清空所有内容，确定继续吗？")) {
+  // 报告生成相关状态
+  const [uploadedReportFile, setUploadedReportFile] = useState<File | null>(null);
+  const [reportSessionId, setReportSessionId] = useState<string | null>(null);
+  const [isDownloading, setIsDownloading] = useState(false);
+
+  // ✅ 重置报告相关状态的函数，供AskAI组件调用（用于删除文件时重置）
+  const resetReportState = useCallback(() => {
+    // 清理报告相关状态
       setHtml(defaultHTML);
+    setUploadedReportFile(null);
+    setReportSessionId(null);
+    setSelectedElement(null);
+    setIsEditableModeEnabled(false);
       removeHtmlStorage();
       
       if (editorRef.current) {
@@ -76,9 +81,16 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
           }
         });
       }
-      
-      setSelectedElement(null);
-      setIsEditableModeEnabled(false);
+  }, [setHtml, removeHtmlStorage]);
+
+  const handleReset = () => {
+    if (isAiWorking) {
+      toast.warning("正在等待 AI 生成完成");
+      return;
+    }
+    
+    if (window.confirm("重置页面后将清空所有内容，确定继续吗？")) {
+      resetReportState();
       toast.success("页面已重置");
     }
   };
@@ -360,6 +372,13 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
                   currentOutline={[]}
                   triggerPPTGeneration={false}
                   setUserEditedOutline={() => {}}
+                  onResetReportState={resetReportState}
+                  uploadedReportFile={uploadedReportFile}
+                  setUploadedReportFile={setUploadedReportFile}
+                  reportSessionId={reportSessionId}
+                  setReportSessionId={setReportSessionId}
+                  isDownloading={isDownloading}
+                  setIsDownloading={setIsDownloading}
                 />
               </div>
             </div>

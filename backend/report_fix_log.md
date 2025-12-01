@@ -2144,3 +2144,108 @@ http://localhost:3012/agentV2/general-agent/report/projects/new
   4. `retry` - 重试通知
   5. `stage: "ui_rendering"` + `content` - UI渲染流式内容
 - **修改位置**: `/report-front/components/editor/ask-ai/index.tsx` 第359-401行
+
+---
+
+## 十六、报告生成功能改进（基于主分支PPT/UI改进）- 2025-11-11
+
+### 改进来源
+主分支合并后，参考 PPT 和 UI 生成功能的改进点，应用到报告生成功能中。
+
+### 主要改进点
+
+#### 1. 文件移除逻辑改进 ✅
+**改进内容**：
+- 添加确认提示：`confirm('删除文件后将重置页面并清空所有内容，确定继续吗？')`
+- 调用完整的重置逻辑：`resetAll()` + `onResetReportState?.()`
+- 显示友好的提示信息：`toast.info('文件已移除，页面已重置')`
+
+**修改位置**：
+- `/report-front/components/editor/ask-ai/index.tsx` 第290-310行
+- `/report-front/components/editor/index.tsx` 第61-84行（添加 `resetReportState` 函数）
+
+#### 2. 下载功能改进 ✅
+**改进内容**：
+- 添加 `isDownloading` 状态管理（支持从父组件传入或内部管理）
+- 防止重复点击：`if (isDownloading) return;`
+- 下载时显示提示：`toast.info('正在准备下载，请稍候...')`
+- 使用原始文件名作为下载文件名：`${uploadedReportFile.name.split('.')[0]}.html`
+- 添加完成状态显示：绿色卡片显示"报告生成完成"和下载按钮
+
+**修改位置**：
+- `/report-front/components/editor/ask-ai/index.tsx` 第312-360行（下载函数）
+- `/report-front/components/editor/ask-ai/index.tsx` 第1308-1328行（完成状态显示）
+- `/report-front/components/editor/index.tsx` 第59行（添加 isDownloading 状态）
+
+#### 3. 状态管理优化 ✅
+**改进内容**：
+- 报告相关状态提升到父组件：`uploadedReportFile`、`reportSessionId`、`isDownloading`
+- 支持从父组件传入状态或使用内部状态（向后兼容）
+- 完善 `resetAll` 函数，确保所有报告相关状态都被重置
+
+**修改位置**：
+- `/report-front/components/editor/index.tsx` 第56-84行
+- `/report-front/components/editor/ask-ai/index.tsx` 第231-243行（状态管理）
+- `/report-front/components/editor/ask-ai/index.tsx` 第245-268行（resetAll函数）
+
+#### 4. 错误处理改进 ✅
+**改进内容**：
+- 添加错误状态标志：`let hasError = false;`
+- 统一错误透传处理（SSE）：检查 `data?.error || data?.ok === false`
+- 错误时取消读取流：`reader.cancel()` 和 `controller.abort()`
+- 只有没有错误时才显示成功提示
+
+**修改位置**：
+- `/report-front/components/editor/ask-ai/index.tsx` 第433行（添加 hasError）
+- `/report-front/components/editor/ask-ai/index.tsx` 第450-465行（错误处理）
+- `/report-front/components/editor/ask-ai/index.tsx` 第477行（条件成功提示）
+
+#### 5. Props接口扩展 ✅
+**改进内容**：
+- 添加新的可选 props：
+  - `onResetReportState?: () => void` - 重置报告状态的回调
+  - `uploadedReportFile?: File | null` - 上传的文件
+  - `setUploadedReportFile?: (file: File | null) => void` - 设置文件的函数
+  - `reportSessionId?: string | null` - 报告会话ID
+  - `setReportSessionId?: (id: string | null) => void` - 设置会话ID的函数
+  - `isDownloading?: boolean` - 下载状态
+  - `setIsDownloading?: (downloading: boolean) => void` - 设置下载状态的函数
+
+**修改位置**：
+- `/report-front/components/editor/ask-ai/index.tsx` 第163-198行（Props定义）
+
+### 修改的文件清单
+
+1. `/report-front/components/editor/index.tsx`
+   - 添加报告相关状态管理
+   - 添加 `resetReportState` 函数
+   - 传递状态和回调给 AskAI 组件
+
+2. `/report-front/components/editor/ask-ai/index.tsx`
+   - 改进文件移除逻辑
+   - 添加下载功能
+   - 改进错误处理
+   - 扩展 Props 接口
+   - 完善状态管理
+
+3. `/backend/report_improvements_from_main.md`（新建）
+   - 改进清单文档
+
+### 改进效果
+
+1. ✅ **用户体验提升**：
+   - 文件移除前有确认提示，避免误操作
+   - 下载功能完善，防止重复点击
+   - 完成状态清晰显示，操作更直观
+
+2. ✅ **代码质量提升**：
+   - 状态管理更清晰，职责分离
+   - 错误处理更完善，用户体验更好
+   - 与 PPT/UI 前端保持一致的设计模式
+
+3. ✅ **功能完整性**：
+   - 下载功能完整实现
+   - 状态重置逻辑完善
+   - 错误处理覆盖全面
+
+**状态**: ✅ **报告生成功能改进完成**

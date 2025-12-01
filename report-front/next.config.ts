@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import type { Configuration } from "webpack";
 
 const nextConfig: NextConfig = {
   basePath: '/agentV2/general-agent/report',
@@ -15,21 +16,21 @@ const nextConfig: NextConfig = {
   output: 'standalone',
   // 禁用Google Fonts优化，避免网络依赖
   optimizeFonts: false,
-  webpack(config, options) {
+  webpack(config: Configuration, options: { isServer: boolean }) {
     const { isServer } = options;
-    config.module.rules.push({
+    config.module?.rules?.push({
       test: /\.(ogg|mp3|wav|mpe?g)$/i,
       exclude: config.exclude,
       use: [
         {
-          loader: require.resolve("url-loader"),
+          loader: "url-loader",
           options: {
-            limit: config.inlineImageLimit,
-            fallback: require.resolve("file-loader"),
-            publicPath: `${config.assetPrefix}/_next/static/images/`,
+            limit: (config as any).inlineImageLimit,
+            fallback: "file-loader",
+            publicPath: `${config.output?.publicPath || '/agentV2/general-agent/report'}/_next/static/images/`,
             outputPath: `${isServer ? "../" : ""}static/images/`,
             name: "[name]-[hash].[ext]",
-            esModule: config.esModule || false,
+            esModule: (config as any).esModule || false,
           },
         },
       ],
