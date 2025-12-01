@@ -65,10 +65,10 @@ show_help() {
     echo "  build     - 构建多架构离线镜像（本地加载）"
     echo ""
     echo "单独服务管理:"
-    echo "  start-backend      - 仅启动后端服务"
-    echo "  start-ui-front     - 仅启动UI前端服务"
-    echo "  start-ppt-front    - 仅启动PPT前端服务"
-    echo "  start-report-front - 仅启动Report前端服务"
+    echo "  start-backend      - 仅启动后端服务（使用.env配置）"
+    echo "  start-ui-front     - 仅启动UI前端服务（使用.env配置）"
+    echo "  start-ppt-front    - 仅启动PPT前端服务（使用.env配置）"
+    echo "  start-report-front - 仅启动Report前端服务（使用.env配置）"
     echo "  stop-backend       - 仅停止后端服务"
     echo "  stop-ui-front      - 仅停止UI前端服务"
     echo "  stop-ppt-front     - 仅停止PPT前端服务"
@@ -77,6 +77,18 @@ show_help() {
     echo "  logs-ui-front      - 查看UI前端日志"
     echo "  logs-ppt-front     - 查看PPT前端日志"
     echo "  logs-report-front  - 查看Report前端日志"
+    echo ""
+    echo "开发模式单独启动:"
+    echo "  dev-backend        - 以开发模式启动后端服务"
+    echo "  dev-ui-front       - 以开发模式启动UI前端服务"
+    echo "  dev-ppt-front      - 以开发模式启动PPT前端服务"
+    echo "  dev-report-front   - 以开发模式启动Report前端服务"
+    echo ""
+    echo "生产模式单独启动:"
+    echo "  prod-backend       - 以生产模式启动后端服务"
+    echo "  prod-ui-front      - 以生产模式启动UI前端服务"
+    echo "  prod-ppt-front     - 以生产模式启动PPT前端服务"
+    echo "  prod-report-front  - 以生产模式启动Report前端服务"
     echo ""
     echo "Log系统管理:"
     echo "  log-status       - 切换到状态模式（只记录基本信息，生产推荐）"
@@ -87,15 +99,17 @@ show_help() {
     echo "  --no-ppt         - 不启动PPT助手（跳过PPT服务）"
     echo ""
     echo "示例:"
-    echo "  $0 start             # 启动所有服务（默认包含PPT助手）"
-    echo "  $0 start --no-ppt    # 仅启动主服务，不启动PPT助手"
-    echo "  $0 dev               # 开发模式启动所有服务"
-    echo "  $0 dev --no-ppt      # 开发模式，不包含PPT助手"
-    echo "  $0 start-ppt-front   # 仅启动PPT前端"
-    echo "  $0 logs-ppt-front    # 查看PPT前端日志"
-    echo "  $0 log-status        # 切换到状态log模式"
-    echo "  $0 log-full          # 切换到完整log模式"
-    echo "  $0 stop              # 停止所有服务"
+    echo "  $0 start                # 启动所有服务（默认包含PPT助手）"
+    echo "  $0 start --no-ppt       # 仅启动主服务，不启动PPT助手"
+    echo "  $0 dev                  # 开发模式启动所有服务"
+    echo "  $0 prod                 # 生产模式启动所有服务"
+    echo "  $0 prod-backend         # 以生产模式只启动后端"
+    echo "  $0 prod-report-front    # 以生产模式只启动Report前端"
+    echo "  $0 dev-ui-front         # 以开发模式只启动UI前端（支持热重载）"
+    echo "  $0 start-ppt-front      # 使用.env配置启动PPT前端"
+    echo "  $0 logs-ppt-front       # 查看PPT前端日志"
+    echo "  $0 log-status           # 切换到状态log模式"
+    echo "  $0 stop                 # 停止所有服务"
     echo ""
     echo "配置说明:"
     echo "  - start: 完全使用.env文件中的配置"
@@ -534,6 +548,60 @@ start_prod_mode() {
     start_services "$@"
 }
 
+# 通用单服务启动函数（带模式）
+start_single_service_with_mode() {
+    local service=$1
+    local mode=$2
+
+    # 加载.env配置
+    if [ -f .env ]; then
+        export $(grep -v '^#' .env | xargs)
+        log_info "✅ 已加载 .env 配置文件"
+    else
+        set_default_env
+    fi
+
+    # 根据模式覆盖环境变量
+    if [ "$mode" = "dev" ]; then
+        export NODE_ENV=development
+        export DEBUG=true
+        log_info "🔥 开发模式配置："
+        log_info "   - NODE_ENV=development"
+        log_info "   - DEBUG=true"
+    elif [ "$mode" = "prod" ]; then
+        export NODE_ENV=production
+        export DEBUG=false
+        log_info "🏭 生产模式配置："
+        log_info "   - NODE_ENV=production"
+        log_info "   - DEBUG=false"
+    fi
+
+    # 检查Docker和镜像
+    check_docker
+    check_image
+    create_network
+
+    # 启动对应的服务
+    case "$service" in
+        "backend")
+            start_backend
+            ;;
+        "ui-front")
+            start_ui_frontend
+            ;;
+        "ppt-front")
+            start_ppt_frontend
+            ;;
+        "report-front")
+            start_report_frontend
+            ;;
+        *)
+            log_error "未知的服务: $service"
+            exit 1
+            ;;
+    esac
+}
+
 # 停止单个服务
 stop_backend() {
     log_info "🛑 停止后端服务..."
@@ -892,6 +960,32 @@ case "${1:-help}" in
         ;;
     "log-show")
         show_log_mode
+        ;;
+    # 开发模式单独启动
+    "dev-backend")
+        start_single_service_with_mode "backend" "dev"
+        ;;
+    "dev-ui-front")
+        start_single_service_with_mode "ui-front" "dev"
+        ;;
+    "dev-ppt-front")
+        start_single_service_with_mode "ppt-front" "dev"
+        ;;
+    "dev-report-front")
+        start_single_service_with_mode "report-front" "dev"
+        ;;
+    # 生产模式单独启动
+    "prod-backend")
+        start_single_service_with_mode "backend" "prod"
+        ;;
+    "prod-ui-front")
+        start_single_service_with_mode "ui-front" "prod"
+        ;;
+    "prod-ppt-front")
+        start_single_service_with_mode "ppt-front" "prod"
+        ;;
+    "prod-report-front")
+        start_single_service_with_mode "report-front" "prod"
         ;;
     "help"|*)
         show_help
