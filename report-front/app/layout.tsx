@@ -11,18 +11,6 @@ export const metadata: Metadata = {
   title: "聚智氛围编程 | 报告生成助手",
   description:
     "聚智氛围编程助手-报告生成助手。",
-  openGraph: {
-    title: "聚智 | 氛围编程助手",
-    description:
-      "人人都是 AI 编程专家",
-    images: [
-      {
-        url: "/agentV2/general-agent/report/logo.png",
-        width: 1200,
-        height: 630,
-      },
-    ],
-  },
   icons: {
     icon: "/agentV2/general-agent/report/logo.png",
     shortcut: "/agentV2/general-agent/report/logo.png",

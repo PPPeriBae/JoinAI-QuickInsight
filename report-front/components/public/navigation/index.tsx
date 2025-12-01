@@ -7,7 +7,7 @@ import { useMount, useUnmount } from "react-use";
 import classNames from "classnames";
 
 import { Button } from "@/components/ui/button";
-// import Logo from "@/assets/logo.png";
+import Logo from "@/assets/logo.png";
 import { useUser } from "@/hooks/useUser";
 import { UserMenu } from "@/components/user-menu";
 
@@ -88,7 +88,7 @@ export default function Navigation() {
       <nav className="grid grid-cols-2 p-4 container mx-auto">
         <Link href="/" className="flex items-center gap-1">
           <Image
-            src="/agentV2/general-agent/ppt/logo.png"
+            src={Logo}
             className="w-9 mr-1"
             alt="DeepSite Logo"
             width={64}

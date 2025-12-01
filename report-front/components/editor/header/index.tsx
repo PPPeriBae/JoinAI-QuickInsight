@@ -65,6 +65,7 @@ export function Header({
             src={Logo}
             alt="JoinAI Logo"
             className="size-6 lg:size-8 mr-2 filter drop-shadow-[0_0_10px_rgba(80,90,200,1)]"
+            priority
           />
           <p className="max-md:hidden flex items-center justify-start filter drop-shadow-[0_0_8px_rgba(99,102,241,1)]">
             聚智
