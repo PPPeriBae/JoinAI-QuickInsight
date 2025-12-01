@@ -24,7 +24,12 @@ import { AskAI } from "@/components/editor/ask-ai";
 import { Project, HtmlHistory } from "@/types";
 import { isTheSameHtml } from "@/lib/compare-html-diff";
 import { useTheme } from "@/components/contexts/theme-context";
-// Report mode doesn't need outline editor
+import { configureMonaco } from "@/lib/monaco-config";
+
+// 配置Monaco Editor使用本地文件（离线模式）
+if (typeof window !== 'undefined') {
+  configureMonaco();
+}
 
 
 export const AppEditor = ({ project }: { project?: Project | null }) => {
