@@ -8,332 +8,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { htmlTagToText } from "@/lib/html-tag-to-text";
 import { createPPTApiClient } from "@/lib/ppt-api";
 
-const CSS_CONTENT = `
-body {
-    margin: 0;
-    padding: 0;
-    font-family: "微软雅黑", "Microsoft YaHei", sans-serif;
-    background: white;
-    counter-reset: page;
-    overflow-x: hidden; /* 防止水平滚动 */
-    width: 100%;
-    max-width: 100%;
-}
-
-/* 每页全局样式 */
-.slide {
-    position: relative;
-    width: 1280px;
-    height: 720px;
-    margin: 0 auto 40px auto;
-    background-image: url("/agentV2/general-agent/ppt/slide_background.png");
-    background-size: cover;
-    background-position: center;
-    padding: 40px;
-    box-sizing: border-box;
-    page-break-after: always;
-    max-width: none;
-    overflow: visible;
-    flex-shrink: 0; /* 防止flexbox压缩 */
-}
-
-/* 首页和尾页特定样式 */
-.cover-container {
-    width: 100%;
-    height: 55%;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: space-between;
-    margin-top: 200px;
-}
-
-/* 首页主标题和尾页结语 */
-.cover-title {
-    font-size: 36pt;
-    color:rgb(0, 112, 191);
-    font-weight: bold;
-    text-shadow: 1px 1px 3px rgba(0,0,0,0.1);
-    text-align: center;
-    width: 100%;
-    margin-bottom: 80px;
-}
-
-/* 首页副标题，如公司、部门、汇报人等 */
-.cover-subtitle {
-    font-size: 18pt;
-    color: rgb(58, 61, 58);
-    text-align: center;
-    width: 100%;
-}
-
-/* 首页日期 */
-.cover-date {
-    font-size: 16pt;
-    color: rgb(58, 61, 58);
-    text-align: center;
-    width: 100%;
-    margin-top: 80px;           
-}
-
-/* 内页标题 */
-.title {
-    font-size: 28pt;
-    font-weight: bold;
-    color: rgb(0, 112, 191);
-    text-align: left;
-}
-
-/* 内页内容简介 */
-.subtitle {
-    display: block;
-    width: calc(100% + 80px);
-    margin-left: -40px;
-    margin-top: 25px;
-    margin-bottom: 10px;
-    padding: 10px 40px;
-    background-color: rgb(245, 249, 252);
-    color: rgb(0, 112, 191);
-    font-size: 16pt;
-    font-weight: bold;
-    text-align: left;
-    box-sizing: border-box;
-}
-
-/* 编辑模式下的subtitle元素约束 */
-.subtitle[contenteditable="true"] {
-    width: 100% !important;
-    margin-left: 0 !important;
-    padding: 10px 20px !important;
-}
-
-/* 内页内容区域 */
-.content {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 20px;
-    justify-content: space-between;
-}
-
-/* 内页目录样式 */
-.toc {
-    flex: 1;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    height: 100%;
-}
-
-.toc-list {
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    height: 65%;
-    width: 100%;
-    align-items: center;
-}
-
-.toc-list li {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-    width: 50%;
-}
-
-.toc-list .num {
-    color: white;
-    font-size: 28px;
-    font-weight: bold;
-    text-align: center;
-    background-color: rgb(128, 128, 128);
-    width: 100px;
-    padding: 10px 0;
-    border-radius: 4px;
-    margin-right: 20px; 
-}
-
-.toc-list .text {
-    color: white;
-    font-size: 28px;
-    font-weight: bold;
-    text-align: center;
-    background-color: rgb(128, 128, 128);
-    width: 500px;
-    padding: 10px 0;
-    border-radius: 4px;
-}
-
-.toc-list li.current .num,
-.toc-list li.current .text {
-    background-color: rgb(0, 112, 192);
-}
-
-/* 内页文本栏样式 */
-.column {
-    background-color: rgba(255, 255, 255, 0.9);
-    border: 1px solid #ccc;
-    padding: 20px;
-    box-sizing: border-box;
-    position: relative;
-    margin-top: 30px;
-}
-
-/* 文本栏标题 */
-.column-title {
-    background-color: #0070c0;
-    color: white;
-    font-size: 14pt;
-    font-weight: bold;
-    padding: 5px 15px;
-    position: absolute;
-    top: -18px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 70%;
-    text-align: center;
-    box-sizing: border-box;
-    z-index: 10;
-}
-
-/* 横向双栏布局 */
-.hstack-double {
-    flex-wrap: nowrap;
-}
-
-.hstack-double .column {
-    flex: 1 1 calc(48% - 10px);
-    max-width: calc(48% - 10px);
-    height: 440px;
-}
-
-.hstack-double .image-container {
-    flex: auto;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    height: 440px;
-    max-width: calc(48% - 10px);
-    padding-top: 15px;
-  }
-  
-.hstack-double .vstack {
-    flex: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-    height: 440px;
-    min-width: calc(48% - 10px); 
-}
-
-/* 横向三栏布局 */
-.hstack-triple > .column,
-.hstack-triple > .vstack {
-    flex: 1 1 calc(31% - 7px);
-    max-width: calc(31% - 7px);
-    height: 440px;
-}
-
-/* 横向四栏布局 */
-.hstack-quad > .column,
-.hstack-quad > .vstack {
-    flex: 1 1 calc(23% - 5px);
-    max-width: calc(23% - 5px);
-}
-
-/* 纵向布局 */
-.vstack > .column,
-.vstack > .highlight-box {
-    flex: 1;
-    max-width: 100%;
-    display: flex;
-    flex-direction: column;
-    height: 210px;
-}
-
-/* 表格样式 */
-table {
-    width: 100%;
-    border-collapse: collapse;
-    margin: 20px 0;
-}
-th {
-    font-size: 14pt;
-    background-color: #0070c0;
-    color: white;
-    padding: 12px;
-    text-align: center;
-}
-td {
-    font-size: 12pt;
-    padding: 12px;
-    border-bottom: 1px solid #ddd;
-}
-tr:nth-child(even) {
-    background-color: rgb(245, 249, 252);
-}
-
-/* 文本栏内容小标题 */
-.item-title {
-    font-size: 12pt;
-    font-weight: bold;
-    margin-top: 10px;
-}
-
-/* 文本栏内容正文 */
-.text-gray {
-    color: rgb(58, 61, 58);
-    font-size: 12pt;
-    line-height: 1.5;
-    margin-top: 10px;
-}
-
-/* 关键数据、结论等使用强调样式 */
-.red {
-    color: rgb(192, 0, 0);
-    font-weight: bold;
-}
-
-.highlight-box {
-    font-size: 12pt;
-    color: rgb(58, 61, 58);
-    background: rgb(245, 249, 252);
-    padding: 10px;
-    border-radius: 8px;
-    border: 1px dashed #0070c0;
-    margin: 10px 0 0 0;
-    width: 100%;
-    box-sizing: border-box;
-}
-
-.image {
-    max-width: 100%; 
-    max-height: 100%; 
-    object-fit: contain;
-    display: block; 
-    margin: 10px auto; 
-}
-
-/* 页码 */
-.page-number { 
-    position: absolute;
-    bottom: 20px;
-    right: 30px;
-    font-size: 10pt;
-    color: rgb(140, 193, 33);
-}
-
-@media print {
-    .slide {
-        page-break-after: always;
-    }
-}
-
-@page {
-    size: 1280px 720px;
-    margin: 0;
-}
-`;
+// ✅ 移除硬编码的 CSS_CONTENT，改为动态加载外部 CSS 文件
 
 // 获取基础URL用于iframe中的资源加载
 const getBaseUrl = () => {
@@ -352,113 +27,51 @@ const getBaseUrl = () => {
   return `${window.location.origin}${basePath}/`;
 };
 
-const obfuscateCSS = (css: string): { css: string, classMap: Record<string, string> } => {
-  const classMap: Record<string, string> = {};
-  let counter = 0;
-  
-  const generateObfuscatedName = () => {
-    const chars = 'abcdefghijklmnopqrstuvwxyz';
-    let result = '';
-    let num = counter++;
-    do {
-      result = chars[num % 26] + result;
-      num = Math.floor(num / 26);
-    } while (num > 0);
-    return result;
-  };
-  
-  const classNames = new Set<string>();
-  const classRegex = /\.([a-zA-Z][\w-]*)/g;
-  let match;
-  while ((match = classRegex.exec(css)) !== null) {
-    classNames.add(match[1]);
-  }
-  
-  classNames.forEach(className => {
-    if (!classMap[className]) {
-      classMap[className] = generateObfuscatedName();
-    }
-  });
-  
-  let obfuscatedCSS = css;
-  Object.entries(classMap).forEach(([original, obfuscated]) => {
-    const regex = new RegExp(`\\.${original}\\b`, 'g');
-    obfuscatedCSS = obfuscatedCSS.replace(regex, `.${obfuscated}`);
-  });
-  
-  obfuscatedCSS = obfuscatedCSS
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/\s+/g, ' ')
-    .replace(/\s*{\s*/g, '{')
-    .replace(/;\s*/g, ';')
-    .replace(/}\s*/g, '}')
-    .trim();
-    
-  return { css: obfuscatedCSS, classMap };
+// ✅ 判断是否是欢迎页面（defaultHTML）
+const isWelcomePage = (html: string): boolean => {
+  // 通过多个特征判断是否是欢迎页面
+  return html.includes('聚智｜氛围编程PPT助手') || 
+         html.includes('carousel-container') ||
+         html.includes('carousel-wrapper');
 };
 
-const obfuscateHTML = (html: string, classMap: Record<string, string>): string => {
-  let obfuscatedHTML = html;
-  
-  Object.entries(classMap).forEach(([original, obfuscated]) => {
-    const classRegex = new RegExp(`(class\\s*=\\s*["'])([^"']*)\\b${original}\\b([^"']*)(["'])`, 'g');
-    obfuscatedHTML = obfuscatedHTML.replace(classRegex, (match, prefix, beforeClass, afterClass, suffix) => {
-      const updatedClasses = beforeClass.replace(new RegExp(`\\b${original}\\b`, 'g'), obfuscated) + 
-                           afterClass.replace(new RegExp(`\\b${original}\\b`, 'g'), obfuscated);
-      return prefix + updatedClasses + suffix;
-    });
-  });
-  
-  return obfuscatedHTML;
-};
-
-const processHtmlForIframe = (html: string, baseUrl: string): string => {
-  const PROTECTION_METHOD = 'obfuscate';
-  let protectedCSS = '';
-  let classMap: Record<string, string> = {};
-  
-  switch (PROTECTION_METHOD) {
-    case 'obfuscate':
-      const obfuscated = obfuscateCSS(CSS_CONTENT);
-      protectedCSS = `<style>${obfuscated.css}</style>`;
-      classMap = obfuscated.classMap;
-      break;
-    default:
-      protectedCSS = `<style>${CSS_CONTENT}</style>`;
+// ✅ 删除 CSS 混淆相关函数，改为使用外部 CSS 文件
+const processHtmlForIframe = (html: string, baseUrl: string, templateId: string): string => {
+  // ✅ 如果是欢迎页面，不添加任何base标签和CSS链接，直接返回原始HTML
+  if (isWelcomePage(html)) {
+    return html;
   }
+
+  // 构建外部 CSS 文件的 URL
+  const cssUrl = `/agentV2/general-agent/ppt/ppt-templates/${templateId}/style.css`;
 
   if (html.includes('<!DOCTYPE html>')) {
-    let processedHTML = html;
-    if (PROTECTION_METHOD === 'obfuscate') {
-      processedHTML = obfuscateHTML(html, classMap);
-    }
-    if (processedHTML.includes('<base ')) {
-      return processedHTML.replace(/<link\s+rel="stylesheet"[^>]*href="style\.css"[^>]*>/g, protectedCSS);
-    }
     const baseTag = `<base href="${baseUrl}">`;
-    if (processedHTML.includes('<head>')) {
-      return processedHTML.replace('<head>', `<head>\n    ${baseTag}`).replace(/<link\s+rel="stylesheet"[^>]*href="style\.css"[^>]*>/g, protectedCSS);
-    } else if (processedHTML.includes('<head ')) {
-      return processedHTML.replace(/(<head[^>]*>)/, `$1\n    ${baseTag}`).replace(/<link\s+rel="stylesheet"[^>]*href="style\.css"[^>]*>/g, protectedCSS);
+    const cssLink = `<link rel="stylesheet" type="text/css" href="${cssUrl}">`;
+    
+    if (html.includes('<base ')) {
+      // 已经有 base 标签，只需要替换或添加 CSS link
+      return html.replace(/<link\s+rel="stylesheet"[^>]*href="style\.css"[^>]*>/g, cssLink);
+    }
+    if (html.includes('<head>')) {
+      return html.replace('<head>', `<head>\n    ${baseTag}\n    ${cssLink}`);
+    } else if (html.includes('<head ')) {
+      return html.replace(/(<head[^>]*>)/, `$1\n    ${baseTag}\n    ${cssLink}`);
     }
   }
 
-  let finalHTML = html;
-  if (PROTECTION_METHOD === 'obfuscate') {
-    finalHTML = obfuscateHTML(html, classMap);
-  }
-
+  // 如果没有完整的 HTML 结构，创建一个
   return `<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <base href="${baseUrl}">
-    ${protectedCSS}
+    <link rel="stylesheet" type="text/css" href="${cssUrl}">
     <title>Preview</title>
 </head>
 <body>
-    ${finalHTML}
+    ${html}
 </body>
 </html>`;
 };
@@ -485,6 +98,9 @@ export const Preview = ({
   isDownloading,  // ✅ 新增：从父组件接收下载状态
   setIsDownloading,  // ✅ 新增：从父组件接收下载状态设置函数
   uploadedFile,  // ✅ 新增：从父组件接收上传的文件信息
+  selectedTemplate = "cmit",  // ✅ 新增：模板选择
+  setSelectedTemplate,  // ✅ 新增：模板选择设置函数
+  setOpenTemplateSelector,  // ✅ 新增：模板选择器弹窗控制函数
 }: {
   html: string;
   isResizing: boolean;
@@ -504,6 +120,9 @@ export const Preview = ({
   isDownloading: boolean;  // ✅ 新增：下载状态
   setIsDownloading: React.Dispatch<React.SetStateAction<boolean>>;  // ✅ 新增：下载状态设置函数
   uploadedFile?: File | null;  // ✅ 新增：上传的文件信息
+  selectedTemplate?: string;  // ✅ 新增：PPT模板ID
+  setSelectedTemplate?: (template: string) => void;  // ✅ 新增：模板选择设置函数
+  setOpenTemplateSelector?: React.Dispatch<React.SetStateAction<boolean>>;  // ✅ 新增：模板选择器弹窗控制函数
 }) => {
   // ✅ 添加计算属性：任一模式正在生成
   const isAnyGenerating = isUIGenerating || isPPTGenerating;
@@ -528,7 +147,7 @@ export const Preview = ({
     if (!isMounted) return;
 
     if (mode === "ui" && html && isClient && baseUrl) {
-      const processedHtml = processHtmlForIframe(html, baseUrl);
+      const processedHtml = processHtmlForIframe(html, baseUrl, selectedTemplate);
       const blob = new Blob([processedHtml], { type: 'text/html' });
       const url = URL.createObjectURL(blob);
       setBlobUrl(url);
@@ -536,11 +155,51 @@ export const Preview = ({
     } else {
       setBlobUrl('');
     }
-  }, [html, mode, isMounted, isClient, baseUrl]);
+  }, [html, mode, isMounted, isClient, baseUrl, selectedTemplate]);
 
   useEffect(() => {
     setIsMounted(true);
   }, []);
+
+  // ✅ 监听来自 iframe 的模板选择消息
+  useEffect(() => {
+    const handleMessage = (event: MessageEvent) => {
+      // 验证消息来源和类型
+      if (event.data && event.data.type === 'SELECT_TEMPLATE') {
+        const templateId = event.data.templateId;
+        
+        // 验证模板ID是否有效
+        if (templateId && setSelectedTemplate) {
+          console.log('📩 收到模板选择消息:', templateId);
+          setSelectedTemplate(templateId);
+          
+          // 给用户反馈
+          const templateNames: Record<string, string> = {
+            'cmit': '中国移动经典模板',
+            'simple': '中国移动简约模板',
+            'tech': '中国移动科技模板'
+          };
+          const templateName = templateNames[templateId] || templateId;
+          toast.success(`已选择：${templateName}`, { 
+            duration: 2000 
+          });
+          
+          // ✅ 短暂延迟200ms后打开模板选择器，让用户可以确认或修改选择
+          setTimeout(() => {
+            setOpenTemplateSelector?.(true);
+          }, 200);
+        }
+      }
+    };
+
+    // 添加事件监听器
+    window.addEventListener('message', handleMessage);
+
+    // 清理函数
+    return () => {
+      window.removeEventListener('message', handleMessage);
+    };
+  }, [setSelectedTemplate, setOpenTemplateSelector]);
 
   // 🔍 调试: 监控sessionDir和pptStatus的变化
   // useEffect(() => {
@@ -579,7 +238,7 @@ export const Preview = ({
 
     try {
       const apiClient = createPPTApiClient();
-      const blob = await apiClient.downloadPPT(sessionDir);
+      const blob = await apiClient.downloadPPT(sessionDir, selectedTemplate);
 
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -693,7 +352,7 @@ export const Preview = ({
 
     if (mode === "ui") {
       if (html && baseUrl) {
-        const processedHtml = processHtmlForIframe(html, baseUrl);
+        const processedHtml = processHtmlForIframe(html, baseUrl, selectedTemplate);
         const blob = new Blob([processedHtml], { type: 'text/html' });
         const newUrl = URL.createObjectURL(blob);
         if (blobUrl) URL.revokeObjectURL(blobUrl);
@@ -1464,11 +1123,19 @@ export const Preview = ({
   const finalSrcDoc = useMemo(() => {
     if (!isMounted || !isClient) return EMPTY_IFRAME_CONTENT;
     if (mode === 'ppt') {
+      // ✅ 如果是欢迎页面，直接返回原始HTML，不添加任何包装或CSS
+      if (isWelcomePage(html)) {
+        return html;
+      }
+
+      // ✅ 构建外部 CSS 文件的 URL
+      const cssUrl = `/agentV2/general-agent/ppt/ppt-templates/${selectedTemplate}/style.css`;
+      
       const pptStyles = `
         body {
           margin: 0;
           padding: 0;
-          background-color: #525659; /* Dark background for contrast */
+          background-color:rgb(255, 255, 255); /* Dark background for contrast */
         }
         .ppt-container {
           padding: 0;
@@ -1562,6 +1229,7 @@ export const Preview = ({
         </script>
       `;
 
+      // ✅ 使用外部 CSS 文件链接，不再内联 CSS_CONTENT
       return `
         <!DOCTYPE html>
         <html lang="zh-CN">
@@ -1569,9 +1237,9 @@ export const Preview = ({
             <meta charset="UTF-8">
             <meta name="viewport" content="width=device-width, initial-scale=1.0">
             <base href="${baseUrl}">
+            <link rel="stylesheet" type="text/css" href="${cssUrl}">
             <style>
               ${pptStyles}
-              ${CSS_CONTENT}
             </style>
             <title>Preview</title>
         </head>
@@ -1583,8 +1251,8 @@ export const Preview = ({
       `;
     }
     if (blobUrl) return undefined;
-    return processHtmlForIframe('', baseUrl);
-  }, [isMounted, mode, html, blobUrl, isClient, baseUrl]);
+    return processHtmlForIframe('', baseUrl, selectedTemplate);
+  }, [isMounted, mode, html, blobUrl, isClient, baseUrl, selectedTemplate]);
 
   
 

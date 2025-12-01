@@ -135,8 +135,10 @@ import { FollowUpTooltip } from "./follow-up-tooltip";
 import { isTheSameHtml } from "@/lib/compare-html-diff";
 import { History } from "@/components/editor/history";
 import { FileUpload } from "@/components/editor/ask-ai/file-upload";
+import { TemplateSelector } from "@/components/editor/ask-ai/template-selector";
 import { parseOutlineToTree, treeToOutlineJSON } from "@/lib/outline-parser";
 import { createPPTApiClient } from "@/lib/ppt-api";
+import { getDefaultTemplate } from "@/lib/ppt-templates";
 
 export function AskAI({
   html,
@@ -186,6 +188,14 @@ export function AskAI({
   isDownloading,
   setIsDownloading,
   isRestoringCheckpointRef,
+  
+  // ✅ 新增：模板选择props
+  selectedTemplate,
+  setSelectedTemplate,
+  
+  // ✅ 模板选择器弹窗状态props
+  openTemplateSelector,
+  setOpenTemplateSelector,
 }: {
   html: string;
   setHtml: (html: string) => void;
@@ -234,6 +244,14 @@ export function AskAI({
   isDownloading: boolean;
   setIsDownloading: React.Dispatch<React.SetStateAction<boolean>>;
   isRestoringCheckpointRef?: React.MutableRefObject<boolean>;  // ✅ 新增：恢复检查点标志位
+  
+  // ✅ 新增：模板选择props类型
+  selectedTemplate: string;
+  setSelectedTemplate: (template: string) => void;
+  
+  // ✅ 模板选择器弹窗状态props类型
+  openTemplateSelector: boolean;
+  setOpenTemplateSelector: React.Dispatch<React.SetStateAction<boolean>>;
 }) {
   const refThink = useRef<HTMLDivElement | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
@@ -242,7 +260,7 @@ export function AskAI({
   const [hasAsked, setHasAsked] = useState(false);
   const [previousPrompt, setPreviousPrompt] = useState("");
   const [provider, setProvider] = useLocalStorage("provider", "auto");
-  const [model, setModel] = useLocalStorage("model", "qwen3_coder");
+  const [model, setModel] = useState("Qwen3-235B_sort1");  // ✅ 改为 useState，默认值为 Qwen3 235B
   const [openProvider, setOpenProvider] = useState(false);
   const [providerError, setProviderError] = useState("");
   const [openProModal, setOpenProModal] = useState(false);
@@ -253,6 +271,7 @@ export function AskAI({
   const [isFollowUp, setIsFollowUp] = useState(false);
   const [uploadedFileContent, setUploadedFileContent] = useState<string>("");
   
+  // ✅ PPT模板选择状态和弹窗状态已通过props传入，不再在组件内部定义
   // PPT相关状态现在通过props传入，不再在组件内部定义
 
   // ✅ 添加计算属性：任一模式正在生成
@@ -268,6 +287,10 @@ export function AskAI({
     setIsFollowUp(false);
     setUploadedFileContent('');
 
+    // ✅ 重置模板和模型为默认值
+    setSelectedTemplate('cmit');
+    setModel('Qwen3-235B_sort1');
+
     // 使用传入的props重置PPT相关状态
     setUploadedFile(null);
     setPptStage('upload');
@@ -279,7 +302,7 @@ export function AskAI({
     setIsPPTGenerating(false);  // ✅ 重命名
     setPptProgress({ stage: '', progress: 0 });
     setIsDownloading(false);
-  }, [setUploadedFile, setPptStage, setOutlineData, setRawOutlineText, setOriginalOutlineJSON, setCurrentSession, setPptHtml, setIsPPTGenerating, setPptProgress, setIsDownloading]);
+  }, [setUploadedFile, setPptStage, setOutlineData, setRawOutlineText, setOriginalOutlineJSON, setCurrentSession, setPptHtml, setIsPPTGenerating, setPptProgress, setIsDownloading, setSelectedTemplate]);
   useImperativeHandle(resetRef, () => resetAll, [resetAll]);
 
   const selectedModel = useMemo(() => {
@@ -553,6 +576,7 @@ const generateOutlineFromFile = async () => {
         // `基于以下JSON格式大纲生成PPT:\n${outlineText}`,
         `基于JSON格式页面内容生成PPT`,
         model as string, // Pass the selected model
+        selectedTemplate as string, // 传递选中的模板
         (data: any) => {
           if (data.content) {
             pptContent += data.content;
@@ -566,7 +590,8 @@ const generateOutlineFromFile = async () => {
               lastPptRenderTime = now;
             }
           }
-        }
+        },
+        undefined // signal
       );
 
       setPptProgress({ stage: 'PPT生成完成', progress: 100 });
@@ -625,7 +650,7 @@ const generateOutlineFromFile = async () => {
 
     try {
       const apiClient = createPPTApiClient();
-      const blob = await apiClient.downloadPPT(currentSession.sessionDir);
+      const blob = await apiClient.downloadPPT(currentSession.sessionDir, selectedTemplate);
       
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -768,7 +793,7 @@ const generateOutlineFromFile = async () => {
               setIsUIGenerating(false);  // ✅ 修复小写错误并重命名
               setHasAsked(true);
               if (selectedModel?.isThinker) {
-                setModel(MODELS[0].value);
+                setModel(MODELS[0].value ?? "Qwen3-235B_sort1");
               }
               if (audio.current) audio.current.play();
 
@@ -1121,6 +1146,16 @@ const generateOutlineFromFile = async () => {
               disabled={isAnyGenerating || (mode === "ppt" && pptStage !== 'upload')}  // ✅ 使用计算属性
               onFileUpload={handleFileUpload}
             />
+            {mode === "ppt" && (
+              <TemplateSelector
+                selectedTemplate={selectedTemplate as string}
+                onTemplateChange={setSelectedTemplate}
+                open={openTemplateSelector}
+                onClose={setOpenTemplateSelector}
+                disabled={pptStage === 'generating' || pptStage === 'preview'}  // ✅ 只在生成中和生成后置灰
+                // disabled={pptStage === 'generating'}  // ✅ 只在生成中置灰
+              />
+            )}
             <Settings
               provider={provider as string}
               model={model as string}
@@ -1130,6 +1165,7 @@ const generateOutlineFromFile = async () => {
               error={providerError}
               isFollowUp={!isTheSameHtml(html) && isFollowUp}
               onClose={setOpenProvider}
+              disabled={mode === "ppt" && (pptStage !== 'upload')}  // ✅ PPT模式下只在上传阶段可选择模型
             />
             {/* <Button
               size="iconXs"
@@ -1190,7 +1226,7 @@ const generateOutlineFromFile = async () => {
                 onCheckedChange={(e) => {
                   if (!isEditableModeEnabled) {
                     if (e === true && !isTheSameHtml(html) && selectedModel?.isThinker) {
-                    setModel(MODELS[0].value);
+                    setModel(MODELS[0].value ?? "Qwen3-235B_sort1");
                   }
                   setIsFollowUp(e === true);
                   }
