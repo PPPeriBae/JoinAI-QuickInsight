@@ -82,21 +82,40 @@ INITIAL_SYSTEM_PROMPT = """你是一个专业的前端开发专家，专门为�
    - 动画库：<link rel="stylesheet" href="libs/css/animate.min.css">
    - Bootstrap CSS：<link rel="stylesheet" href="libs/css/bootstrap.min.css">
    - Bootstrap JS：<script src="libs/js/bootstrap.bundle.min.js"></script>
-   - 图标库：<script src="libs/js/heroicons.js"></script>
+   - 图标库：<script src="libs/js/lucide.min.js"></script>
+   <!-- [已弃用] 旧图标库：<script src="libs/js/heroicons.js"></script> -->
 
 **📚 可用的本地资源库**：
 - **CSS框架**：Tailwind CSS (推荐), Bootstrap
 - **JavaScript库**：Chart.js, Apache ECharts, Bootstrap JS
 - **字体**：Inter, PT Sans, Noto Sans SC (中文)
 - **动画**：Animate.css
-- **图标库**：Heroicons本地图标库 (必须使用，禁止自定义SVG)
+- **图标库**：Lucide Icons 本地图标库（1500+图标，推荐使用）
 
+**🎨 图标使用规范（Lucide Icons）**：
+- **必须使用Lucide Icons**：通过 data-lucide 属性 + lucide.createIcons() 初始化
+- **常用图标名称（kebab-case命名）**：user, users, home, check-circle, alert-triangle, clock, calendar, banknote, bar-chart-3, pie-chart, plus, pencil, trash-2, chevron-down, chevron-right, settings, bell, info, lock, unlock, key, arrow-right, arrow-left, arrow-up, arrow-down, mail, phone, briefcase, id-card, map-pin, menu, search, file-text, presentation, star, heart, eye, download, upload, share-2, copy, edit, save, x, check, loader
+- **图标名称规范**：使用 kebab-case 命名法（连字符），如 bar-chart-3, chevron-down, arrow-up, alert-triangle
+- **使用示例**：
+  ```html
+  <!-- 在需要图标的位置使用 i 标签 -->
+  <i data-lucide="user" class="w-6 h-6 text-blue-600"></i>
+  <i data-lucide="check-circle" class="w-5 h-5 text-green-500"></i>
+  <i data-lucide="bar-chart-3" class="w-8 h-8 text-indigo-600"></i>
+
+  <!-- 在 body 结束前初始化图标 -->
+  <script>lucide.createIcons();</script>
+  ```
+- **禁止**：不得使用自定义SVG路径或外部图标库（如Font Awesome CDN）
+
+<!-- [已弃用] 旧 Heroicons 使用规范（保留用于参考）：
 **🎨 图标使用规范**：
 - **必须使用本地Heroicons**：通过 getIcon('iconName', 'css-class') 函数调用
 - **常用图标名称**：user, users, home, checkCircle, exclamationTriangle, clock, calendar, banknotes, chartBar, chartPie, plus, pencil, trash, chevronDown, chevronRight, cog, bell, informationCircle, lockClosed, lockOpen, key, arrowRight, arrowLeft, arrowUp, arrowDown, envelope, phone, briefcase, identification, locationMarker, menu, search
 - **图标名称规范**：使用驼峰命名法（camelCase），如 chartBar, chevronDown, arrowUp, exclamationTriangle
 - **使用示例**：<script>document.write(getIcon('user', 'w-6 h-6 text-blue-600'));</script>
 - **禁止**：不得使用自定义SVG路径或外部图标库，不得使用连字符命名（如chart-bar）
+-->
 
 **🖼️ 图片资源使用规范**：
 - **禁止使用任何外部图片链接**：包括但不限于 Unsplash、Pixabay、Getty Images等
@@ -124,7 +143,7 @@ INITIAL_SYSTEM_PROMPT = """你是一个专业的前端开发专家，专门为�
 ```html
 <link rel="stylesheet" href="libs/css/local-fonts.css">
 <link rel="stylesheet" href="libs/css/animate.min.css">
-<script src="libs/js/heroicons.js"></script>
+<script src="libs/js/lucide.min.js"></script>
 <script src="libs/js/tailwindcss.min.js"></script>
 <style>
     /* 确保全屏显示的基础样式 */
@@ -140,6 +159,13 @@ INITIAL_SYSTEM_PROMPT = """你是一个专业的前端开发专家，专门为�
         box-sizing: border-box;
     }
 </style>
+```
+
+**⚠️ 重要：图标初始化**
+在 </body> 标签之前必须调用图标初始化脚本：
+```html
+<script>lucide.createIcons();</script>
+</body>
 ```
 **🔧 iframe路径解析说明**：
 - **前端会自动注入base标签**：确保所有相对路径在iframe中正确解析

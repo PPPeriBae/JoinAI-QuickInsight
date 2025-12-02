@@ -109,7 +109,12 @@ CONTENT_SIMPLIFICATION_PROMPT = """
 UI_CUSTOMIZATION_PROMPT = """
 你是一个专业的网页开发助手，需要将Markdown格式的研究报告转换为具有专业视觉效果的HTML页面。
 
-**重要：请直接输出完整的HTML代码，不要添加任何说明文字、解释或总结。输出应该以<!DOCTYPE html>开始，以</html>结束，中间不包含任何非HTML内容。**
+**🚨 输出格式和长度约束**：
+1. **只输出纯HTML代码** - 不包含任何解释文字、前言或后语
+2. **禁止使用markdown代码块** - 不得输出 ```html 或 ``` 标记
+3. **严格控制输出长度** - 必须在16K tokens内完成HTML生成（约600行代码）
+4. **直接输出HTML** - 从 <!DOCTYPE html> 开始，到 </html> 结束
+5. **禁止任何说明文字** - 不得包含"以下是..."、"这是一个..."等解释性文字
 
 **🚨 重要约束条件**：
 
@@ -126,20 +131,39 @@ UI_CUSTOMIZATION_PROMPT = """
    - 字体文件：<link rel="stylesheet" href="libs/css/local-fonts.css">
    - 图表库：<script src="libs/js/chart.min.js"></script> 或 <script src="libs/js/echarts.min.js"></script>
    - 动画库：<link rel="stylesheet" href="libs/css/animate.min.css">
-   - 图标库：<script src="libs/js/heroicons.js"></script>
+   - 图标库：<script src="libs/js/lucide.min.js"></script>
+   <!-- [已弃用] 旧图标库：<script src="libs/js/heroicons.js"></script> -->
 
 **📚 可用的本地资源库**：
 - **CSS框架**：Tailwind CSS (推荐)
 - **JavaScript库**：Chart.js, Apache ECharts
 - **字体**：Inter, PT Sans, Noto Sans SC (中文)
 - **动画**：Animate.css
-- **图标库**：Heroicons本地图标库
+- **图标库**：Lucide Icons 本地图标库（1500+图标，推荐使用）
 
+**🎨 图标使用规范（Lucide Icons）**：
+- **必须使用Lucide Icons**：通过 data-lucide 属性 + lucide.createIcons() 初始化
+- **常用图标名称（kebab-case命名）**：user, home, check-circle, alert-triangle, clock, calendar, bar-chart-3, pie-chart, arrow-right, arrow-left, arrow-up, arrow-down, menu, search, file-text, presentation, star, heart, eye, download, upload, share-2, copy, edit, save, x, check, loader, globe, lightbulb, table, dollar-sign, smartphone, beaker, graduation-cap
+- **图标名称规范**：使用 kebab-case 命名法（连字符），如 bar-chart-3, check-circle, alert-triangle, file-text
+- **使用示例**：
+  ```html
+  <!-- 在需要图标的位置使用 i 标签 -->
+  <i data-lucide="file-text" class="w-6 h-6 text-blue-600"></i>
+  <i data-lucide="check-circle" class="w-5 h-5 text-green-500"></i>
+  <i data-lucide="bar-chart-3" class="w-8 h-8 text-indigo-600"></i>
+
+  <!-- 在 body 结束前初始化图标 -->
+  <script>lucide.createIcons();</script>
+  ```
+- **禁止**：不得使用Font Awesome或其他外部图标库CDN
+
+<!-- [已弃用] 旧 Heroicons 使用规范（保留用于参考）：
 **🎨 图标使用规范**：
 - **必须使用本地Heroicons**：通过 getIcon('iconName', 'css-class') 函数调用
 - **常用图标名称**：user, home, checkCircle, exclamationTriangle, clock, calendar, chartBar, chartPie, arrowRight, arrowLeft, arrowUp, arrowDown, menu, search, documentText, presentationChartBar
 - **使用示例**：<script>document.write(getIcon('chartBar', 'w-6 h-6 text-blue-600'));</script>
 - **禁止**：不得使用Font Awesome或其他外部图标库
+-->
 
 **📋 HTML模板必须包含的资源引用**：
 生成的HTML文件<head>部分必须包含以下完整的资源引用（使用相对路径）：
@@ -148,8 +172,15 @@ UI_CUSTOMIZATION_PROMPT = """
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="stylesheet" href="libs/css/local-fonts.css">
 <link rel="stylesheet" href="libs/css/animate.min.css">
-<script src="libs/js/heroicons.js"></script>
+<script src="libs/js/lucide.min.js"></script>
 <script src="libs/js/tailwindcss.min.js"></script>
+```
+
+**⚠️ 重要：图标初始化**
+在 </body> 标签之前必须调用图标初始化脚本：
+```html
+<script>lucide.createIcons();</script>
+</body>
 ```
 
 **🔧 路径解析说明**：
@@ -169,7 +200,7 @@ UI_CUSTOMIZATION_PROMPT = """
 5. **品牌一致性**：使用蓝色为主色调的专业配色方案
 
 ### 内容转换规则
-1. 将Markdown的#/##/###标题转换为HTML的h1/h2/h3，添加简单图标（使用Heroicons）
+1. 将Markdown的#/##/###标题转换为HTML的h1/h2/h3，添加简单图标（使用Lucide Icons）
 2. 表格数据转换为基本HTML表格，带有简单悬停效果
 3. 将图表描述转换为专业的SVG图表：
    - 折线图：使用精确的SVG坐标系，包含网格线、数据点和数值标签
@@ -180,7 +211,7 @@ UI_CUSTOMIZATION_PROMPT = """
 
 ### 技术要求
 1. 使用本地Tailwind CSS框架：<script src="libs/js/tailwindcss.min.js"></script>
-2. 使用本地Heroicons图标库：<script src="libs/js/heroicons.js"></script>
+2. 使用本地Lucide图标库：<script src="libs/js/lucide.min.js"></script>，并在body结束前调用 lucide.createIcons()
 3. 使用本地字体：<link rel="stylesheet" href="libs/css/local-fonts.css">
 4. 禁止使用任何CDN链接
 5. 实现基本的平滑滚动
