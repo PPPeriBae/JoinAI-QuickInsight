@@ -10,6 +10,24 @@
 
 ### 🐛 **Bug修复**
 
+#### **Report前端 - API路径和CORS配置问题**
+- ✅ 修复 Report 前端请求 API 返回 404 错误
+  - **问题描述**：
+    - 上传文件生成报告时返回 404 错误
+    - 请求路径错误：`/agentV2/general-agent/report/backend`（应为 `vibe-coding/backend`）
+    - CORS 配置缺少 `localhost:3012`
+  - **根本原因**：
+    - `deploy-offline.sh` 中 Report 前端硬编码了错误的环境变量
+    - 与 UI、PPT 前端使用 `.env` 文件的方式不一致
+  - **解决方案**：
+    1. 删除 `deploy-offline.sh` 中 Report 前端的硬编码环境变量（`NEXT_PUBLIC_BASE_PATH`、`NEXT_PUBLIC_API_URL`）
+    2. 改为统一从 `.env` 文件读取（与 UI、PPT 前端一致）
+    3. 添加 `http://localhost:3012` 到后端 CORS 配置
+  - **修改文件**：
+    - `deploy-offline.sh`
+    - `backend/app/config.py`
+  - **提交**：`a6d97f3`
+
 #### **Report前端 - 流式输出闪烁问题**
 - ✅ 修复 Monaco Editor 和 iframe 闪烁问题
   - **问题描述**：
