@@ -28,6 +28,23 @@
     - `backend/app/config.py`
   - **提交**：`a6d97f3`
 
+#### **三个前端 - BASE_PATH环境变量统一**
+- ✅ 统一三个前端使用各自专属的 BASE_PATH 环境变量
+  - **问题描述**：
+    - Report 前端 Monaco Editor 加载返回 404 错误
+    - 三个前端都使用同一个 `NEXT_PUBLIC_BASE_PATH` 环境变量
+    - `.env` 中该变量值为 UI 前端路径，导致 PPT 和 Report 前端路径错误
+  - **解决方案**：
+    - UI 前端：继续使用 `NEXT_PUBLIC_BASE_PATH`
+    - PPT 前端：改用 `NEXT_PUBLIC_PPT_BASE_PATH`
+    - Report 前端：改用 `NEXT_PUBLIC_REPORT_BASE_PATH`
+  - **修改文件**：
+    - `ppt-front/lib/monaco-config.ts`
+    - `report-front/lib/monaco-config.ts`
+    - `report-front/components/editor/preview/index.tsx`
+    - `report-front/lib/api-client.ts`
+  - **提交**：`9f0c82f`
+
 #### **Report前端 - 流式输出闪烁问题**
 - ✅ 修复 Monaco Editor 和 iframe 闪烁问题
   - **问题描述**：
