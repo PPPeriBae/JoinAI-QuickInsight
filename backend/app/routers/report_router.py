@@ -1,6 +1,6 @@
 """
 Report多模态渲染路由
-支持文档上传、内容精简、UI定制渲染的完整流程
+支持文档上传、一步式 HTML 渲染的完整流程
 """
 import json
 import base64
@@ -12,7 +12,6 @@ import shutil
 import asyncio
 from pathlib import Path
 from typing import Optional
-from jinja2 import Template
 
 from fastapi import APIRouter, HTTPException, File, UploadFile, Form
 from fastapi.responses import StreamingResponse, FileResponse
@@ -22,7 +21,7 @@ from .juzhi_llm_api import create_openai_client
 # 生产
 # from .juzhi_llm_api_shengchan import create_openai_client
 
-from .report.prompt_utils import get_prompt
+from .report.prompt_utils import get_report_prompt
 from .report.file_utils import extract_text_and_images, get_file_title, validate_file_extension
 from .report.html_validator import validate_report_html, validate_html_completeness, extract_html_title
 
@@ -114,27 +113,21 @@ async def upload_and_generate_report(
             logger.error(f"[STATS] 统计记录失败: {str(stats_error)}", exc_info=True)
 
         async def generate_stream():
-            """生成流式响应"""
+            """生成流式响应 - 一步式直接生成 HTML"""
             try:
-                # 步骤1: 内容精简
-                logger.info(f"[REPORT-GENERATE][SID:{session_id}] 开始内容精简")
-                
-                simplification_prompt = get_prompt("simplification")
-                system_prompt = simplification_prompt['system']
-                
-                # 直接使用字符串替换，避免Jinja2解析内容中的大括号
-                user_prompt = system_prompt.replace('{{ title }}', file_title).replace('{{ content }}', extracted_text)
-                
-                if prompt:
-                    user_prompt = f"{user_prompt}\n\n## 额外要求\n{prompt}"
+                # 直接将原文转换为 HTML
+                logger.info(f"[REPORT-GENERATE][SID:{session_id}] 开始生成报告 HTML")
+
+                # 获取完整提示词（含 CSS 样式）
+                user_prompt = get_report_prompt(extracted_text, prompt or "")
 
                 messages = [
-                    {"role": "system", "content": "你是一位专业的研究报告分析师。"},
+                    {"role": "system", "content": "你是一个专业的网页开发助手。请直接输出完整的HTML代码，不要添加任何说明文字。"},
                     {"role": "user", "content": user_prompt}
                 ]
 
                 # 生成请求ID用于追踪
-                simplification_request_id = f"report_simplification_{session_id}"
+                request_id = f"report_html_{session_id}"
                 llm_start_time = time.time()
 
                 # 记录LLM请求
@@ -142,15 +135,15 @@ async def upload_and_generate_report(
                     model=model,
                     messages=messages,
                     session_id=session_id,
-                    request_id=simplification_request_id,
+                    request_id=request_id,
                     temperature=0.3,
                     max_tokens=16384,
                     stream=True
                 ))
 
-                # 调用大模型进行内容精简
+                # 调用大模型生成 HTML
                 client = create_openai_client(model)
-                simplified_content = ""
+                html_content = ""
                 finish_reason = "unknown"
 
                 # 重试机制
@@ -158,10 +151,10 @@ async def upload_and_generate_report(
                 for attempt in range(max_retries):
                     try:
                         if attempt > 0:
-                            retry_message = f"内容精简重试中（第{attempt+1}次尝试）"
+                            retry_message = f"报告生成重试中（第{attempt+1}次尝试）"
                             logger.warning(f"[REPORT-GENERATE][SID:{session_id}] {retry_message}")
-                            yield f"data: {json.dumps({'retry': True, 'attempt': attempt + 1, 'message': retry_message, 'stage': 'simplification'}, ensure_ascii=False)}\n\n"
-                            simplified_content = ""
+                            yield f"data: {json.dumps({'retry': True, 'attempt': attempt + 1, 'message': retry_message, 'stage': 'generating'}, ensure_ascii=False)}\n\n"
+                            html_content = ""
                             await asyncio.sleep(1)
 
                         response = await client.chat.completions.create(
@@ -176,104 +169,11 @@ async def upload_and_generate_report(
                             finish_reason = chunk.choices[0].finish_reason or "unknown"
                             content = chunk.choices[0].delta.content or ""
                             if content:
-                                simplified_content += content
-                                # 精简阶段不流式返回内容，只在内部累积
-
-                        # 验证精简内容
-                        if len(simplified_content.strip()) < 100:
-                            if attempt < max_retries - 1:
-                                logger.warning(f"[REPORT-GENERATE][SID:{session_id}] 精简内容过短，重试")
-                                continue
-                            else:
-                                raise HTTPException(status_code=500, detail="内容精简失败：生成内容过短")
-
-                        break
-
-                    except Exception as e:
-                        logger.error(f"[REPORT-GENERATE][SID:{session_id}] 内容精简出错（尝试{attempt+1}）: {str(e)}", exc_info=True)
-                        if attempt == max_retries - 1:
-                            raise HTTPException(status_code=500, detail=f"内容精简失败: {str(e)}")
-                        continue
-
-                # 记录精简阶段LLM响应
-                llm_duration = (time.time() - llm_start_time) * 1000
-                asyncio.create_task(log_llm_response(
-                    response=simplified_content,
-                    duration_ms=llm_duration,
-                    session_id=session_id,
-                    request_id=simplification_request_id,
-                    finish_reason=finish_reason,
-                    is_stream=True
-                ))
-
-                # 保存精简后的内容
-                simplified_file_path = session_dir / "simplified.md"
-                with open(simplified_file_path, "w", encoding="utf-8") as f:
-                    f.write(simplified_content)
-
-                logger.info(f"[REPORT-GENERATE][SID:{session_id}] 内容精简完成，长度: {len(simplified_content)}")
-                yield f"data: {json.dumps({'stage_complete': 'simplification', 'message': '内容精简完成，开始UI定制渲染'}, ensure_ascii=False)}\n\n"
-
-                # 步骤2: UI定制渲染
-                logger.info(f"[REPORT-GENERATE][SID:{session_id}] 开始UI定制渲染")
-
-                ui_prompt = get_prompt("ui_customization")
-                ui_system_prompt = ui_prompt['system']
-
-                # 直接使用字符串替换，避免Jinja2解析内容中的大括号
-                ui_user_prompt = ui_system_prompt.replace('{{ title }}', file_title).replace('{{ content }}', simplified_content)
-
-                ui_messages = [
-                    {"role": "system", "content": "你是一个专业的网页开发助手。请直接输出完整的HTML代码，不要添加任何说明文字。"},
-                    {"role": "user", "content": ui_user_prompt}
-                ]
-
-                # 生成UI渲染请求ID
-                ui_request_id = f"report_ui_{session_id}"
-                ui_llm_start_time = time.time()
-
-                # 记录UI渲染LLM请求
-                asyncio.create_task(log_llm_request(
-                    model=model,
-                    messages=ui_messages,
-                    session_id=session_id,
-                    request_id=ui_request_id,
-                    temperature=0.3,
-                    max_tokens=16384,
-                    stream=True
-                ))
-
-                # 调用大模型进行UI渲染
-                html_content = ""
-                ui_finish_reason = "unknown"
-
-                for attempt in range(max_retries):
-                    try:
-                        if attempt > 0:
-                            retry_message = f"UI渲染重试中（第{attempt+1}次尝试）"
-                            logger.warning(f"[REPORT-GENERATE][SID:{session_id}] {retry_message}")
-                            yield f"data: {json.dumps({'retry': True, 'attempt': attempt + 1, 'message': retry_message, 'stage': 'ui_rendering'}, ensure_ascii=False)}\n\n"
-                            html_content = ""
-                            await asyncio.sleep(1)
-
-                        ui_response = await client.chat.completions.create(
-                            model=model,
-                            messages=ui_messages,
-                            stream=True,
-                            temperature=0.3,
-                            max_tokens=16384
-                        )
-
-                        async for chunk in ui_response:
-                            ui_finish_reason = chunk.choices[0].finish_reason or "unknown"
-                            content = chunk.choices[0].delta.content or ""
-                            if content:
                                 html_content += content
                                 try:
-                                    yield f"data: {json.dumps({'content': content, 'stage': 'ui_rendering'}, ensure_ascii=False)}\n\n"
+                                    yield f"data: {json.dumps({'content': content, 'stage': 'generating'}, ensure_ascii=False)}\n\n"
                                 except Exception as json_error:
                                     logger.warning(f"[REPORT-GENERATE][SID:{session_id}] JSON序列化警告: {str(json_error)}")
-                                    # 跳过这个chunk，继续处理
                                     pass
 
                         # 验证HTML内容
@@ -289,19 +189,19 @@ async def upload_and_generate_report(
                         break
 
                     except Exception as e:
-                        logger.error(f"[REPORT-GENERATE][SID:{session_id}] UI渲染出错（尝试{attempt+1}）: {str(e)}", exc_info=True)
+                        logger.error(f"[REPORT-GENERATE][SID:{session_id}] 报告生成出错（尝试{attempt+1}）: {str(e)}", exc_info=True)
                         if attempt == max_retries - 1:
-                            raise HTTPException(status_code=500, detail=f"UI渲染失败: {str(e)}")
+                            raise HTTPException(status_code=500, detail=f"报告生成失败: {str(e)}")
                         continue
 
-                # 记录UI渲染LLM响应
-                ui_llm_duration = (time.time() - ui_llm_start_time) * 1000
+                # 记录LLM响应
+                llm_duration = (time.time() - llm_start_time) * 1000
                 asyncio.create_task(log_llm_response(
                     response=html_content,
-                    duration_ms=ui_llm_duration,
+                    duration_ms=llm_duration,
                     session_id=session_id,
-                    request_id=ui_request_id,
-                    finish_reason=ui_finish_reason,
+                    request_id=request_id,
+                    finish_reason=finish_reason,
                     is_stream=True
                 ))
 
@@ -317,12 +217,10 @@ async def upload_and_generate_report(
 
             except Exception as e:
                 logger.error(f"[REPORT-GENERATE][SID:{session_id}] 生成流程出错: {str(e)}", exc_info=True)
-                # 错误消息也需要安全处理
                 try:
                     error_msg = str(e)
                     yield f"data: {json.dumps({'error': True, 'message': error_msg}, ensure_ascii=False)}\n\n"
                 except:
-                    # 如果连错误消息都无法序列化，使用通用错误
                     yield f"data: {json.dumps({'error': True, 'message': '生成过程出现错误'}, ensure_ascii=False)}\n\n"
 
         return StreamingResponse(

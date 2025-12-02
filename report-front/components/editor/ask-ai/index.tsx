@@ -557,19 +557,13 @@ export function AskAI({
                   return; // 正常完成，直接返回
                 }
                 
-                // 处理精简阶段完成
-                if (data.stage_complete === "simplification") {
-                  setReportProgress({ stage: 'simplification', progress: 50 });
-                  toast.info(data.message || '内容精简完成，开始UI渲染...');
-                }
-                
                 // 处理重试通知
                 if (data.retry) {
                   toast.info(data.message || `正在重试（第${data.attempt}次）...`);
                 }
-                
-                // 处理UI渲染阶段的流式内容
-                if (data.stage === "ui_rendering" && data.content) {
+
+                // 处理生成阶段的流式内容（一步式流程）
+                if (data.stage === "generating" && data.content) {
                   receivedHtml += data.content;
 
                   // ✅ 使用时间节流，每 1.5 秒更新一次，避免闪烁（与UI前端保持一致）
@@ -579,7 +573,7 @@ export function AskAI({
                     lastRenderTime = now;
                   }
 
-                  setReportProgress({ stage: 'ui_rendering', progress: 75 });
+                  setReportProgress({ stage: 'generating', progress: 50 });
                 }
               } catch (e: any) {
                 // 如果是我们主动抛出的错误，继续向上抛出
@@ -1416,7 +1410,7 @@ const generateOutlineFromFile = async () => {
                 </span>
                 {isAiWorking && reportProgress.stage && (
                   <span className="text-xs text-muted-foreground">
-                    ({reportProgress.stage === 'simplification' ? '内容精简中' : reportProgress.stage === 'ui_rendering' ? 'UI渲染中' : '完成'})
+                    ({reportProgress.stage === 'generating' ? '报告生成中' : '完成'})
                   </span>
                 )}
               </div>

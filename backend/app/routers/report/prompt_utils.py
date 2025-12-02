@@ -1,43 +1,30 @@
 """
-Report提示词工具模块
-从prompt.py中获取提示词并提供统一接口
+Report提示词工具模块 - 一步式流程
+直接将 Markdown/文档内容 转换为 HTML
 """
-from typing import Dict, Any
-from .prompt.prompt import (
-    CONTENT_SIMPLIFICATION_PROMPT,
-    UI_CUSTOMIZATION_PROMPT
-)
+from .prompt.prompt import get_prompt as get_markdown_to_html_prompt
 
-def get_prompt(prompt_type: str) -> Dict[str, Any]:
+
+def get_report_prompt(content: str, extra_prompt: str = "") -> str:
     """
-    获取指定类型的提示词
-    
+    获取 Report 生成提示词（含 CSS 样式）
+
     Args:
-        prompt_type: 提示词类型，支持 'simplification' 和 'ui_customization'
-        
+        content: 文档内容（Markdown 或纯文本）
+        extra_prompt: 额外的用户提示词
+
     Returns:
-        dict: 包含提示词内容的字典
+        str: 完整的提示词（已注入 CSS 和内容）
     """
-    prompts = {
-        'simplification': {
-            'system': CONTENT_SIMPLIFICATION_PROMPT,
-            'description': '内容精简提示词'
-        },
-        'ui_customization': {
-            'system': UI_CUSTOMIZATION_PROMPT,
-            'description': 'UI定制提示词'
-        }
-    }
-    
-    if prompt_type not in prompts:
-        raise ValueError(f"不支持的提示词类型: {prompt_type}。支持的类型: {list(prompts.keys())}")
-    
-    return prompts[prompt_type]
+    prompt = get_markdown_to_html_prompt(content)
+    if extra_prompt:
+        prompt = f"{prompt}\n\n## 额外要求\n{extra_prompt}"
+    return prompt
+
 
 if __name__ == "__main__":
     # 测试获取提示词
-    simplification_prompt = get_prompt("simplification")
-    print("内容精简提示词长度:", len(simplification_prompt['system']))
-    
-    ui_prompt = get_prompt("ui_customization")
-    print("UI定制提示词长度:", len(ui_prompt['system']))
+    test_content = "# 测试标题\n\n这是测试内容"
+    prompt = get_report_prompt(test_content)
+    print("提示词长度:", len(prompt))
+    print("提示词前500字符:", prompt[:500])

@@ -10,6 +10,28 @@
 
 ### ✨ **新功能**
 
+#### **Report 助手 - 一步式流程重构**
+- ✅ 将原有的两步流程（内容精简 + UI渲染）改为一步式直接生成 HTML
+  - **原流程**：原文 → 内容精简 → Markdown → UI渲染 → HTML（两次 LLM 调用）
+  - **新流程**：原文 → 直接转换 → HTML（一次 LLM 调用）
+  - **优势**：
+    - 减少一次 LLM 调用，降低延迟和成本
+    - 简化代码逻辑，便于维护
+    - 更快的响应速度
+  - **技术实现**：
+    - 新增 `prompt/templates/css_components.css` 独立 CSS 样式文件
+    - 提示词在运行时动态注入 CSS 样式
+    - 支持用户额外提示词
+  - **修改文件**：
+    - `backend/app/routers/report/prompt/prompt.py` - 新的一步式提示词
+    - `backend/app/routers/report/prompt_utils.py` - 简化为一个 `get_report_prompt()` 函数
+    - `backend/app/routers/report_router.py` - 删除内容精简步骤
+    - `report-front/components/editor/ask-ai/index.tsx` - 更新进度显示逻辑
+  - **备份文件**：
+    - `prompt_utils_twostep.py` - 原两步流程的 prompt_utils
+    - `report_router_twostep.py` - 原两步流程的 router
+    - `prompt_lq.py` - 原两步流程的提示词
+
 #### **公网 LLM API 支持 - SiliconFlow 集成**
 - ✅ 新增 SiliconFlow 公网 API 支持，方便本地开发测试
   - **可用模型**：
