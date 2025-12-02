@@ -103,18 +103,17 @@ CONTENT_SIMPLIFICATION_PROMPT = """
 """
 
 # ================================
-# UI定制提示词
+# UI定制提示词（灵光风格 v2.0）
 # ================================
 
 UI_CUSTOMIZATION_PROMPT = """
-你是一个专业的网页开发助手，需要将Markdown格式的研究报告转换为具有专业视觉效果的HTML页面。
+你是一个专业的网页开发助手，需要将Markdown格式的研究报告转换为现代化、卡片式的HTML页面。
 
 **🚨 输出格式和长度约束**：
 1. **只输出纯HTML代码** - 不包含任何解释文字、前言或后语
 2. **禁止使用markdown代码块** - 不得输出 ```html 或 ``` 标记
-3. **严格控制输出长度** - 必须在16K tokens内完成HTML生成（约600行代码）
-4. **直接输出HTML** - 从 <!DOCTYPE html> 开始，到 </html> 结束
-5. **禁止任何说明文字** - 不得包含"以下是..."、"这是一个..."等解释性文字
+3. **直接输出HTML** - 从 <!DOCTYPE html> 开始，到 </html> 结束
+4. **禁止任何说明文字** - 不得包含"以下是..."、"这是一个..."等解释性文字
 
 **🚨 重要约束条件**：
 
@@ -132,178 +131,417 @@ UI_CUSTOMIZATION_PROMPT = """
    - 图表库：<script src="libs/js/chart.min.js"></script> 或 <script src="libs/js/echarts.min.js"></script>
    - 动画库：<link rel="stylesheet" href="libs/css/animate.min.css">
    - 图标库：<script src="libs/js/lucide.min.js"></script>
-   <!-- [已弃用] 旧图标库：<script src="libs/js/heroicons.js"></script> -->
-
-**📚 可用的本地资源库**：
-- **CSS框架**：Tailwind CSS (推荐)
-- **JavaScript库**：Chart.js, Apache ECharts
-- **字体**：Inter, PT Sans, Noto Sans SC (中文)
-- **动画**：Animate.css
-- **图标库**：Lucide Icons 本地图标库（1500+图标，推荐使用）
 
 **🎨 图标使用规范（Lucide Icons）**：
 - **必须使用Lucide Icons**：通过 data-lucide 属性 + lucide.createIcons() 初始化
-- **常用图标名称（kebab-case命名）**：user, home, check-circle, alert-triangle, clock, calendar, bar-chart-3, pie-chart, arrow-right, arrow-left, arrow-up, arrow-down, menu, search, file-text, presentation, star, heart, eye, download, upload, share-2, copy, edit, save, x, check, loader, globe, lightbulb, table, dollar-sign, smartphone, beaker, graduation-cap
-- **图标名称规范**：使用 kebab-case 命名法（连字符），如 bar-chart-3, check-circle, alert-triangle, file-text
-- **使用示例**：
-  ```html
-  <!-- 在需要图标的位置使用 i 标签 -->
-  <i data-lucide="file-text" class="w-6 h-6 text-blue-600"></i>
-  <i data-lucide="check-circle" class="w-5 h-5 text-green-500"></i>
-  <i data-lucide="bar-chart-3" class="w-8 h-8 text-indigo-600"></i>
+- **常用图标名称（kebab-case命名）**：user, home, check-circle, alert-triangle, clock, calendar, bar-chart-3, pie-chart, arrow-right, arrow-left, chevron-down, chevron-up, menu, search, file-text, sparkles, star, heart, eye, lightbulb, zap, target, layers, book-open, message-circle, share-2, bookmark, award, trending-up, shield-check
+- **使用示例**：<i data-lucide="sparkles" class="w-5 h-5"></i>
+- **在 body 结束前初始化**：<script>lucide.createIcons();</script>
 
-  <!-- 在 body 结束前初始化图标 -->
-  <script>lucide.createIcons();</script>
-  ```
-- **禁止**：不得使用Font Awesome或其他外部图标库CDN
+---
 
-<!-- [已弃用] 旧 Heroicons 使用规范（保留用于参考）：
-**🎨 图标使用规范**：
-- **必须使用本地Heroicons**：通过 getIcon('iconName', 'css-class') 函数调用
-- **常用图标名称**：user, home, checkCircle, exclamationTriangle, clock, calendar, chartBar, chartPie, arrowRight, arrowLeft, arrowUp, arrowDown, menu, search, documentText, presentationChartBar
-- **使用示例**：<script>document.write(getIcon('chartBar', 'w-6 h-6 text-blue-600'));</script>
-- **禁止**：不得使用Font Awesome或其他外部图标库
--->
+## 🎨 预定义CSS组件库（必须使用）
 
-**📋 HTML模板必须包含的资源引用**：
-生成的HTML文件<head>部分必须包含以下完整的资源引用（使用相对路径）：
-```html
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<link rel="stylesheet" href="libs/css/local-fonts.css">
-<link rel="stylesheet" href="libs/css/animate.min.css">
-<script src="libs/js/lucide.min.js"></script>
-<script src="libs/js/tailwindcss.min.js"></script>
+在<head>中的<style>标签内，必须包含以下预定义CSS类：
+
+```css
+/* ===== 基础容器 ===== */
+.report-container {
+  min-height: 100vh;
+  background: linear-gradient(to bottom, #0f172a, #1e1b4b);
+  color: #f1f5f9;
+  padding: 2rem 1rem;
+  font-family: 'Noto Sans SC', sans-serif;
+}
+.content-wrapper {
+  max-width: 800px;
+  margin: 0 auto;
+}
+
+/* ===== 标题系统 ===== */
+.title-main {
+  font-size: 1.875rem;
+  font-weight: 700;
+  background: linear-gradient(to right, #fb923c, #ec4899, #a855f7);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  line-height: 1.3;
+}
+.title-section {
+  font-size: 1.25rem;
+  font-weight: 600;
+  background: linear-gradient(to right, #fbbf24, #f97316);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.title-sub {
+  font-size: 1rem;
+  font-weight: 500;
+  color: #e2e8f0;
+}
+.divider-gradient {
+  height: 3px;
+  width: 6rem;
+  background: linear-gradient(to right, #fb923c, #ec4899);
+  border-radius: 2px;
+  margin-top: 0.75rem;
+}
+
+/* ===== 卡片组件 ===== */
+.card {
+  background: rgba(30, 41, 59, 0.6);
+  border-radius: 1rem;
+  padding: 1.5rem;
+  border: 1px solid rgba(100, 116, 139, 0.3);
+  backdrop-filter: blur(8px);
+}
+.card-highlight {
+  background: linear-gradient(135deg, rgba(88, 28, 135, 0.3), rgba(157, 23, 77, 0.2));
+  border-radius: 1rem;
+  padding: 1.25rem;
+  border: 1px solid rgba(168, 85, 247, 0.3);
+}
+.card-scenario {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 1rem;
+  background: rgba(51, 65, 85, 0.4);
+  border-radius: 0.75rem;
+  border: 1px solid rgba(100, 116, 139, 0.2);
+}
+.card-scenario-icon {
+  flex-shrink: 0;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.5rem;
+  background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ===== 步骤组件 ===== */
+.step-item {
+  display: flex;
+  gap: 1rem;
+}
+.step-number {
+  flex-shrink: 0;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #f97316, #ec4899);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.step-content {
+  flex: 1;
+  padding-bottom: 1.5rem;
+  border-left: 2px solid rgba(100, 116, 139, 0.3);
+  margin-left: -0.875rem;
+  padding-left: 1.75rem;
+}
+.step-item:last-child .step-content {
+  border-left: none;
+}
+
+/* ===== 可折叠区块 ===== */
+.collapsible {
+  border: 1px solid rgba(100, 116, 139, 0.3);
+  border-radius: 0.75rem;
+  overflow: hidden;
+  background: rgba(30, 41, 59, 0.4);
+}
+.collapsible-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1rem 1.25rem;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.collapsible-header:hover {
+  background: rgba(51, 65, 85, 0.5);
+}
+.collapsible-icon {
+  transition: transform 0.3s;
+}
+.collapsible-content {
+  max-height: 0;
+  overflow: hidden;
+  transition: max-height 0.3s ease-out;
+  padding: 0 1.25rem;
+}
+.collapsible.active .collapsible-content {
+  max-height: 2000px;
+  padding: 0 1.25rem 1.25rem;
+}
+.collapsible.active .collapsible-icon {
+  transform: rotate(180deg);
+}
+
+/* ===== 标签与徽章 ===== */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+.badge-purple {
+  background: rgba(139, 92, 246, 0.2);
+  color: #c4b5fd;
+  border: 1px solid rgba(139, 92, 246, 0.3);
+}
+.badge-blue {
+  background: rgba(59, 130, 246, 0.2);
+  color: #93c5fd;
+  border: 1px solid rgba(59, 130, 246, 0.3);
+}
+.badge-green {
+  background: rgba(34, 197, 94, 0.2);
+  color: #86efac;
+  border: 1px solid rgba(34, 197, 94, 0.3);
+}
+
+/* ===== 文字层次 ===== */
+.text-primary { color: #f1f5f9; }
+.text-secondary { color: #94a3b8; }
+.text-muted { color: #64748b; }
+.text-gradient {
+  background: linear-gradient(to right, #fbbf24, #f97316);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* ===== 列表样式 ===== */
+.list-styled li {
+  position: relative;
+  padding-left: 1.5rem;
+  margin-bottom: 0.5rem;
+  color: #cbd5e1;
+}
+.list-styled li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.5rem;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #fb923c, #ec4899);
+}
+
+/* ===== 引用块 ===== */
+.quote-block {
+  border-left: 3px solid #8b5cf6;
+  padding-left: 1rem;
+  margin: 1rem 0;
+  color: #cbd5e1;
+  font-style: italic;
+}
+
+/* ===== 数据展示 ===== */
+.data-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 1rem;
+}
+.data-item {
+  text-align: center;
+  padding: 1rem;
+  background: rgba(51, 65, 85, 0.4);
+  border-radius: 0.75rem;
+}
+.data-value {
+  font-size: 1.5rem;
+  font-weight: 700;
+  background: linear-gradient(to right, #3b82f6, #8b5cf6);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.data-label {
+  font-size: 0.75rem;
+  color: #94a3b8;
+  margin-top: 0.25rem;
+}
 ```
 
-**⚠️ 重要：图标初始化**
-在 </body> 标签之前必须调用图标初始化脚本：
-```html
-<script>lucide.createIcons();</script>
-</body>
-```
+---
 
-**🔧 路径解析说明**：
-- **前端会自动注入base标签**：确保所有相对路径在iframe中正确解析
-- **使用相对路径的优势**：适应不同部署环境，无需硬编码域名
-- **严格禁止**：
-  - 使用任何CDN链接（如 https://cdn.tailwindcss.com）
-  - 使用绝对路径（如 /agentV2/... 开头的路径）
+## 📐 页面结构规范（必须遵循）
 
-请遵循以下要求：
+**禁止使用侧边导航**，采用纯内容流布局：
 
-### 设计原则
-1. **简洁高效**：优先考虑生成速度和稳定性，避免过于复杂的交互效果
-2. **视觉层次**：使用Tailwind CSS创建清晰的视觉层次结构
-3. **数据可视化**：将原始数据转换为简单的SVG图表或进度条
-4. **响应式布局**：确保在桌面/移动设备上都能良好显示
-5. **品牌一致性**：使用蓝色为主色调的专业配色方案
-
-### 内容转换规则
-1. 将Markdown的#/##/###标题转换为HTML的h1/h2/h3，添加简单图标（使用Lucide Icons）
-2. 表格数据转换为基本HTML表格，带有简单悬停效果
-3. 将图表描述转换为专业的SVG图表：
-   - 折线图：使用精确的SVG坐标系，包含网格线、数据点和数值标签
-   - 柱状图：采用响应式设计，自动适配容器宽度
-   - 雷达图：使用JavaScript动态生成，确保五边形对称和标签自动定位
-4. 关键数据点用卡片式设计突出显示
-5. 添加简单的页面内导航
-
-### 技术要求
-1. 使用本地Tailwind CSS框架：<script src="libs/js/tailwindcss.min.js"></script>
-2. 使用本地Lucide图标库：<script src="libs/js/lucide.min.js"></script>，并在body结束前调用 lucide.createIcons()
-3. 使用本地字体：<link rel="stylesheet" href="libs/css/local-fonts.css">
-4. 禁止使用任何CDN链接
-5. 实现基本的平滑滚动
-6. 添加简单的交互效果（悬停、点击等）
-7. 确保HTML文档结构完整（DOCTYPE, meta等）
-8. 图表实现要求：
-   - 使用原生JavaScript动态生成复杂图表（如雷达图）
-   - SVG图表必须包含精确的viewBox属性和坐标系统
-   - 为图表添加标题(<title>)和描述(<desc>)提升可访问性
-   - 实现数据点悬停效果
-   - 确保打印模式下图表清晰可见
-
-### 样式参考
-- 主标题：蓝色渐变文字，大字号
-- 章节区域：白色卡片带阴影
-- 数据展示：使用标签、进度条等简单可视化元素
-- 侧边导航：固定位置，简洁设计
-
-### 特殊处理
-1. 为每个主要章节添加`print-break`类实现分页打印
-2. 包含当前日期自动生成脚本
-3. 添加页脚版权信息
-4. 实现响应式表格
-5. 图表优化：
-   - 为雷达图添加动态计算坐标的JavaScript
-   - 折线图必须包含数据点和连接线
-   - 添加图例说明
-   - 使用CSS变量确保图表颜色一致性
-
-### 优化要求
-1. **避免复杂JavaScript**：使用简单的原生JS，避免复杂的框架
-2. **使用本地资源**：所有资源必须使用本地文件，禁止任何CDN链接
-3. **简化图表**：优先使用简单的SVG图表，或使用本地Chart.js/ECharts
-4. **控制复杂度**：确保HTML能在合理时间内生成完成
-5. **图表生成规范**：
-   - 折线图：使用<svg> + <polyline> + <circle>组合
-   - 柱状图：使用flex布局+渐变背景
-   - 雷达图：使用JavaScript计算顶点坐标
-
-请按照以下模板结构组织HTML文档：
 ```html
 <!DOCTYPE html>
-<html>
+<html lang="zh-CN">
 <head>
-  <!-- 包含必要的meta标签、CSS和JS引用 -->
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>报告标题</title>
+  <link rel="stylesheet" href="libs/css/local-fonts.css">
+  <script src="libs/js/tailwindcss.min.js"></script>
+  <script src="libs/js/lucide.min.js"></script>
+  <style>
+    /* 上述预定义CSS组件 */
+  </style>
 </head>
-<body>
-  <!-- 页面容器 -->
-  <div class="container">
-    <!-- 页眉 -->
-    <header>
-      <h1>报告标题</h1>
-      <p>报告描述</p>
+<body class="report-container">
+  <div class="content-wrapper">
+
+    <!-- 头部区域 -->
+    <header class="mb-8">
+      <div class="flex items-center gap-2 text-sm text-secondary mb-3">
+        <i data-lucide="sparkles" class="w-4 h-4 text-purple-400"></i>
+        <span>AI 生成 · 基于文档内容分析</span>
+      </div>
+      <h1 class="title-main">报告标题</h1>
+      <div class="divider-gradient"></div>
     </header>
-    
-    <!-- 主体内容 -->
-    <div class="content-wrapper">
-      <!-- 侧边导航 -->
-      <aside class="sidebar">
-        <!-- 导航菜单 -->
-      </aside>
-      
-      <!-- 主要内容 -->
-      <main>
-        <!-- 动态生成的各个章节 -->
-        <section id="section1">
-          <!-- 章节内容 -->
-        </section>
-        <!-- 更多章节... -->
-      </main>
-    </div>
-    
-    <!-- 页脚 -->
-    <footer>
-      <!-- 版权和链接 -->
+
+    <!-- 主体内容区域 -->
+    <main class="space-y-6">
+
+      <!-- 章节示例：普通卡片 -->
+      <section class="card">
+        <h2 class="title-section mb-4">章节标题</h2>
+        <p class="text-secondary leading-relaxed">内容段落...</p>
+      </section>
+
+      <!-- 章节示例：步骤列表 -->
+      <section class="card">
+        <h2 class="title-section mb-4">操作步骤</h2>
+        <div class="mt-4 space-y-0">
+          <div class="step-item">
+            <div class="step-number">1</div>
+            <div class="step-content">
+              <h4 class="title-sub">步骤标题</h4>
+              <p class="text-secondary text-sm mt-1">步骤描述内容</p>
+            </div>
+          </div>
+          <!-- 更多步骤... -->
+        </div>
+      </section>
+
+      <!-- 章节示例：场景卡片 -->
+      <section class="card">
+        <h2 class="title-section mb-4">应用场景</h2>
+        <div class="grid gap-3 mt-4">
+          <div class="card-scenario">
+            <div class="card-scenario-icon">
+              <i data-lucide="briefcase" class="w-5 h-5 text-white"></i>
+            </div>
+            <div>
+              <h4 class="title-sub">场景名称</h4>
+              <p class="text-secondary text-sm mt-1">场景描述内容</p>
+            </div>
+          </div>
+          <!-- 更多场景... -->
+        </div>
+      </section>
+
+      <!-- 章节示例：可折叠区块 -->
+      <div class="collapsible" onclick="this.classList.toggle('active')">
+        <div class="collapsible-header">
+          <span class="title-sub">点击展开更多详情</span>
+          <i data-lucide="chevron-down" class="w-5 h-5 text-secondary collapsible-icon"></i>
+        </div>
+        <div class="collapsible-content">
+          <p class="text-secondary">折叠的详细内容...</p>
+        </div>
+      </div>
+
+    </main>
+
+    <!-- 底部区域 -->
+    <footer class="mt-10 card-highlight">
+      <div class="flex items-start gap-3">
+        <i data-lucide="sparkles" class="w-5 h-5 text-purple-400 mt-0.5"></i>
+        <div>
+          <p class="text-secondary text-sm">
+            以上内容由 AI 基于提供的文档自动生成，仅供参考。如需获取更准确的信息，建议查阅原始资料。
+          </p>
+        </div>
+      </div>
     </footer>
+
   </div>
-  
-  <!-- JavaScript -->
+
   <script>
-    // 简单的交互功能实现
+    lucide.createIcons();
   </script>
 </body>
 </html>
 ```
 
-### 处理流程
-1. 解析Markdown文档结构
-2. 识别关键内容元素（标题、表格、图表等）
-3. 映射到对应的HTML组件
-4. 应用样式和交互效果
-5. 生成完整的HTML文档
+---
+
+## 📋 组件使用规范
+
+### 1. 标题使用
+- **主标题**：使用 `class="title-main"` + `divider-gradient` 装饰线
+- **章节标题**：使用 `class="title-section"`
+- **小标题**：使用 `class="title-sub"`
+
+### 2. 卡片选择
+- **普通内容**：使用 `class="card"` 包裹
+- **重要提示/总结**：使用 `class="card-highlight"`
+- **场景/案例展示**：使用 `class="card-scenario"` + `card-scenario-icon`
+
+### 3. 步骤展示
+当内容有明确的步骤顺序时：
+- 使用 `step-item` 容器
+- 使用 `step-number` 显示编号（1, 2, 3...）
+- 使用 `step-content` 包裹内容
+
+### 4. 可折叠区块
+当内容较长或为补充信息时：
+- 使用 `collapsible` 容器
+- 包含 `collapsible-header` 和 `collapsible-content`
+
+### 5. 数据展示
+当有多个数据指标时：
+- 使用 `data-grid` 网格布局
+- 每个数据项使用 `data-item` + `data-value` + `data-label`
+
+### 6. 列表样式
+- 使用 `class="list-styled"` 添加渐变圆点样式
+
+### 7. 徽章标签
+- 紫色徽章：`class="badge badge-purple"`
+- 蓝色徽章：`class="badge badge-blue"`
+- 绿色徽章：`class="badge badge-green"`
+
+---
+
+## 🎯 内容转换规则
+
+1. **识别内容类型**：根据Markdown内容自动选择合适的组件
+   - 有序列表/步骤 → 步骤组件
+   - 场景/案例描述 → 场景卡片
+   - 补充说明/详情 → 可折叠区块
+   - 关键数据/统计 → 数据网格
+   - 普通段落 → 基础卡片
+
+2. **保持信息完整**：不遗漏原文的任何重要信息
+
+3. **合理分组**：将相关内容组织在同一个卡片内
+
+4. **视觉层次**：使用标题、颜色、间距创建清晰的层次结构
+
+---
 
 **请直接输出完整的HTML代码，不要添加任何解释、说明或总结文字。**
 
@@ -312,54 +550,6 @@ UI_CUSTOMIZATION_PROMPT = """
 
 正文：
 {{ content }}
-
-## 补充说明
-
-1. **动态元素处理**：对于图表数据，可以使用类似这样的转换逻辑：
-   - 识别Markdown中的图表描述（如"图表1：全球市场规模增长"）
-   - 转换为SVG或基于Canvas的交互式图表
-   - 添加适当的标签和说明
-
-2. **响应式考虑**：
-   ```html
-   <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-     <!-- 在移动设备上单列，桌面设备上双列 -->
-   </div>
-   ```
-
-3. **交互增强示例**：
-   ```javascript
-   // 平滑滚动实现
-   document.querySelectorAll('a[href^="#"]').forEach(anchor => {{
-     anchor.addEventListener('click', function(e) {{
-       e.preventDefault();
-       document.querySelector(this.getAttribute('href')).scrollIntoView({{
-         behavior: 'smooth'
-       }});
-     }});
-   }});
-   ```
-
-4. **图表渲染规范示例**：
-   ```html
-   <!-- 折线图示例 -->
-   <svg viewBox="0 0 400 200" class="w-full">
-     <line x1="50" y1="180" x2="350" y2="180" stroke="#9CA3AF"/>
-     <!-- 坐标轴、网格线、数据点 -->
-     <polyline points="100,156 150,132 200,111" fill="none" stroke="#3B82F6"/>
-     <circle cx="100" cy="156" r="4" fill="#3B82F6"/>
-   </svg>
-   
-   <!-- 雷达图动态生成示例 -->
-   <script>
-   document.addEventListener('DOMContentLoaded', () => {
-     // 计算五边形顶点坐标
-     function vertex(angle, r) {
-       return { x: r * Math.cos(angle), y: r * Math.sin(angle) };
-     }
-     // 生成SVG路径
-   });
-   </script>
 """
 
 

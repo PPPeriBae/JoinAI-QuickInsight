@@ -9,6 +9,10 @@ from urllib.parse import urlparse
 from openai import AsyncOpenAI
 import uuid
 import os
+from dotenv import load_dotenv
+
+# 加载 .env 文件到环境变量（确保 os.getenv 能正确读取）
+load_dotenv()
 
 logger = logging.getLogger(__name__)
 
@@ -138,8 +142,16 @@ def get_provider_config(model_value: str = "deepseek-chat") -> dict:
             "api_secret": "7DBCC2AD87994C1A9873E9F984117C1E",
             "model_id": "46f090472d954471900a6a45df3ad34f",
         },
+        # ========== 公网 API：SiliconFlow ==========
+        "deepseek-ai/DeepSeek-V3.2-Exp": {
+            "name": "DeepSeek V3.2 (SiliconFlow)",
+            "provider": "siliconflow",  # 标记为公网 API
+            "base_url": os.getenv("SILICONFLOW_BASE_URL", "https://api.siliconflow.cn/v1"),
+            "api_key": os.getenv("SILICONFLOW_API_KEY", " "),
+            # 公网 API 不需要 api_secret 和 model_id
+        },
     }
-    
+
     config = models.get(model_value)
     if not config:
         # 使用默认配置
@@ -154,15 +166,28 @@ def create_openai_client(model_value: str = "Deepseek-V3") -> AsyncOpenAI:
         config = get_provider_config(model_value)
         logger.info(f"[ASK-AI] Using provider: {config['name']}, baseUrl: {config['base_url']}, model: {model_value}")
 
-        client = get_client(
-            request_url=config["base_url"],
-            api_key=config["api_key"],
-            api_secret=config["api_secret"],
-            model_id=config["model_id"],
-            model_source="public",
-            trace_id=getUUID()
-        )
-        return client
+        # 判断是公网 API 还是内网 API
+        if config.get("provider") == "siliconflow":
+            # 公网 API：简单的 Bearer Token 鉴权
+            if not config["api_key"]:
+                raise ValueError("请在 .env 文件中配置 SILICONFLOW_API_KEY")
+            logger.info(f"[SiliconFlow] Creating client with Bearer Token auth")
+            client = AsyncOpenAI(
+                api_key=config["api_key"],
+                base_url=config["base_url"],
+            )
+            return client
+        else:
+            # 内网 API：使用 HMAC 签名鉴权
+            client = get_client(
+                request_url=config["base_url"],
+                api_key=config["api_key"],
+                api_secret=config["api_secret"],
+                model_id=config["model_id"],
+                model_source="public",
+                trace_id=getUUID()
+            )
+            return client
     except Exception as e:
         logger.error(f"Error creating OpenAI client for model {model_value}: {str(e)}", exc_info=True)
         raise

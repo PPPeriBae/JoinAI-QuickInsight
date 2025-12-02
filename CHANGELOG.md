@@ -6,6 +6,67 @@
 
 ---
 
+## [Unreleased] - 2025-12-02
+
+### ✨ **新功能**
+
+#### **公网 LLM API 支持 - SiliconFlow 集成**
+- ✅ 新增 SiliconFlow 公网 API 支持，方便本地开发测试
+  - **使用方式**：
+    - 在前端模型选择器中选择 "DeepSeek V3.2（SiliconFlow）"
+    - 后端自动使用 SiliconFlow API 进行调用
+  - **配置方式**：
+    - 在 `.env` 文件中配置 `SILICONFLOW_BASE_URL` 和 `SILICONFLOW_API_KEY`
+    - 默认 Base URL: `https://api.siliconflow.cn/v1`
+    - 默认模型: `deepseek-ai/DeepSeek-V3.2-Exp`
+  - **技术实现**：
+    - 公网 API 使用简单的 Bearer Token 鉴权（区别于内网 HMAC 签名）
+    - 在 `juzhi_llm_api.py` 中通过 `provider` 字段区分公网/内网 API
+    - 无需修改 `ai.py`，统一使用 `create_openai_client()` 函数
+  - **修改文件**：
+    - `backend/app/routers/juzhi_llm_api.py` - 添加 SiliconFlow 模型配置和公网 API 处理逻辑
+    - `ui-front/lib/providers.ts` - 添加 SiliconFlow 模型选项
+    - `ppt-front/lib/providers.ts` - 添加 SiliconFlow 模型选项
+    - `report-front/lib/providers.ts` - 添加 SiliconFlow 模型选项
+    - `.env` - 添加 SiliconFlow 配置项
+  - **扩展性**：
+    - 可通过相同方式添加其他公网 API（如 DeepSeek 官方、OpenAI 等）
+    - 只需在 `get_provider_config()` 的 `models` 字典中添加配置即可
+
+#### **Report 助手 - 灵光风格 UI 升级 (v2.0)**
+- ✅ 全新的现代化卡片式 UI 设计，参考阿里灵光 APP 风格
+  - **改造目标**：
+    - 提升生成 HTML 的视觉效果和样式一致性
+    - 从传统文档风格升级为现代卡片式布局
+  - **主要变更**：
+    - **主题风格**：浅色背景 → 深色渐变背景 (`#0f172a` → `#1e1b4b`)
+    - **标题系统**：普通蓝色 → 渐变色标题 (橙→粉→紫)
+    - **页面结构**：移除侧边导航，采用纯内容流布局
+    - **内容组织**：传统文档 → 卡片式 + 步骤编号
+    - **交互元素**：新增可折叠区块组件
+    - **头部设计**：添加 AI 生成标识
+    - **底部设计**：添加 AI 声明提示
+  - **新增预定义 CSS 组件**：
+    - `.report-container` / `.content-wrapper` - 基础容器
+    - `.title-main` / `.title-section` / `.title-sub` - 标题系统
+    - `.card` / `.card-highlight` / `.card-scenario` - 卡片组件
+    - `.step-item` / `.step-number` / `.step-content` - 步骤组件
+    - `.collapsible` / `.collapsible-header` / `.collapsible-content` - 可折叠区块
+    - `.badge-purple` / `.badge-blue` / `.badge-green` - 徽章标签
+    - `.data-grid` / `.data-item` / `.data-value` - 数据展示
+    - `.list-styled` / `.quote-block` - 列表和引用
+  - **技术优化**：
+    - 采用 CSS 模板 + 提示词引导的混合方案
+    - LLM 只需引用预定义类名，减少 Token 消耗
+    - 提升生成速度和样式一致性
+  - **修改文件**：
+    - `backend/app/routers/report/prompt/prompt.py` (UI_CUSTOMIZATION_PROMPT 重构)
+    - `backend/app/routers/report/prompt/prompt.backup.py` (原版本备份)
+  - **备份说明**：
+    - 原版提示词已备份至 `prompt.backup.py`，可随时回滚
+
+---
+
 ## [Unreleased] - 2025-01-29
 
 ### ✨ **新功能**
