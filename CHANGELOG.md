@@ -10,6 +10,22 @@
 
 ### 🐛 **Bug修复**
 
+#### **Report前端 - Tailwind离线模式改造**
+- ✅ 改造 Report 前端 Tailwind 为离线模式（与 UI 前端一致）
+  - **问题描述**：
+    - Report 前端生成的 HTML 使用 CDN 引入 Tailwind CSS
+    - 离线环境下无法正常显示样式
+    - 使用 Font Awesome CDN 图标，离线不可用
+  - **解决方案**：
+    - 更新 `UI_CUSTOMIZATION_PROMPT`，禁止使用任何 CDN
+    - 强制使用本地 Tailwind：`<script src="libs/js/tailwindcss.min.js"></script>`
+    - 使用本地 Heroicons 替代 Font Awesome CDN
+    - 添加完整的本地资源引用规范（字体、动画、图标等）
+  - **修改文件**：
+    - `backend/app/routers/report/prompt/prompt.py`
+    - `backend/app/routers/report/html_validator.py`
+  - **提交**：`30a1762`
+
 #### **Report前端 - API路径和CORS配置问题**
 - ✅ 修复 Report 前端请求 API 返回 404 错误
   - **问题描述**：
