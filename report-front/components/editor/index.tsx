@@ -278,7 +278,7 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
           <>
             <div
               ref={editor}
-              className="bg-card relative flex-1 overflow-hidden h-full flex flex-col"
+              className="bg-card relative flex-1 overflow-hidden h-full flex flex-col gap-2 pb-3"
             >
               <CopyIcon
                 className="size-4 absolute top-2 right-5 text-muted-foreground hover:text-foreground z-10 cursor-pointer"
@@ -288,54 +288,49 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
                   toast.success("已复制HTML");
                 }}
               />
-              
-              <div className="flex-1 relative">
-                <Editor
-                  defaultLanguage="html"
-                  theme={theme === "light" ? "vs" : "vs-dark"}
-                  className={classNames(
-                    "h-full w-full bg-card transition-all duration-200",
-                    {
-                      "pointer-events-none": isAiWorking,
-                    }
-                  )}
-                  options={{
-                    colorDecorators: true,
-                    fontLigatures: true,
-                    minimap: { enabled: false },
-                    scrollbar: {
-                      horizontal: "hidden",
-                    },
-                    wordWrap: "on",
-                    automaticLayout: true,
-                  }}
-                  value={html}
-                  onChange={(value) => {
-                    const newValue = value ?? "";
-                    setHtml(newValue);
-                  }}
-                  onMount={(editor, monaco) => {
-                    editorRef.current = editor;
-                    monacoRef.current = monaco;
-                    
-                    requestAnimationFrame(() => {
-                      const model = editor.getModel();
-                      if (model) {
-                        const lineCount = model.getLineCount();
-                        editor.revealLine(lineCount);
-                        editor.setPosition({ 
-                          lineNumber: lineCount, 
-                          column: model.getLineMaxColumn(lineCount) 
-                        });
-                      }
-                    });
-                  }}
-                  onValidate={handleEditorValidation}
-                />
-              </div>
+              <Editor
+                defaultLanguage="html"
+                theme={theme === "light" ? "vs" : "vs-dark"}
+                className={classNames(
+                  "h-full bg-card transition-all duration-200 absolute left-0 top-0",
+                  {
+                    "pointer-events-none": isAiWorking,
+                  }
+                )}
+                options={{
+                  colorDecorators: true,
+                  fontLigatures: true,
+                  minimap: { enabled: false },
+                  scrollbar: {
+                    horizontal: "hidden",
+                  },
+                  wordWrap: "on",
+                  automaticLayout: true,
+                }}
+                value={html}
+                onChange={(value) => {
+                  const newValue = value ?? "";
+                  setHtml(newValue);
+                }}
+                onMount={(editor, monaco) => {
+                  editorRef.current = editor;
+                  monacoRef.current = monaco;
 
-              <div className="bg-card border-t border-border">
-                <AskAI
+                  requestAnimationFrame(() => {
+                    const model = editor.getModel();
+                    if (model) {
+                      const lineCount = model.getLineCount();
+                      editor.revealLine(lineCount);
+                      editor.setPosition({
+                        lineNumber: lineCount,
+                        column: model.getLineMaxColumn(lineCount)
+                      });
+                    }
+                  });
+                }}
+                onValidate={handleEditorValidation}
+              />
+              <AskAI
                   html={html}
                   setHtml={setHtml}
                   onScrollToBottom={() => {}}
@@ -377,7 +372,6 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
                   isDownloading={isDownloading}
                   setIsDownloading={setIsDownloading}
                 />
-              </div>
             </div>
             <div
               ref={resizer}
