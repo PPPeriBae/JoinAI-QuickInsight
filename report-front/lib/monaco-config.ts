@@ -12,7 +12,7 @@ export function configureMonaco() {
     return;
   }
 
-  const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '/agentV2/general-agent/report';
+  const basePath = process.env.NEXT_PUBLIC_REPORT_BASE_PATH || '/agentV2/general-agent/report';
   
   console.log('[Monaco Config] 配置Monaco Editor使用本地路径:', basePath);
   

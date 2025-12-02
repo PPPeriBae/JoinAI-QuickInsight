@@ -337,14 +337,14 @@ tr:nth-child(even) {
 
 // 获取基础URL用于iframe中的资源加载
 const getBaseUrl = () => {
-  // PPT前端使用不同的basePath
-  const basePath = process.env.NEXT_PUBLIC_PPT_BASE_PATH || '/agentV2/general-agent/ppt';
+  // Report前端使用专属的basePath
+  const basePath = process.env.NEXT_PUBLIC_REPORT_BASE_PATH || '/agentV2/general-agent/report';
 
   if (typeof window === 'undefined') {
     // 服务端：使用环境变量或默认值
-    const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3011';
+    const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3012';
     // 从API URL中提取origin部分
-    const origin = baseUrl.replace(/\/agentV2\/.*$/, '') || 'http://localhost:3011';
+    const origin = baseUrl.replace(/\/agentV2\/.*$/, '') || 'http://localhost:3012';
     return `${origin}${basePath}/`;
   }
 
