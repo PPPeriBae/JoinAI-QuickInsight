@@ -153,13 +153,14 @@ async def ask_ai(request: AIGenerateRequest):
             except Exception as e:
                 # 记录错误响应（异步，不阻塞）
                 llm_duration = (time.time() - llm_start_time) * 1000
-                logger.error(f"[ASK-AI][LLM-LOG] Recording LLM error response: {request_id}, duration: {llm_duration:.2f}ms,finish_reason={finish_reason}",exc_info=True)
+                error_finish_reason = finish_reason if 'finish_reason' in dir() else "error"
+                logger.error(f"[ASK-AI][LLM-LOG] Recording LLM error response: {request_id}, duration: {llm_duration:.2f}ms,finish_reason={error_finish_reason}",exc_info=True)
                 asyncio.create_task(log_llm_response(
                     response=f"ERROR: {str(e)}",
                     duration_ms=llm_duration,
                     session_id=session_id,
                     request_id=request_id,
-                    finish_reason=finish_reason,
+                    finish_reason=error_finish_reason,
                     is_stream=True
                 ))
 

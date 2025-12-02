@@ -143,12 +143,18 @@ def get_provider_config(model_value: str = "deepseek-chat") -> dict:
             "model_id": "46f090472d954471900a6a45df3ad34f",
         },
         # ========== 公网 API：SiliconFlow ==========
-        "deepseek-ai/DeepSeek-V3.2-Exp": {
+        "Pro/deepseek-ai/DeepSeek-V3.2-Exp": {
             "name": "DeepSeek V3.2 (SiliconFlow)",
             "provider": "siliconflow",  # 标记为公网 API
             "base_url": os.getenv("SILICONFLOW_BASE_URL", "https://api.siliconflow.cn/v1"),
             "api_key": os.getenv("SILICONFLOW_API_KEY", " "),
             # 公网 API 不需要 api_secret 和 model_id
+        },
+        "Pro/deepseek-ai/DeepSeek-V3.1-Terminus": {
+            "name": "DeepSeek V3.1 Terminus (SiliconFlow)",
+            "provider": "siliconflow",
+            "base_url": os.getenv("SILICONFLOW_BASE_URL", "https://api.siliconflow.cn/v1"),
+            "api_key": os.getenv("SILICONFLOW_API_KEY", " "),
         },
     }
 
