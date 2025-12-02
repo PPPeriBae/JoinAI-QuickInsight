@@ -363,8 +363,6 @@ start_report_frontend() {
         -e SERVICE_MODE=report-frontend \
         -e NODE_ENV=${NODE_ENV:-production} \
         -e PORT=${REPORT_FRONTEND_PORT:-3012} \
-        -e NEXT_PUBLIC_BASE_PATH=/agentV2/general-agent/report \
-        -e NEXT_PUBLIC_API_URL=http://localhost:8079/agentV2/general-agent/report/backend \
         -v $(pwd)/report-front:/app \
         -v /app/node_modules \
         -v $(pwd)/shared/public:/app/public:ro \
