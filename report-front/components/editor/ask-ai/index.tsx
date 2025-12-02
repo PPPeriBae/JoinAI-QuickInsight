@@ -432,6 +432,7 @@ export function AskAI({
       let buffer = "";
       let hasError = false; // ✅ 添加错误状态标志
       let errorAlreadyShown = false; // ✅ 标记错误是否已经显示过
+      let lastRenderTime = 0; // ✅ 添加时间节流，避免闪烁
 
       try {
         while (true) {
@@ -570,7 +571,14 @@ export function AskAI({
                 // 处理UI渲染阶段的流式内容
                 if (data.stage === "ui_rendering" && data.content) {
                   receivedHtml += data.content;
-                  setHtml(receivedHtml); // 实时更新HTML
+
+                  // ✅ 使用时间节流，每 1.5 秒更新一次，避免闪烁（与UI前端保持一致）
+                  const now = Date.now();
+                  if (now - lastRenderTime > 1500) {
+                    setHtml(receivedHtml);
+                    lastRenderTime = now;
+                  }
+
                   setReportProgress({ stage: 'ui_rendering', progress: 75 });
                 }
               } catch (e: any) {
@@ -588,6 +596,11 @@ export function AskAI({
         // 如果流正常结束但没有 done 标记，可能是异常结束
         if (!hasError && !receivedHtml) {
           throw new Error("流式响应异常结束，未收到完整数据");
+        }
+
+        // ✅ 流结束后，确保最终内容被显示（节流可能跳过最后一次更新）
+        if (receivedHtml) {
+          setHtml(receivedHtml);
         }
       } catch (streamError: any) {
         // 流式处理中的错误，确保资源清理
