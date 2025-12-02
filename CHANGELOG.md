@@ -10,6 +10,20 @@
 
 ### 🐛 **Bug修复**
 
+#### **共享资源 - local-fonts.css 字体路径修复**
+- ✅ 修复 `local-fonts.css` 中字体文件路径错误导致的 404 问题
+  - **问题描述**：
+    - 控制台报错：`GET .../libs/css/fonts/NotoSansSC-Bold.ttf 404`
+    - CSS 相对路径 `url('fonts/xxx')` 相对于 CSS 文件位置解析
+    - `libs/css/` + `fonts/xxx` = `libs/css/fonts/xxx`（错误路径）
+    - 实际字体文件在根目录的 `fonts/` 下
+  - **解决方案**：
+    - 将 `url('fonts/xxx')` 改为 `url('../../fonts/xxx')`
+    - 正确路径：`libs/css/` + `../../fonts/xxx` = `fonts/xxx`
+  - **修改文件**：
+    - `shared/public/libs/css/local-fonts.css`
+  - **提交**：`8700891`
+
 #### **Report前端 - Tailwind离线模式改造**
 - ✅ 改造 Report 前端 Tailwind 为离线模式（与 UI 前端一致）
   - **问题描述**：
