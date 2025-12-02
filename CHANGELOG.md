@@ -8,6 +8,34 @@
 
 ## [Unreleased] - 2025-01-29
 
+### ✨ **新功能**
+
+#### **图标库升级 - 引入 Lucide Icons 替代 Heroicons**
+- ✅ 引入 Lucide Icons 图标库（1500+ 图标）替代原有 Heroicons（40 图标）
+  - **问题描述**：
+    - 原有 `heroicons.js` 仅包含 40 个图标
+    - LLM 生成的 HTML 经常引用不存在的图标
+    - 控制台频繁报错：`图标 "xxx" 不存在`
+  - **解决方案**：
+    - 下载 `lucide.min.js` (v0.555.0, 373KB) 到 `shared/public/libs/js/`
+    - 更新 UI 前端提示词和 Report 前端提示词
+    - 使用 Lucide 语法：`<i data-lucide="icon-name"></i>` + `lucide.createIcons()`
+    - 保留 Heroicons 旧规范作为注释备用，方便切换
+  - **修改文件**：
+    - `shared/public/libs/js/lucide.min.js`（新增）
+    - `backend/app/prompts.py`
+    - `backend/app/routers/report/prompt/prompt.py`
+  - **Lucide Icons 优势**：
+    - 1500+ 图标，覆盖更多使用场景
+    - kebab-case 命名（如 `bar-chart-3`），LLM 更容易记忆
+    - 与 Heroicons 风格兼容，视觉一致性好
+  - **使用示例**：
+    ```html
+    <i data-lucide="file-text" class="w-6 h-6 text-blue-600"></i>
+    <script>lucide.createIcons();</script>
+    ```
+  - **提交**：`0bc1401`
+
 ### 🐛 **Bug修复**
 
 #### **共享资源 - local-fonts.css 字体路径修复**
