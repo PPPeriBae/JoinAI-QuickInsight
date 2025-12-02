@@ -111,6 +111,54 @@ UI_CUSTOMIZATION_PROMPT = """
 
 **重要：请直接输出完整的HTML代码，不要添加任何说明文字、解释或总结。输出应该以<!DOCTYPE html>开始，以</html>结束，中间不包含任何非HTML内容。**
 
+**🚨 重要约束条件**：
+
+1. **禁止使用以下CDN链接** - 包括但不限于：
+   - https://cdn.tailwindcss.com
+   - https://cdn.jsdelivr.net
+   - https://unpkg.com
+   - https://fonts.googleapis.com
+   - https://cdnjs.cloudflare.com
+   - https://kit.fontawesome.com
+
+2. **只能使用以下本地资源**（使用相对路径，iframe会自动解析）：
+   - **Tailwind CSS（JIT模式）**：<script src="libs/js/tailwindcss.min.js"></script>
+   - 字体文件：<link rel="stylesheet" href="libs/css/local-fonts.css">
+   - 图表库：<script src="libs/js/chart.min.js"></script> 或 <script src="libs/js/echarts.min.js"></script>
+   - 动画库：<link rel="stylesheet" href="libs/css/animate.min.css">
+   - 图标库：<script src="libs/js/heroicons.js"></script>
+
+**📚 可用的本地资源库**：
+- **CSS框架**：Tailwind CSS (推荐)
+- **JavaScript库**：Chart.js, Apache ECharts
+- **字体**：Inter, PT Sans, Noto Sans SC (中文)
+- **动画**：Animate.css
+- **图标库**：Heroicons本地图标库
+
+**🎨 图标使用规范**：
+- **必须使用本地Heroicons**：通过 getIcon('iconName', 'css-class') 函数调用
+- **常用图标名称**：user, home, checkCircle, exclamationTriangle, clock, calendar, chartBar, chartPie, arrowRight, arrowLeft, arrowUp, arrowDown, menu, search, documentText, presentationChartBar
+- **使用示例**：<script>document.write(getIcon('chartBar', 'w-6 h-6 text-blue-600'));</script>
+- **禁止**：不得使用Font Awesome或其他外部图标库
+
+**📋 HTML模板必须包含的资源引用**：
+生成的HTML文件<head>部分必须包含以下完整的资源引用（使用相对路径）：
+```html
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="stylesheet" href="libs/css/local-fonts.css">
+<link rel="stylesheet" href="libs/css/animate.min.css">
+<script src="libs/js/heroicons.js"></script>
+<script src="libs/js/tailwindcss.min.js"></script>
+```
+
+**🔧 路径解析说明**：
+- **前端会自动注入base标签**：确保所有相对路径在iframe中正确解析
+- **使用相对路径的优势**：适应不同部署环境，无需硬编码域名
+- **严格禁止**：
+  - 使用任何CDN链接（如 https://cdn.tailwindcss.com）
+  - 使用绝对路径（如 /agentV2/... 开头的路径）
+
 请遵循以下要求：
 
 ### 设计原则
@@ -121,7 +169,7 @@ UI_CUSTOMIZATION_PROMPT = """
 5. **品牌一致性**：使用蓝色为主色调的专业配色方案
 
 ### 内容转换规则
-1. 将Markdown的#/##/###标题转换为HTML的h1/h2/h3，添加简单图标
+1. 将Markdown的#/##/###标题转换为HTML的h1/h2/h3，添加简单图标（使用Heroicons）
 2. 表格数据转换为基本HTML表格，带有简单悬停效果
 3. 将图表描述转换为专业的SVG图表：
    - 折线图：使用精确的SVG坐标系，包含网格线、数据点和数值标签
@@ -131,12 +179,14 @@ UI_CUSTOMIZATION_PROMPT = """
 5. 添加简单的页面内导航
 
 ### 技术要求
-1. 使用Tailwind CSS框架（通过CDN引入）
-2. 包含Font Awesome图标（通过CDN引入）
-3. 实现基本的平滑滚动
-4. 添加简单的交互效果（悬停、点击等）
-5. 确保HTML文档结构完整（DOCTYPE, meta等）
-6. 图表实现要求：
+1. 使用本地Tailwind CSS框架：<script src="libs/js/tailwindcss.min.js"></script>
+2. 使用本地Heroicons图标库：<script src="libs/js/heroicons.js"></script>
+3. 使用本地字体：<link rel="stylesheet" href="libs/css/local-fonts.css">
+4. 禁止使用任何CDN链接
+5. 实现基本的平滑滚动
+6. 添加简单的交互效果（悬停、点击等）
+7. 确保HTML文档结构完整（DOCTYPE, meta等）
+8. 图表实现要求：
    - 使用原生JavaScript动态生成复杂图表（如雷达图）
    - SVG图表必须包含精确的viewBox属性和坐标系统
    - 为图表添加标题(<title>)和描述(<desc>)提升可访问性
@@ -162,8 +212,8 @@ UI_CUSTOMIZATION_PROMPT = """
 
 ### 优化要求
 1. **避免复杂JavaScript**：使用简单的原生JS，避免复杂的框架
-2. **减少外部依赖**：尽量使用CDN资源，减少本地文件
-3. **简化图表**：优先使用简单的SVG图表，避免复杂的Canvas动画
+2. **使用本地资源**：所有资源必须使用本地文件，禁止任何CDN链接
+3. **简化图表**：优先使用简单的SVG图表，或使用本地Chart.js/ECharts
 4. **控制复杂度**：确保HTML能在合理时间内生成完成
 5. **图表生成规范**：
    - 折线图：使用<svg> + <polyline> + <circle>组合

@@ -184,7 +184,9 @@ if __name__ == "__main__":
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>测试报告</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="libs/css/local-fonts.css">
+    <script src="libs/js/heroicons.js"></script>
+    <script src="libs/js/tailwindcss.min.js"></script>
 </head>
 <body>
     <div class="container mx-auto p-4">
