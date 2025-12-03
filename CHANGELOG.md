@@ -6,6 +6,25 @@
 
 ---
 
+## [Unreleased] - 2025-12-03
+
+### 🐛 **Bug修复**
+
+#### **Report 助手 - 修复 Lucide 图标显示问题**
+- ✅ 修复 Report 生成的 HTML 中 Lucide 图标经常显示不出来的问题
+  - **问题原因**：一步式提示词中缺少完整的 Lucide 图标使用规范
+  - **解决方案**：在提示词中添加独立的"图标使用规范"章节
+  - **新增内容**：
+    - 明确要求"**必须使用 Lucide Icons**"
+    - 提供 40+ 个常用图标名称列表
+    - 添加使用示例：`<i data-lucide="sparkles" class="w-5 h-5"></i>`
+    - 强调初始化方式：`<script>lucide.createIcons();</script>`
+    - 添加约束："禁止使用不存在的图标名"
+  - **修改文件**：
+    - `backend/app/routers/report/prompt/prompt.py` - 新增图标使用规范章节
+
+---
+
 ## [Unreleased] - 2025-12-02
 
 ### ✨ **新功能**

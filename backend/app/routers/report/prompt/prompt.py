@@ -58,17 +58,36 @@ MARKDOWN_TO_HTML_PROMPT = """
 - 启发/洞察 → `lightbulb`, `eye`, `sunrise`
 - 成长/发展 → `sprout`, `arrow-up-circle`, `trending-up`
 
-## 🚨 输出约束
-1. **只输出纯HTML代码** - 从 `<!DOCTYPE html>` 到 `</html>`
-2. **禁止使用CDN** - 只用本地资源
-3. **禁止任何解释文字** - 不要输出"以下是..."等说明
+**🚨 输出格式和长度约束**：
+1. **只输出纯HTML代码** - 不包含任何解释文字、前言或后语
+2. **禁止使用markdown代码块** - 不得输出 ```html 或 ``` 标记
+3. **直接输出HTML** - 从 <!DOCTYPE html> 开始，到 </html> 结束
+4. **禁止任何说明文字** - 不得包含"以下是..."、"这是一个..."等解释性文字
 
-## 📦 本地资源
-```html
-<link rel="stylesheet" href="libs/css/local-fonts.css">
-<script src="libs/js/tailwindcss.min.js"></script>
-<script src="libs/js/lucide.min.js"></script>
-```
+**🚨 重要约束条件**：
+
+1. **禁止使用以下CDN链接** - 包括但不限于：
+   - https://cdn.tailwindcss.com
+   - https://cdn.jsdelivr.net
+   - https://unpkg.com
+   - https://fonts.googleapis.com
+   - https://cdnjs.cloudflare.com
+   - https://kit.fontawesome.com
+
+2. **只能使用以下本地资源**（使用相对路径，iframe会自动解析）：
+   - **Tailwind CSS（JIT模式）**：<script src="libs/js/tailwindcss.min.js"></script>
+   - 字体文件：<link rel="stylesheet" href="libs/css/local-fonts.css">
+   - 图表库：<script src="libs/js/chart.min.js"></script> 或 <script src="libs/js/echarts.min.js"></script>
+   - 动画库：<link rel="stylesheet" href="libs/css/animate.min.css">
+   - 图标库：<script src="libs/js/lucide.min.js"></script>
+
+**🎨 图标使用规范（Lucide Icons）**：
+- **必须使用Lucide Icons**：通过 data-lucide 属性 + lucide.createIcons() 初始化
+- **常用图标名称（kebab-case命名）**：user, home, check-circle, alert-triangle, clock, calendar, bar-chart-3, pie-chart, arrow-right, arrow-left, chevron-down, chevron-up, menu, search, file-text, sparkles, star, heart, eye, lightbulb, zap, target, layers, book-open, message-circle, share-2, bookmark, award, trending-up, shield-check
+- **使用示例**：<i data-lucide="sparkles" class="w-5 h-5"></i>
+- **在 body 结束前初始化**：<script>lucide.createIcons();</script>
+
+---
 
 ## 🎨 可用组件（class名）
 
