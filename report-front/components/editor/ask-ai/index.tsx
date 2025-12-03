@@ -572,6 +572,10 @@ export function AskAI({
                     // ✅ 补全不完整的 HTML 标签，让右侧 iframe 能正常显示（与UI前端保持一致）
                     let partialDoc = receivedHtml;
 
+                    // ✅ 修复不完整的闭合标签（如 </div 补全为 </div>）
+                    // 匹配字符串末尾的 </标签名 后面没有 > 的情况
+                    partialDoc = partialDoc.replace(/<\/([a-z][a-z0-9]*)\s*$/i, '</$1>');
+
                     // 补全 </head>
                     if (partialDoc.includes("<head>") && !partialDoc.includes("</head>")) {
                       partialDoc += "\n</head>";
@@ -623,7 +627,36 @@ export function AskAI({
             }
           }
         }
-        
+
+        // ✅ flush buffer：流结束时处理 buffer 中可能残留的数据（参考 UI 助手实现）
+        if (buffer.length > 0) {
+          const remainingMessage = buffer.trim();
+          if (remainingMessage.startsWith("data: ")) {
+            try {
+              const data = JSON.parse(remainingMessage.substring(6));
+              // 处理残留的生成内容
+              if (data.stage === "generating" && data.content) {
+                receivedHtml += data.content;
+              }
+              // 处理残留的完成标记
+              if (data.done && !hasError) {
+                setReportProgress({ stage: 'done', progress: 100 });
+                if (data.session_dir) {
+                  const sessionId = data.session_dir.split('/').pop() || data.session_dir;
+                  setReportSessionId(sessionId);
+                }
+                setisAiWorking(false);
+                toast.success("报告生成完成！");
+                onSuccess(receivedHtml, `基于文件 "${file.name}" 生成的报告`);
+              }
+            } catch (e) {
+              // 忽略最后的解析错误
+              console.warn("flush buffer 解析错误:", e);
+            }
+          }
+          buffer = ""; // 清空 buffer
+        }
+
         // 如果流正常结束但没有 done 标记，可能是异常结束
         if (!hasError && !receivedHtml) {
           throw new Error("流式响应异常结束，未收到完整数据");

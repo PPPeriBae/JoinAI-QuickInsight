@@ -37,6 +37,22 @@
   - `shared/public/libs/css/report-components.css` - 新增 CSS 外链文件
   - `backend/app/routers/report/prompt/prompt.py` - 移除 CSS 内嵌，改用外链
 
+#### **UI/Report 助手 - 修复流式生成时不完整闭合标签问题**
+- ✅ 修复 LLM 流式输出时偶尔出现的不完整闭合标签问题（如 `</div` 缺少 `>`）
+  - **问题原因**：LLM 在流式输出时，偶尔会在闭合标签处断开，导致 `</div>` 变成 `</div`，后续内容被当成标签属性
+  - **解决方案**：添加正则修复逻辑 `partialDoc.replace(/<\/([a-z][a-z0-9]*)\s*$/i, '</$1>')`
+  - **效果**：自动补全字符串末尾不完整的闭合标签，避免 HTML 解析错误
+- **修改文件**：
+  - `ui-front/components/editor/ask-ai/index.tsx` - 添加不完整闭合标签修复
+  - `report-front/components/editor/ask-ai/index.tsx` - 添加不完整闭合标签修复
+
+#### **Report 助手 - 添加 flush buffer 逻辑**
+- ✅ 修复流结束时 buffer 中残留数据未处理的问题
+  - **问题原因**：Report 助手在流结束时没有处理 buffer 中可能残留的 SSE 消息，导致最后一条消息可能被丢弃
+  - **解决方案**：参考 UI 助手实现，在流结束时 flush buffer，处理残留的 `data:` 消息
+  - **效果**：确保所有 SSE 消息都被正确处理，避免数据丢失
+- **修改文件**：`report-front/components/editor/ask-ai/index.tsx`
+
 #### **Report 助手 - Lucide 图标流式显示优化**
 - ✅ 实现流式生成时图标提前显示
   - **问题原因**：`lucide.createIcons()` 写在 HTML 末尾，图标只能在生成完成后才显示

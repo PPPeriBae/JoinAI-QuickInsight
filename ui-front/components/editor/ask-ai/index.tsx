@@ -356,6 +356,11 @@ export function AskAI({
             if (newHtml) {
               setIsThinking(false);
               let partialDoc = newHtml;
+
+              // ✅ 修复不完整的闭合标签（如 </div 补全为 </div>）
+              // 匹配字符串末尾的 </标签名 后面没有 > 的情况
+              partialDoc = partialDoc.replace(/<\/([a-z][a-z0-9]*)\s*$/i, '</$1>');
+
               if (
                 partialDoc.includes("<head>") &&
                 !partialDoc.includes("</head>")
