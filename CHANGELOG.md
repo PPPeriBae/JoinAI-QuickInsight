@@ -21,6 +21,13 @@
   - `report-front/components/editor/index.tsx` - 实现 `onScrollToBottom` 回调
   - `report-front/components/editor/ask-ai/index.tsx` - 添加 HTML 补全和滚动逻辑
 
+#### **Report 助手 - 修复 Monaco Editor 流式生成时不自动滚动问题**
+- ✅ 修复 Report 助手流式生成时左侧 Monaco Editor 不自动滚动到底部的问题
+  - **问题原因**：`onScrollToBottom()` 被错误地放在节流判断（1.5s）里面，导致滚动频率太低
+  - **解决方案**：将 `onScrollToBottom()` 移到节流判断外面，与 UI 助手保持一致
+  - **效果**：流式生成时，Monaco Editor 会持续自动滚动到最新内容
+- **修改文件**：`report-front/components/editor/ask-ai/index.tsx`
+
 #### **Report 助手 - CSS 外链优化（加速流式渲染）**
 - ✅ 将 CSS 从内嵌改为外链引用，大幅加速流式渲染
   - **问题原因**：每次生成都要在 `<head>` 中输出 488 行 CSS 代码，导致流式渲染时需要等待 CSS 输出完才能显示内容
