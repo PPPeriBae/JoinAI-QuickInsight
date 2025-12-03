@@ -21,6 +21,18 @@
   - `report-front/components/editor/index.tsx` - 实现 `onScrollToBottom` 回调
   - `report-front/components/editor/ask-ai/index.tsx` - 添加 HTML 补全和滚动逻辑
 
+#### **Report 助手 - Lucide 图标流式显示优化**
+- ✅ 实现流式生成时图标提前显示
+  - **问题原因**：`lucide.createIcons()` 写在 HTML 末尾，图标只能在生成完成后才显示
+  - **解决方案**：
+    1. 自动补全未闭合的 `</script>` 标签（统计开闭标签数量）
+    2. 检测到 `data-lucide` 属性时，自动注入 `lucide.createIcons()` 初始化脚本
+  - **效果**：流式生成过程中，图标可以提前显示，不用等到最后
+- ✅ 在提示词中强调 `</script>` 闭合标签的重要性
+- **修改文件**：
+  - `report-front/components/editor/ask-ai/index.tsx` - 添加 script 标签补全和 Lucide 初始化注入逻辑
+  - `backend/app/routers/report/prompt/prompt.py` - 强调 `</script>` 闭合标签
+
 #### **Report 助手 - 扩充 Lucide 图标列表**
 - ✅ 扩充提示词中的 Lucide 图标列表，从 30 个增加到 55+ 个
   - **新增图标**：`cpu`, `brain`, `radio`, `wifi`, `signal`, `globe`, `rocket`, `compass`, `telescope`, `sprout`, `sunrise`, `activity`, `info`, `x-circle`, `history`, `settings`, `download`, `upload`, `link`, `external-link`, `plus`, `minus`, `check`, `x`, `users`, `arrow-up-circle`, `bar-chart` 等

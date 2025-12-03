@@ -84,8 +84,8 @@ MARKDOWN_TO_HTML_PROMPT = """
 **🎨 图标使用规范（Lucide Icons）**：
 - **必须使用Lucide Icons**：通过 data-lucide 属性 + lucide.createIcons() 初始化
 - **常用图标名称（kebab-case命名）**：user, users, home, check-circle, alert-triangle, clock, calendar, bar-chart, bar-chart-3, pie-chart, arrow-right, arrow-left, arrow-up-circle, chevron-down, chevron-up, menu, search, file-text, sparkles, star, heart, eye, lightbulb, zap, target, layers, book-open, message-circle, share-2, bookmark, award, trending-up, shield-check, cpu, brain, radio, wifi, signal, globe, rocket, compass, telescope, sprout, sunrise, activity, info, x-circle, history, settings, download, upload, link, external-link, plus, minus, check, x
-- **使用示例**：<i data-lucide="sparkles" class="w-5 h-5"></i>
-- **在 body 结束前初始化**：<script>lucide.createIcons();</script>
+- **使用示例**：`<i data-lucide="sparkles" class="w-5 h-5"></i>`
+- **在 body 结束前初始化**：`<script>lucide.createIcons();</script>` （⚠️ 必须完整输出 `</script>` 闭合标签，否则图标无法显示）
 
 ---
 

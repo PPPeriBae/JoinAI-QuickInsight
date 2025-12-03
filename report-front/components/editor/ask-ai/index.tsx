@@ -571,15 +571,36 @@ export function AskAI({
                   if (now - lastRenderTime > 1500) {
                     // ✅ 补全不完整的 HTML 标签，让右侧 iframe 能正常显示（与UI前端保持一致）
                     let partialDoc = receivedHtml;
+
+                    // 补全 </head>
                     if (partialDoc.includes("<head>") && !partialDoc.includes("</head>")) {
                       partialDoc += "\n</head>";
                     }
+
+                    // ✅ 补全未闭合的 </script> 标签（统计开闭标签数量）
+                    const scriptOpenCount = (partialDoc.match(/<script/g) || []).length;
+                    const scriptCloseCount = (partialDoc.match(/<\/script>/g) || []).length;
+                    if (scriptOpenCount > scriptCloseCount) {
+                      partialDoc += "</script>";
+                    }
+
+                    // ✅ 如果有 Lucide 图标元素但没有初始化脚本，自动注入（让图标提前显示）
+                    const hasLucideElements = partialDoc.includes("data-lucide");
+                    const hasLucideInit = partialDoc.includes("lucide.createIcons()");
+                    if (hasLucideElements && !hasLucideInit) {
+                      partialDoc += "\n<script>lucide.createIcons();</script>";
+                    }
+
+                    // 补全 </body>
                     if (partialDoc.includes("<body") && !partialDoc.includes("</body>")) {
                       partialDoc += "\n</body>";
                     }
+
+                    // 补全 </html>
                     if (!partialDoc.includes("</html>")) {
                       partialDoc += "\n</html>";
                     }
+
                     setHtml(partialDoc);
                     lastRenderTime = now;
 
