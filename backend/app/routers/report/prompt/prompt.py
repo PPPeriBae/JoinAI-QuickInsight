@@ -1,21 +1,11 @@
 # -*- coding: utf-8 -*-
 """
 方案A：分离CSS + 精简提示词
-- CSS 代码独立存放在 css_components.css
+- CSS 代码独立存放在 shared/public/libs/css/report-components.css（外链引用）
 - 提示词精简，只包含组件使用规则
 - 直接将 Markdown 转换为 HTML，保留所有原文内容
+- v2.0: 优化为 CSS 外链方式，减少 Token 消耗，加速流式渲染
 """
-
-# CSS 样式从外部文件加载
-def load_css_styles():
-    """加载外部 CSS 文件"""
-    import os
-    css_path = os.path.join(os.path.dirname(__file__), 'templates', 'css_components.css')
-    try:
-        with open(css_path, 'r', encoding='utf-8') as f:
-            return f.read()
-    except FileNotFoundError:
-        return "/* CSS 文件未找到 */"
 
 
 # ================================
@@ -142,11 +132,9 @@ MARKDOWN_TO_HTML_PROMPT = """
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>文档标题</title>
   <link rel="stylesheet" href="libs/css/local-fonts.css">
+  <link rel="stylesheet" href="libs/css/report-components.css">
   <script src="libs/js/tailwindcss.min.js"></script>
   <script src="libs/js/lucide.min.js"></script>
-  <style>
-    {{ CSS_STYLES }}
-  </style>
 </head>
 <body class="report-container">
   <div class="content-wrapper">
@@ -239,9 +227,7 @@ MARKDOWN_TO_HTML_PROMPT = """
 
 
 def get_prompt(content: str) -> str:
-    """获取 Markdown 转 HTML 提示词（含 CSS）"""
-    css_styles = load_css_styles()
-    prompt = MARKDOWN_TO_HTML_PROMPT.replace("{{ CSS_STYLES }}", css_styles)
-    prompt = prompt.replace("{{ content }}", content)
+    """获取 Markdown 转 HTML 提示词（CSS 外链方式，减少 Token 消耗）"""
+    prompt = MARKDOWN_TO_HTML_PROMPT.replace("{{ content }}", content)
     return prompt
 

@@ -21,6 +21,22 @@
   - `report-front/components/editor/index.tsx` - 实现 `onScrollToBottom` 回调
   - `report-front/components/editor/ask-ai/index.tsx` - 添加 HTML 补全和滚动逻辑
 
+#### **Report 助手 - CSS 外链优化（加速流式渲染）**
+- ✅ 将 CSS 从内嵌改为外链引用，大幅加速流式渲染
+  - **问题原因**：每次生成都要在 `<head>` 中输出 488 行 CSS 代码，导致流式渲染时需要等待 CSS 输出完才能显示内容
+  - **解决方案**：
+    1. 将 `css_components.css` 复制到 `shared/public/libs/css/report-components.css`
+    2. 修改提示词，使用外链方式引用 CSS：`<link rel="stylesheet" href="libs/css/report-components.css">`
+    3. 移除 `get_prompt()` 函数中的 CSS 内嵌逻辑
+  - **效果**：
+    - `<head>` 从 ~500 行减少到 ~10 行
+    - Token 消耗大幅降低
+    - 流式渲染速度显著提升（秒过 head，立即开始渲染 body）
+    - CSS 由浏览器并行加载，不影响内容渲染
+- **修改文件**：
+  - `shared/public/libs/css/report-components.css` - 新增 CSS 外链文件
+  - `backend/app/routers/report/prompt/prompt.py` - 移除 CSS 内嵌，改用外链
+
 #### **Report 助手 - Lucide 图标流式显示优化**
 - ✅ 实现流式生成时图标提前显示
   - **问题原因**：`lucide.createIcons()` 写在 HTML 末尾，图标只能在生成完成后才显示
