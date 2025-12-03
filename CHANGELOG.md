@@ -21,6 +21,12 @@
   - `report-front/components/editor/index.tsx` - 实现 `onScrollToBottom` 回调
   - `report-front/components/editor/ask-ai/index.tsx` - 添加 HTML 补全和滚动逻辑
 
+#### **Report 助手 - 扩充 Lucide 图标列表**
+- ✅ 扩充提示词中的 Lucide 图标列表，从 30 个增加到 55+ 个
+  - **新增图标**：`cpu`, `brain`, `radio`, `wifi`, `signal`, `globe`, `rocket`, `compass`, `telescope`, `sprout`, `sunrise`, `activity`, `info`, `x-circle`, `history`, `settings`, `download`, `upload`, `link`, `external-link`, `plus`, `minus`, `check`, `x`, `users`, `arrow-up-circle`, `bar-chart` 等
+  - **覆盖场景**：科技/AI、通信/网络、商业/营销、数据/分析、未来/展望、启发/洞察、成长/发展
+- **修改文件**：`backend/app/routers/report/prompt/prompt.py`
+
 #### **Report 助手 - 修复 Lucide 图标显示问题**
 - ✅ 修复 Report 生成的 HTML 中 Lucide 图标经常显示不出来的问题
   - **问题原因**：一步式提示词中缺少完整的 Lucide 图标使用规范
