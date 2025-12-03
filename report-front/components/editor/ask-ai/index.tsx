@@ -569,8 +569,24 @@ export function AskAI({
                   // ✅ 使用时间节流，每 1.5 秒更新一次，避免闪烁（与UI前端保持一致）
                   const now = Date.now();
                   if (now - lastRenderTime > 1500) {
-                    setHtml(receivedHtml);
+                    // ✅ 补全不完整的 HTML 标签，让右侧 iframe 能正常显示（与UI前端保持一致）
+                    let partialDoc = receivedHtml;
+                    if (partialDoc.includes("<head>") && !partialDoc.includes("</head>")) {
+                      partialDoc += "\n</head>";
+                    }
+                    if (partialDoc.includes("<body") && !partialDoc.includes("</body>")) {
+                      partialDoc += "\n</body>";
+                    }
+                    if (!partialDoc.includes("</html>")) {
+                      partialDoc += "\n</html>";
+                    }
+                    setHtml(partialDoc);
                     lastRenderTime = now;
+
+                    // ✅ 滚动到底部（与UI前端保持一致）
+                    if (partialDoc.length > 200) {
+                      onScrollToBottom();
+                    }
                   }
 
                   setReportProgress({ stage: 'generating', progress: 50 });

@@ -333,7 +333,11 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
               <AskAI
                   html={html}
                   setHtml={setHtml}
-                  onScrollToBottom={() => {}}
+                  onScrollToBottom={() => {
+                    editorRef.current?.revealLine(
+                      editorRef.current?.getModel()?.getLineCount() ?? 0
+                    );
+                  }}
                   isAiWorking={isAiWorking}
                   setisAiWorking={setIsAiWorking}
                   isEditableModeEnabled={isEditableModeEnabled}

@@ -10,6 +10,17 @@
 
 ### 🐛 **Bug修复**
 
+#### **Report 助手 - 修复流式生成时 Monaco 和 iframe 显示问题**
+- ✅ 修复流式生成时右侧 iframe 无法正常显示的问题
+  - **问题原因**：LLM 流式返回不完整的 HTML，缺少结尾标签导致 iframe 无法渲染
+  - **解决方案**：在流式更新时自动补全 `</head>`, `</body>`, `</html>` 结尾标签
+- ✅ 修复流式生成时 Monaco 编辑器不会自动滚动到底部的问题
+  - **问题原因**：`onScrollToBottom` 回调是空函数
+  - **解决方案**：实现 `editorRef.current?.revealLine()` 滚动逻辑
+- **修改文件**：
+  - `report-front/components/editor/index.tsx` - 实现 `onScrollToBottom` 回调
+  - `report-front/components/editor/ask-ai/index.tsx` - 添加 HTML 补全和滚动逻辑
+
 #### **Report 助手 - 修复 Lucide 图标显示问题**
 - ✅ 修复 Report 生成的 HTML 中 Lucide 图标经常显示不出来的问题
   - **问题原因**：一步式提示词中缺少完整的 Lucide 图标使用规范
