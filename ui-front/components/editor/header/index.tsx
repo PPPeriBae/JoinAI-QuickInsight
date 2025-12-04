@@ -53,8 +53,8 @@ export function Header({
   device: "desktop" | "mobile";
   setDevice: (device: "desktop" | "mobile") => void;
   onRefresh: () => void;
-  mode: "ui" | "ppt";
-  onModeChange: (mode: "ui" | "ppt") => void;
+  mode: "ui" | "ppt" | "report";
+  onModeChange: (mode: "ui" | "ppt" | "report") => void;
   onReset: () => void;
 }) {
   return (
@@ -95,13 +95,22 @@ export function Header({
                 ? "bg-indigo-400 text-white dark:bg-neutral-700 dark:text-white shadow-sm"
                 : "bg-transparent text-white dark:text-muted-foreground hover:bg-indigo-700/20 dark:hover:bg-neutral-700/50 hover:text-white dark:hover:text-foreground"
             )}
-            onClick={() => onModeChange("ppt")} //上线PPT助手功能后开启此按钮。
-            // onClick={(e: React.MouseEvent) => {
-            //   e.preventDefault();
-            //   alert("PPT助手功能正在紧张开发中，敬请期待！");
-            // }}
+            onClick={() => onModeChange("ppt")}
           >
             PPT助手
+          </Button>
+          <Button
+            size="xs"
+            variant="ghost"
+            className={classNames(
+              "rounded-md px-4 py-1.5 text-sm font-medium transition-all duration-200",
+              mode === "report"
+                ? "bg-indigo-400 text-white dark:bg-neutral-700 dark:text-white shadow-sm"
+                : "bg-transparent text-white dark:text-muted-foreground hover:bg-indigo-700/20 dark:hover:bg-neutral-700/50 hover:text-white dark:hover:text-foreground"
+            )}
+            onClick={() => onModeChange("report")}
+          >
+            报告助手
           </Button>
         </div>
         <Button size="sm" variant="outline" onClick={onReset}>

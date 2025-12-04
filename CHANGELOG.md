@@ -21,6 +21,25 @@
   - `report-front/components/editor/index.tsx` - 实现 `onScrollToBottom` 回调
   - `report-front/components/editor/ask-ai/index.tsx` - 添加 HTML 补全和滚动逻辑
 
+#### **UI 助手 - 添加"报告助手"按钮**
+- ✅ 在 UI 助手和 PPT 助手的 Header 中添加"报告助手"按钮
+  - **问题原因**：Report 助手界面有三个模式切换按钮，但 UI/PPT 助手只有两个
+  - **解决方案**：
+    1. 更新 `mode` 类型为 `"ui" | "ppt" | "report"`
+    2. 添加"报告助手"按钮，样式与其他按钮保持一致
+    3. 在 `handleModeChange` 中添加跳转到报告助手的逻辑
+  - **效果**：三个助手之间可以相互跳转
+- **修改文件**：
+  - `ui-front/components/editor/header/index.tsx` - 添加按钮
+  - `ui-front/components/editor/index.tsx` - 添加跳转逻辑
+
+#### **Report 助手 - 启用调用量统计看板**
+- ✅ 修复 Report 助手右上角缺少调用量统计看板的问题
+  - **问题原因**：`DashboardInfo` 组件中有 `return null` 直接禁用了组件
+  - **解决方案**：移除 `return null` 语句
+  - **效果**：Report 助手右上角显示调用量统计看板按钮
+- **修改文件**：`report-front/components/editor/header/dashboard-info.tsx`
+
 #### **Report 助手 - 修复 Monaco Editor 流式生成时不自动滚动问题**
 - ✅ 修复 Report 助手流式生成时左侧 Monaco Editor 不自动滚动到底部的问题
   - **问题原因**：`onScrollToBottom()` 被错误地放在节流判断（1.5s）里面，导致滚动频率太低

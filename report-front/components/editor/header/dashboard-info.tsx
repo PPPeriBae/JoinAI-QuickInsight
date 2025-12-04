@@ -129,10 +129,6 @@ function SimpleLineChart({ data }: { data: ChartDataItem[] }) {
 }
 
 export function DashboardInfo() {
-  // Report mode doesn't need dashboard stats
-  // Return null to disable this component for report service
-  return null;
-  
   const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
