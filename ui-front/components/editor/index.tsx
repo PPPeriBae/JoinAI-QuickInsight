@@ -57,7 +57,7 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
     null
   );
   // 新增模式状态
-  const [mode, setMode] = useState<"ui" | "ppt">("ui");
+  const [mode, setMode] = useState<"ui" | "ppt" | "report">("ui");
 
   // 重置逻辑
   const handleReset = () => {
@@ -76,27 +76,37 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
     }
   };
 
-  // 包装mode切换，ui切换到ppt
-  const handleModeChange = (newMode: "ui" | "ppt") => {
+  // 包装mode切换，ui切换到ppt或report
+  const handleModeChange = (newMode: "ui" | "ppt" | "report") => {
     if (newMode === "ui") {
       const confirmed = window.confirm(
         "即将跳转到 UI 助手页面，当前的工作进度可能会丢失。\n确定要继续吗？"
       );
-      
+
       if (confirmed) {
         const uiServiceUrl = process.env.NEXT_PUBLIC_UI_SERVICE_URL || "http://localhost:3010/agentV2/general-agent/vibe-coding";
         toast.info("正在跳转到 UI 助手...");
         window.location.href = uiServiceUrl;
       }
-    } else if(newMode === "ppt"){
+    } else if (newMode === "ppt") {
       const confirmed = window.confirm(
         "即将跳转到 PPT 助手页面，当前的工作进度可能会丢失。\n确定要继续吗？"
       );
-      
+
       if (confirmed) {
         const pptServiceUrl = process.env.NEXT_PUBLIC_PPT_SERVICE_URL || "http://localhost:3011/agentV2/general-agent/ppt";
         toast.info("正在跳转到 PPT 助手...");
         window.location.href = pptServiceUrl;
+      }
+    } else if (newMode === "report") {
+      const confirmed = window.confirm(
+        "即将跳转到 报告助手 页面，当前的工作进度可能会丢失。\n确定要继续吗？"
+      );
+
+      if (confirmed) {
+        const reportServiceUrl = process.env.NEXT_PUBLIC_REPORT_SERVICE_URL || "http://localhost:3012/agentV2/general-agent/report";
+        toast.info("正在跳转到 报告助手...");
+        window.location.href = reportServiceUrl;
       }
     } else {
       setMode(newMode);

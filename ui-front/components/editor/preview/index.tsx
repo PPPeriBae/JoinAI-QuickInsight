@@ -79,7 +79,7 @@ export const Preview = ({
   currentTab: string;
   isEditableModeEnabled?: boolean;
   onClickElement?: (element: HTMLElement) => void;
-  mode?: "ui" | "ppt";
+  mode?: "ui" | "ppt" | "report";
   onHtmlChange?: (newHtml: string) => void;
 }) => {
   // Blob URL for iframe src (alternative to srcDoc)

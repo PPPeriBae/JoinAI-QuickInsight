@@ -607,11 +607,11 @@ export function AskAI({
 
                     setHtml(partialDoc);
                     lastRenderTime = now;
+                  }
 
-                    // ✅ 滚动到底部（与UI前端保持一致）
-                    if (partialDoc.length > 200) {
-                      onScrollToBottom();
-                    }
+                  // ✅ 滚动到底部（移到节流外面，与UI前端保持一致）
+                  if (receivedHtml.length > 200) {
+                    onScrollToBottom();
                   }
 
                   setReportProgress({ stage: 'generating', progress: 50 });

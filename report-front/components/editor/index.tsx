@@ -315,18 +315,6 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
                 onMount={(editor, monaco) => {
                   editorRef.current = editor;
                   monacoRef.current = monaco;
-
-                  requestAnimationFrame(() => {
-                    const model = editor.getModel();
-                    if (model) {
-                      const lineCount = model.getLineCount();
-                      editor.revealLine(lineCount);
-                      editor.setPosition({
-                        lineNumber: lineCount,
-                        column: model.getLineMaxColumn(lineCount)
-                      });
-                    }
-                  });
                 }}
                 onValidate={handleEditorValidation}
               />

@@ -46,10 +46,10 @@ async def manual_record_call(
     手动记录AI调用（仅用于测试或数据修正）
     """
     try:
-        mode = call_data.get("mode", "ui")  # "ui" 或 "ppt"
-        
-        if mode not in ["ui", "ppt"]:
-            raise HTTPException(status_code=400, detail="模式必须是 'ui' 或 'ppt'")
+        mode = call_data.get("mode", "ui")  # "ui" 或 "ppt" 或 "report"
+
+        if mode not in ["ui", "ppt", "report"]:
+            raise HTTPException(status_code=400, detail="模式必须是 'ui'、'ppt' 或 'report'")
         
         stats_service = StatsService(db)
         success = await stats_service.record_ai_call(mode)
