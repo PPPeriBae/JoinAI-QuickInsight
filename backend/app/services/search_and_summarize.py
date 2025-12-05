@@ -600,7 +600,7 @@ async def test_search_summarize(test_request: SearchSummarizeRequest):
             print("开始接收流式响应...")
             
             # 创建输出文件
-            stream_output_file = "test_output/stream_output.md"
+            stream_output_file = f"test_output/stream_output_{uuid.uuid4().hex}.md"
             os.makedirs(os.path.dirname(stream_output_file), exist_ok=True)
             
             # 初始化变量
@@ -669,7 +669,8 @@ async def test_search_summarize(test_request: SearchSummarizeRequest):
             print(f"完成原因: {result['finish_reason']}")
             
             # 保存非流式响应内容到文件
-            output_file = "test_output/non_stream_output.md"
+            output_file = f"test_output/stream_output_{uuid.uuid4().hex}.md"
+
             os.makedirs(os.path.dirname(output_file), exist_ok=True)
             with open(output_file, 'w', encoding='utf-8') as f:
                 # f.write(f"# 查询: {result['query']}\n\n")
@@ -708,7 +709,7 @@ if __name__ == "__main__":
     # 创建测试请求
     test_request = SearchSummarizeRequest(
         query="人工智能的应用有哪些",
-        model="Qwen/Qwen2.5-VL-72B-Instruct",
+        model="Pro/deepseek-ai/DeepSeek-V3.2-Exp",
         temperature=0.6,
         target_words=4096,
         top_k=10,
