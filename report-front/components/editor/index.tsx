@@ -363,6 +363,7 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
                   setReportSessionId={setReportSessionId}
                   isDownloading={isDownloading}
                   setIsDownloading={setIsDownloading}
+                  iframeRef={iframeRef}
                 />
             </div>
             <div

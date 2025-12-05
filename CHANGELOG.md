@@ -6,7 +6,133 @@
 
 ---
 
-## [Unreleased] - 2025-12-03
+## [Unreleased] - 2025-12-06
+
+### 🐛 **Bug 修复**
+
+#### **Report 助手 - 修复 HTML 标签转义和 iframe 闪烁问题**
+- ✅ 修复 LLM 输出内容中 HTML 标签被转义的问题
+  - **问题现象**：LLM 输出 `&lt;p&gt;` 而不是 `<p>`，导致 HTML 无法正确渲染
+  - **解决方案**：强化 `content_filler_prompt.py` 的格式要求，参考 `prompt.py` 的严格规范
+  - **核心改动**：
+    - 添加"不要转义"、"不要用 Markdown"、"不要包裹代码块"等明确规则
+    - 提供完整的 HTML 元素输出示例
+- ✅ 修复报告生成时 iframe 闪烁的问题
+  - **问题现象**：每次调用 `setHtml()` 更新内容时，iframe 完全重载导致闪烁
+  - **解决方案**：采用 `postMessage` + iframe 内部 DOM 操作，避免整体重载
+  - **核心改动**：
+    - 骨架 HTML 中注入 `message` 事件监听脚本
+    - 前端通过 `postMessage` 发送内容更新，iframe 内部直接操作 DOM
+    - 保留 `receivedHtml` 变量用于最终导出和保存
+- **修改文件**：
+  - `backend/app/routers/report/prompt/content_filler_prompt.py` - 强化 HTML 输出格式要求
+  - `backend/app/routers/report/prompt/skeleton_generator.py` - 注入 postMessage 监听脚本
+  - `report-front/components/editor/ask-ai/index.tsx` - 使用 postMessage 代替 setHtml
+
+---
+
+### 🧪 **测试验证**
+
+#### **Report 助手 - 两阶段生成 API 测试通过**
+- ✅ 使用公网 SiliconFlow API 测试成功
+  - **测试模型**：`Pro/deepseek-ai/DeepSeek-V3.2-Exp`
+  - **测试场景**：纯搜索模式（无文件上传）
+  - **测试查询**：`简述人工智能`
+- **验证结果**：
+  - ✅ 搜索流程：博查搜索正常，找到 8 条结果
+  - ✅ 大纲生成：成功生成 5 个主章节 + 7 个子章节的报告大纲
+  - ✅ 骨架 HTML：生成 8362 字符的骨架页面
+  - ✅ 内容流式生成：逐章节流式输出 HTML 内容
+  - ✅ SSE 事件流：所有事件类型正常（search_start, search_done, outline, skeleton, content_chunk, content_done）
+- **修改文件**：
+  - `backend/app/routers/report_router_v2.py` - 默认使用公网 SiliconFlow API 模型
+
+---
+
+## [Unreleased] - 2025-12-05
+
+### ✨ **新功能**
+
+#### **Report 助手 - 深色/浅色主题切换功能**
+- ✅ 支持报告预览页面的深色/浅色主题一键切换
+  - **功能描述**：在 Report 预览区域右下角添加主题切换按钮，点击可在深色/浅色主题之间切换
+  - **实现方式**：使用 CSS 变量定义颜色，通过切换 `<html>` 的 `class="light"` 实现主题切换
+  - **深色主题**：黑色背景 `#000` + 绿色强调色 `#a3e635`
+  - **浅色主题**：浅灰背景 `#f8fafc` + 蓝色强调色 `#3b82f6`
+- **修改文件**：
+  - `shared/public/libs/css/report-components.css` - 添加 CSS 变量和浅色主题样式
+  - `shared/public/libs/css/skeleton.css` - 骨架加载样式支持主题切换
+  - `report-front/components/editor/preview/index.tsx` - 添加主题切换按钮和逻辑
+
+#### **Report 助手 - 静态 CSS 资源部署**
+- ✅ 后端挂载静态 CSS 文件，支持报告组件样式和骨架加载动画
+  - **访问路径**：`/agentV2/general-agent/vibe-coding/backend/libs/css/`
+  - **包含文件**：
+    - `report-components.css` - 报告组件样式（支持深色/浅色主题）
+    - `skeleton.css` - 骨架加载动画样式
+- **修改文件**：
+  - `backend/app/main.py` - 添加静态文件挂载配置
+  - `backend/static/libs/css/` - 新增 CSS 文件目录（Docker 兼容）
+
+#### **Report 助手 - 两阶段生成提示词模板**
+- ✅ 创建两阶段报告生成所需的提示词模板和工具类
+  - **outline_prompt.py** - 大纲生成提示词，输出 JSON 格式大纲
+  - **skeleton_generator.py** - 骨架 HTML 生成器，根据大纲生成带加载动画的骨架
+  - **content_filler_prompt.py** - 内容填充提示词，逐章节生成 HTML 内容
+  - **models.py** - 请求模型定义（GenerateV2Request、SSEEventType 等）
+- **新增文件**：
+  - `backend/app/routers/report/prompt/outline_prompt.py`
+  - `backend/app/routers/report/prompt/skeleton_generator.py`
+  - `backend/app/routers/report/prompt/content_filler_prompt.py`
+  - `backend/app/routers/report/models.py`
+
+#### **Report 助手 - 两阶段生成 API 实现**
+- ✅ 实现 `/api/report/generate_v2` 端点，支持两阶段报告生成
+  - **搜索流程**：集成博查搜索服务，支持 AI/Web 搜索模式
+  - **文件解析流程**：复用现有文件解析逻辑（PDF/DOCX/TXT/MD）
+  - **大纲生成**：调用大模型生成 JSON 格式大纲
+  - **骨架 HTML 生成**：根据大纲生成带加载动画的骨架页面
+  - **内容流式填充**：按章节流式生成 HTML 内容
+  - **SSE 事件类型**：search_start, search_done, outline, skeleton, content_chunk, content_done, done, error
+- **新增文件**：
+  - `backend/app/routers/report_router_v2.py`
+- **修改文件**：
+  - `backend/app/main.py` - 注册 report_v2 路由
+
+#### **Report 助手 - 前端任务卡片组件**
+- ✅ 创建类似 Perplexity/Kimi 的任务进度卡片组件
+  - **types.ts**：定义任务状态类型（TaskItem, TaskStatus, SSEEventType 等）
+  - **task-item.tsx**：单个任务项组件，支持状态图标、耗时显示、消息提示
+  - **index.tsx**：TaskCard 容器组件，展示任务列表和整体进度
+- **功能特点**：
+  - 时间线布局，展示任务执行进度
+  - 支持折叠/展开
+  - 根据 SSE 事件自动更新任务状态
+  - 计算并显示各任务耗时
+- **新增文件**：
+  - `report-front/components/task-card/types.ts`
+  - `report-front/components/task-card/task-item.tsx`
+  - `report-front/components/task-card/index.tsx`
+
+#### **Report 助手 - 前端主逻辑改造**
+- ✅ 修改文件上传为可选，支持纯搜索模式生成报告
+- ✅ 新增任务状态管理（showTaskCard, reportTasks, reportOutline）
+- ✅ 实现 `generateReportV2()` 函数
+  - 调用新接口 `/api/report/generate_v2`
+  - 处理两阶段生成流程：搜索 → 大纲 → 骨架 → 内容填充
+  - 支持 SSE 事件流处理
+- ✅ 更新 SSE 消息处理
+  - 处理新事件类型：search_start, outline, skeleton, content_chunk 等
+  - 实现 DOM 替换逻辑：收到 content_chunk 后定位章节 ID 并替换内容
+- ✅ 调整 UI 布局
+  - 添加任务卡片区域
+  - 修改发送按钮 disabled 逻辑，报告模式下支持纯文本发送
+- **修改文件**：
+  - `report-front/components/editor/ask-ai/index.tsx`
+
+---
+
+## [历史版本] - 2025-12-03
 
 ### 🐛 **Bug修复**
 
@@ -71,6 +197,7 @@
     2. 手动刷新 → 恢复到刷新前位置
     3. 编辑代码后 → 恢复到编辑前位置
     4. 页面初始化 → 保持顶部
+  - **滚动位置记录**：添加 iframe 滚动事件监听，实时记录 `lastScrollTop`
 - **修改文件**：`report-front/components/editor/preview/index.tsx`
 
 #### **新增 Report 调用量统计功能**

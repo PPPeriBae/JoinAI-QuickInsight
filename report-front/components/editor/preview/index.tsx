@@ -3,7 +3,7 @@ import { useUpdateEffect } from "react-use";
 import { useMemo, useState, useRef, useEffect } from "react";
 import classNames from "classnames";
 import { toast } from "sonner";
-import { TbReload, TbEdit, TbEye, TbPointer, TbKeyboard, TbBold, TbItalic, TbUnderline, TbPalette, TbDownload } from "react-icons/tb";
+import { TbReload, TbEdit, TbEye, TbPointer, TbKeyboard, TbBold, TbItalic, TbUnderline, TbPalette, TbDownload, TbSun, TbMoon } from "react-icons/tb";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { htmlTagToText } from "@/lib/html-tag-to-text";
 import { createPPTApiClient } from "@/lib/ppt-api";
@@ -528,6 +528,9 @@ export const Preview = ({
   const [selectionRange, setSelectionRange] = useState<Range | null>(null);
   const [showColorPicker, setShowColorPicker] = useState(false);
   const lastScrollTop = useRef(0);
+
+  // Report 主题状态：'dark' | 'light'
+  const [reportTheme, setReportTheme] = useState<'dark' | 'light'>('dark');
   const isManualRefresh = useRef(false);
   const prevHtml = useRef(html);
 
@@ -630,6 +633,27 @@ export const Preview = ({
         iframe.srcdoc = finalSrcDoc || EMPTY_IFRAME_CONTENT;
       }, 10);
     }
+  };
+
+  // Report 主题切换函数
+  const toggleReportTheme = () => {
+    if (!iframeRef?.current) return;
+
+    const iframe = iframeRef.current;
+    const iframeDoc = iframe.contentDocument || iframe.contentWindow?.document;
+    if (!iframeDoc) return;
+
+    const htmlElement = iframeDoc.documentElement;
+    const newTheme = reportTheme === 'dark' ? 'light' : 'dark';
+
+    if (newTheme === 'light') {
+      htmlElement.classList.add('light');
+    } else {
+      htmlElement.classList.remove('light');
+    }
+
+    setReportTheme(newTheme);
+    toast.success(`已切换到${newTheme === 'dark' ? '深色' : '浅色'}主题`);
   };
 
   // 从原始HTML中提取title
@@ -1232,7 +1256,24 @@ export const Preview = ({
         // 更新 prevHtml
         prevHtml.current = html;
 
-        // 在所有处理完成后，记录当前滚动位置（供下次使用）
+        // 🆕 添加滚动事件监听，实时记录滚动位置（供编辑后恢复使用）
+        const handleScroll = () => {
+          if (iframeRef?.current?.contentWindow && !isAiWorking) {
+            lastScrollTop.current = iframeRef.current.contentWindow.scrollY || 0;
+          }
+        };
+
+        // 移除旧的滚动监听（如果有）
+        const prevScrollHandler = (iframeWindow as any).__scrollHandler as (() => void) | undefined;
+        if (prevScrollHandler) {
+          iframeWindow.removeEventListener('scroll', prevScrollHandler);
+        }
+
+        // 添加新的滚动监听
+        iframeWindow.addEventListener('scroll', handleScroll);
+        (iframeWindow as any).__scrollHandler = handleScroll;
+
+        // 初始记录一次当前位置
         setTimeout(() => {
           if (iframeRef?.current?.contentWindow && !isAiWorking) {
             lastScrollTop.current = iframeRef.current.contentWindow.scrollY || 0;
@@ -1555,11 +1596,11 @@ export const Preview = ({
           <TooltipProvider>
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <button 
+                    <button
                       className={classNames(
                         "shadow-md text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border transition-all duration-100",
-                        sessionDir && pptStatus === 'done' 
-                          ? "bg-green-50 border-green-300 hover:bg-green-100 text-green-700 dark:bg-green-950 dark:border-green-700 dark:hover:bg-green-900 dark:text-green-300 cursor-pointer opacity-100" 
+                        sessionDir && pptStatus === 'done'
+                          ? "bg-green-50 border-green-300 hover:bg-green-100 text-green-700 dark:bg-green-950 dark:border-green-700 dark:hover:bg-green-900 dark:text-green-300 cursor-pointer opacity-100"
                           : "bg-card border-border text-card-foreground cursor-not-allowed opacity-50"
                       )}
                       onClick={sessionDir && pptStatus === 'done' ? downloadPPT : () => {
@@ -1580,6 +1621,28 @@ export const Preview = ({
                   </TooltipContent>
                 </Tooltip>
               </TooltipProvider>
+        </div>
+      )}
+
+      {/* Report 模式工具栏 - 主题切换按钮 */}
+      {mode === "report" && html && (
+        <div className="absolute bottom-3 lg:bottom-5 right-3 lg:right-5 flex gap-2 z-20">
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  className="bg-card shadow-md text-card-foreground text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border border-border hover:brightness-150 transition-all duration-100 cursor-pointer"
+                  onClick={toggleReportTheme}
+                >
+                  {reportTheme === 'dark' ? <TbSun /> : <TbMoon />}
+                  {reportTheme === 'dark' ? '浅色' : '深色'}
+                </button>
+              </TooltipTrigger>
+              <TooltipContent align="end" className="bg-popover text-xs text-popover-foreground py-1 px-2 rounded-md -translate-y-0.5">
+                <p>切换到{reportTheme === 'dark' ? '浅色' : '深色'}主题</p>
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
         </div>
       )}
       
