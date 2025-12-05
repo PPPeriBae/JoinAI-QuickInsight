@@ -137,6 +137,7 @@ import { History } from "@/components/editor/history";
 import { FileUpload } from "@/components/editor/ask-ai/file-upload";
 import { parseOutlineToTree, treeToOutlineJSON } from "@/lib/outline-parser";
 import { createPPTApiClient } from "@/lib/ppt-api";
+import { TaskCard, TaskItem, SSEEventType, SSEPayload, DEFAULT_TASKS, updateTasksByEvent, ReportOutline } from "@/components/task-card";
 
 export function AskAI({
   html,
@@ -242,6 +243,11 @@ export function AskAI({
   
   const [reportProgress, setReportProgress] = useState({ stage: '', progress: 0 });
 
+  // ✅ 两阶段报告生成状态
+  const [showTaskCard, setShowTaskCard] = useState(false);
+  const [reportTasks, setReportTasks] = useState<TaskItem[]>([...DEFAULT_TASKS]);
+  const [reportOutline, setReportOutline] = useState<ReportOutline | null>(null);
+
   const resetAll = useCallback(() => {
     setPrompt('');
     setHasAsked(false);
@@ -262,6 +268,10 @@ export function AskAI({
     setUploadedReportFile(null);
     setReportSessionId(null);
     setReportProgress({ stage: '', progress: 0 });
+    // ✅ 两阶段报告状态重置
+    setShowTaskCard(false);
+    setReportTasks([...DEFAULT_TASKS]);
+    setReportOutline(null);
     setIsGeneratingPPT(false);
     setPptProgress({ stage: '', progress: 0 });
     setIsDownloading(false); // ✅ 重置下载状态
@@ -360,7 +370,234 @@ export function AskAI({
     }
   };
 
-  // 从文件生成报告
+  // ✅ 三阶段报告生成（V2）- 搜索 → 整理内容 → 生成报告
+  const generateReportV2 = async (queryText?: string, file?: File | null) => {
+    if (isAiWorking) {
+      toast.warning("AI 正在工作中，请稍候");
+      return;
+    }
+
+    const query = queryText || prompt.trim();
+    if (!query && !file) {
+      toast.warning("请输入查询内容或上传文件");
+      return;
+    }
+
+    setisAiWorking(true);
+    setShowTaskCard(true);
+    setReportTasks([...DEFAULT_TASKS]);
+    setReportOutline(null);
+    setReportProgress({ stage: 'searching', progress: 0 });
+    setReportSessionId(null);
+    setHtml(""); // 清空之前的HTML
+
+    const controller = new AbortController();
+    setController(controller);
+
+    try {
+      const formData = new FormData();
+      formData.append("query", query || `为文件 "${file?.name}" 生成报告`);
+      formData.append("model", model || "qwen-max");
+      formData.append("use_search", file ? "false" : "true");
+      formData.append("search_type", "ai");
+
+      if (prompt.trim() && query !== prompt.trim()) {
+        formData.append("prompt", prompt);
+      }
+
+      if (file) {
+        formData.append("file", file);
+      }
+
+      const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ||
+        (typeof window !== 'undefined' && window.location.hostname === 'localhost'
+          ? 'http://localhost:8079/agentV2/general-agent/vibe-coding/backend'
+          : '/agentV2/general-agent/vibe-coding/backend');
+
+      const response = await fetch(
+        `${API_BASE_URL}/api/report/generate_v2`,
+        {
+          method: "POST",
+          body: formData,
+          signal: controller.signal,
+        }
+      );
+
+      if (!response.ok) {
+        const contentType = response.headers.get("content-type");
+        let errorMessage = `HTTP error! status: ${response.status}`;
+
+        try {
+          if (contentType && contentType.includes("application/json")) {
+            const errorData = await response.json();
+            errorMessage = errorData.detail || errorData.message || errorMessage;
+          } else {
+            const errorText = await response.text();
+            if (errorText.includes("<!DOCTYPE")) {
+              errorMessage = `服务器返回错误页面 (${response.status})，请检查后端服务是否正常运行`;
+            } else {
+              errorMessage = errorText || errorMessage;
+            }
+          }
+        } catch (e) {
+          console.error("解析错误响应失败:", e);
+        }
+
+        throw new Error(errorMessage);
+      }
+
+      const reader = response.body?.getReader();
+      if (!reader) {
+        throw new Error("无法获取响应流");
+      }
+
+      const decoder = new TextDecoder("utf-8");
+      let receivedHtml = "";
+      let buffer = "";
+      let hasError = false;
+      let lastRenderTime = 0;
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+
+        let newlineIndex;
+        while ((newlineIndex = buffer.indexOf("\n\n")) !== -1) {
+          const message = buffer.substring(0, newlineIndex);
+          buffer = buffer.substring(newlineIndex + 2);
+
+          // 解析 SSE 事件
+          let eventType: SSEEventType = 'search_start';
+          let eventData: SSEPayload = {};
+
+          const lines = message.split('\n');
+          for (const line of lines) {
+            if (line.startsWith('event: ')) {
+              eventType = line.substring(7).trim() as SSEEventType;
+            } else if (line.startsWith('data: ')) {
+              try {
+                eventData = JSON.parse(line.substring(6));
+              } catch (e) {
+                console.warn("SSE JSON解析失败:", line);
+              }
+            }
+          }
+
+          // 更新任务状态
+          setReportTasks(prev => updateTasksByEvent(prev, eventType, eventData));
+
+          // 处理不同事件类型（三阶段流程）
+          switch (eventType) {
+            // 阶段1: 搜索资料
+            case 'search_start':
+              setReportProgress({ stage: 'searching', progress: 10 });
+              break;
+
+            case 'search_done':
+              setReportProgress({ stage: 'searching', progress: 30 });
+              break;
+
+            // 阶段2: 整理内容
+            case 'summarize_start':
+              setReportProgress({ stage: 'summarizing', progress: 35 });
+              break;
+
+            case 'summarize_done':
+              setReportProgress({ stage: 'summarizing', progress: 50 });
+              break;
+
+            // 阶段3: 生成报告（流式 HTML）
+            case 'generate_start':
+              setReportProgress({ stage: 'generating', progress: 55 });
+              break;
+
+            case 'content':
+              // 收到 HTML 内容片段，累加并节流更新
+              if (eventData.content) {
+                receivedHtml += eventData.content;
+
+                // 节流更新 iframe（每 1.5 秒更新一次，避免闪烁）
+                const now = Date.now();
+                if (now - lastRenderTime > 1500) {
+                  // 补全不完整的 HTML 标签
+                  let partialDoc = receivedHtml;
+                  partialDoc = partialDoc.replace(/<\/([a-z][a-z0-9]*)\s*$/i, '</$1>');
+                  if (partialDoc.includes("<head>") && !partialDoc.includes("</head>")) {
+                    partialDoc += "\n</head>";
+                  }
+                  const scriptOpenCount = (partialDoc.match(/<script/g) || []).length;
+                  const scriptCloseCount = (partialDoc.match(/<\/script>/g) || []).length;
+                  if (scriptOpenCount > scriptCloseCount) {
+                    partialDoc += "</script>";
+                  }
+                  if (partialDoc.includes("data-lucide") && !partialDoc.includes("lucide.createIcons()")) {
+                    partialDoc += "\n<script>lucide.createIcons();</script>";
+                  }
+                  if (partialDoc.includes("<body") && !partialDoc.includes("</body>")) {
+                    partialDoc += "\n</body>";
+                  }
+                  if (!partialDoc.includes("</html>")) {
+                    partialDoc += "\n</html>";
+                  }
+
+                  setHtml(partialDoc);
+                  lastRenderTime = now;
+                }
+
+                // 滚动到底部
+                if (receivedHtml.length > 200) {
+                  onScrollToBottom();
+                }
+
+                setReportProgress({ stage: 'generating', progress: Math.min(95, 55 + Math.random() * 35) });
+              }
+              break;
+
+            case 'done':
+              // 确保最终内容被显示
+              if (receivedHtml) {
+                setHtml(receivedHtml);
+              }
+              if (eventData.session_dir) {
+                const sessionId = eventData.session_dir.split('/').pop() || eventData.session_dir;
+                setReportSessionId(sessionId);
+              }
+              setReportProgress({ stage: 'done', progress: 100 });
+              setisAiWorking(false);
+              if (!hasError) {
+                toast.success("报告生成完成！");
+                onSuccess(receivedHtml, query || `基于文件 "${file?.name}" 生成的报告`);
+              }
+              break;
+
+            case 'error':
+              hasError = true;
+              const errorMsg = eventData.message || '报告生成失败';
+              toast.error(errorMsg);
+              setisAiWorking(false);
+              setReportProgress({ stage: '', progress: 0 });
+              break;
+          }
+        }
+      }
+    } catch (error: any) {
+      if (error.name === 'AbortError') {
+        console.log("请求被用户取消");
+        toast.info("生成已取消");
+      } else {
+        console.error("报告生成错误:", error);
+        toast.error(`报告生成失败: ${error.message}`);
+      }
+      setisAiWorking(false);
+      setReportProgress({ stage: '', progress: 0 });
+      // 更新任务状态为错误
+      setReportTasks(prev => updateTasksByEvent(prev, 'error', { message: error.message }));
+    }
+  };
+
+  // 从文件生成报告（旧版，保留兼容）
   const generateReportFromFile = async (file: File) => {
     if (isAiWorking) {
       toast.warning("AI 正在工作中，请稍候");
@@ -1023,13 +1260,10 @@ const generateOutlineFromFile = async () => {
   const callAi = async (redesignMarkdown?: string) => {
     if (isAiWorking) return;
 
-    // 报告模式：如果有文件则重新生成，否则提示上传文件
+    // 报告模式：使用两阶段生成（V2），支持纯搜索模式
     if (mode === "report") {
-      if (uploadedReportFile) {
-        await generateReportFromFile(uploadedReportFile);
-      } else {
-        toast.warning("请先上传文件");
-      }
+      // V2：支持纯搜索模式（无文件）或文件模式
+      await generateReportV2(prompt.trim() || undefined, uploadedReportFile);
       return;
     }
 
@@ -1469,8 +1703,19 @@ const generateOutlineFromFile = async () => {
             }}
           />
         </div>
+        {/* ✅ 两阶段报告生成任务卡片 */}
+        {mode === "report" && showTaskCard && (
+          <div className="px-4 py-3 border-b border-border">
+            <TaskCard
+              isVisible={showTaskCard}
+              onClose={() => !isAiWorking && setShowTaskCard(false)}
+              className="w-full"
+            />
+          </div>
+        )}
+
         {/* 报告生成文件显示 */}
-        {mode === "report" && uploadedReportFile && (
+        {mode === "report" && uploadedReportFile && !showTaskCard && (
           <div className="px-4 py-3 border-b border-border">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -1602,10 +1847,12 @@ const generateOutlineFromFile = async () => {
                 size="iconXs"
                 // 修改 disabled 属性
                 disabled={
-                  isAiWorking || 
-                  (mode === 'ppt' ? !uploadedFile : !prompt.trim()) || // <--- 修改这里
-                  hasAsked || 
-                  (mode === "ppt" && pptStage !== 'upload' && pptStage !== 'editing') 
+                  isAiWorking ||
+                  // 报告模式：有文件或有输入即可；PPT模式：必须有文件；UI模式：必须有输入
+                  (mode === 'report' ? (!prompt.trim() && !uploadedReportFile) :
+                   mode === 'ppt' ? !uploadedFile : !prompt.trim()) ||
+                  hasAsked ||
+                  (mode === "ppt" && pptStage !== 'upload' && pptStage !== 'editing')
                 }
                 onClick={() => callAi()}
               className={classNames(
