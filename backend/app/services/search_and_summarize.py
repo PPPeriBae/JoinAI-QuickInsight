@@ -27,19 +27,21 @@ from app.services.bocha_search import (
 from app.services.stats_service import StatsService
 from app.utils.logger import log_llm_request, log_llm_response
 from app.services.prompt import SEARCH_SUMMARIZE_SYSTEM_PROMPT, SEARCH_SUMMARIZE_USER_PROMPT_TEMPLATE
-from app.config import SiliconFlow_api_key,SiliconFlow_api_url
+from app.config import settings
+# 本地
+from app.routers.juzhi_llm_api import create_openai_client
 logger = logging.getLogger(__name__)
 
 # 公网OPENAPI配置
-API_URL = SiliconFlow_api_url
-API_KEY = SiliconFlow_api_key
+API_URL = settings.SiliconFlow_base_url
+API_KEY = settings.SiliconFlow_api_key
 
 class SearchSummarizeService:
     """封装搜索+总结流程，便于复用和测试。"""
 
     def __init__(self, api_key: str, api_url: str):
         self.client = AsyncOpenAI(api_key=api_key, base_url=api_url)
-
+        
     @staticmethod
     def _format_sse(payload: dict) -> str:
         return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
@@ -350,6 +352,206 @@ class SearchSummarizeService:
             logger.error(f"[SEARCH-SUMMARIZE][RID:{request_id}] 非流式生成失败: {exc}", exc_info=True)
             raise HTTPException(status_code=500, detail=f"内容生成失败: {str(exc)}")
 
+    async def handle_juzhi_model(self,request: SearchSummarizeRequest):
+        """
+        搜索并生成深度总结文章
+        
+        处理流程：
+        1. 调用博查AI Search非流式接口获取权威搜索结果
+        2. 格式化搜索结果为结构化上下文
+        3. 调用大模型生成约2000字的富格式Markdown文档
+        4. 返回生成的内容及相关元数据
+        
+        Args:
+            request: 搜索总结请求
+            
+        Returns:
+            StreamingResponse 或 dict: 根据stream参数返回流式或完整响应
+        """
+        request_id = f"search_summarize_{uuid.uuid4().hex}"
+        session_id = f"search_summarize_{int(time.time() * 1000)}"
+
+        logger.info(
+            f"[SEARCH-SUMMARIZE][RID:{request_id}] 开始处理 query='{request.query}', "
+            f"model='{request.model}', target_words={request.target_words}"
+        )
+
+        search_service = self._get_search_service(request_id)
+        await self._record_stats(request_id)
+
+        search_result = await self._run_search(request, request_id, search_service)
+
+        if not search_result.web_pages:
+            logger.warning(f"[SEARCH-SUMMARIZE][RID:{request_id}] 搜索结果为空")
+            raise HTTPException(status_code=404, detail="未找到相关搜索结果，请尝试其他关键词")
+
+        search_context = search_service.format_search_result_for_summary(
+            web_pages=search_result.web_pages,
+            images=search_result.images,
+        )
+        logger.info(f"[SEARCH-SUMMARIZE][RID:{request_id}] 搜索上下文已格式化，长度: {len(search_context)}")
+        logger.info(f"[SEARCH-SUMMARIZE][RID:{request_id}] 格式化搜索上下文: search_context= {search_context}")
+
+        messages = SearchSummarizeService._compose_summarize_prompt(request, search_context, len(search_result.web_pages))
+        logger.info(f"[SEARCH-SUMMARIZE][RID:{request_id}] 构建提示词: messages= {messages}")
+        # 步骤4：调用大模型生成
+        client = create_openai_client(request.model)
+        max_tokens = max(int(request.target_words * 2), 4096)  # 中文字符数约等于token数的一半
+        
+        # 记录LLM请求
+        asyncio.create_task(
+            log_llm_request(
+                model=request.model,
+                messages=messages,
+                session_id=session_id,
+                request_id=request_id,
+                temperature=request.temperature,
+                max_tokens=max_tokens,
+                stream=request.stream,
+            )
+        )
+        # 流式响应
+        if request.stream:
+            # 流式响应
+            async def generate_stream():
+                try:
+                    # 先发送搜索结果
+                    yield _format_sse({
+                        "stage": "search",
+                        "query": request.query,
+                        "source_count": len(search_result.web_pages),
+                        #"sources": self._collect_citations(search_result.web_pages),
+                    })
+                    
+                    # 开始生成内容
+                    yield _format_sse({
+                        "stage": "generating",
+                        "message": "正在生成深度内容...",
+                    })
+                    
+                    llm_start_time = time.time()
+                    response_stream = await client.chat.completions.create(
+                        model=request.model,
+                        messages=messages,
+                        stream=True,
+                        temperature=request.temperature,
+                        max_tokens=max_tokens,
+                    )
+                    
+                    full_content = ""
+                    finish_reason = "stop"
+                    
+                    async for chunk in response_stream:
+                        finish_reason = chunk.choices[0].finish_reason or finish_reason
+                        delta = chunk.choices[0].delta.content or ""
+                        if delta:
+                            full_content += delta
+                            yield _format_sse({
+                                "stage": "content",
+                                "content": delta,
+                            })
+                    
+                    llm_duration = (time.time() - llm_start_time) * 1000
+                    
+                    # 记录LLM响应
+                    asyncio.create_task(
+                        log_llm_response(
+                            response=full_content,
+                            duration_ms=llm_duration,
+                            session_id=session_id,
+                            request_id=request_id,
+                            finish_reason=finish_reason,
+                            is_stream=True,
+                        )
+                    )
+                    
+                    # 计算字数
+                    word_count = len(full_content)
+                    
+                    logger.info(
+                        f"[SEARCH-SUMMARIZE][RID:{request_id}] 生成完成，"
+                        f"字数={word_count}, 耗时={llm_duration:.2f}ms"
+                    )
+                    
+                    # 发送完成信号
+                    yield _format_sse({
+                        "stage": "done",
+                        "word_count": word_count,
+                        "generation_time_ms": llm_duration,
+                        "finish_reason": finish_reason,
+                    })
+                    
+                except Exception as exc:
+                    logger.error(f"[SEARCH-SUMMARIZE][RID:{request_id}] 流式生成失败: {exc}", exc_info=True)
+                    yield _format_sse({
+                        "stage": "error",
+                        "error": True,
+                        "message": str(exc),
+                    })
+            
+            return StreamingResponse(
+                generate_stream(),
+                media_type="text/event-stream",
+                headers={
+                    "Cache-Control": "no-cache",
+                    "Connection": "keep-alive",
+                    "Access-Control-Allow-Origin": "*",
+                }
+            )
+        
+        else:
+            # 非流式响应
+            try:
+                llm_start_time = time.time()
+                logger.info(f"[SEARCH-SUMMARIZE][RID:{request_id}] 开始非流式生成")
+                
+                response = await client.chat.completions.create(
+                    model=request.model,
+                    messages=messages,
+                    stream=False,
+                    temperature=request.temperature,
+                    max_tokens=max_tokens,
+                )
+                
+                finish_reason = response.choices[0].finish_reason or "stop"
+                markdown_content = response.choices[0].message.content or ""
+                llm_duration = (time.time() - llm_start_time) * 1000
+                
+                # 记录LLM响应
+                asyncio.create_task(
+                    log_llm_response(
+                        response=markdown_content,
+                        duration_ms=llm_duration,
+                        session_id=session_id,
+                        request_id=request_id,
+                        finish_reason=finish_reason,
+                        is_stream=False,
+                    )
+                )
+                
+                # 计算字数
+                word_count = len(markdown_content)
+                
+                logger.info(
+                    f"[SEARCH-SUMMARIZE][RID:{request_id}] 生成完成，"
+                    f"字数={word_count}, 耗时={llm_duration:.2f}ms"
+                )
+                
+                return {
+                    "query": request.query,
+                    "search_results": {
+                        "count": len(search_result.web_pages),
+                        #"sources": self._collect_citations(search_result.web_pages),
+                    },
+                    "markdown_content": markdown_content,
+                    "word_count": word_count,
+                    "generation_time_ms": llm_duration,
+                    "finish_reason": finish_reason,
+                }
+                
+            except Exception as exc:
+                logger.error(f"[SEARCH-SUMMARIZE][RID:{request_id}] 非流式生成失败: {exc}", exc_info=True)
+                raise HTTPException(status_code=500, detail=f"内容生成失败: {str(exc)}")
 
 # 全局服务实例缓存
 _cached_search_summarize_service: Optional[SearchSummarizeService] = None
@@ -506,7 +708,7 @@ if __name__ == "__main__":
     # 创建测试请求
     test_request = SearchSummarizeRequest(
         query="人工智能的应用有哪些",
-        model="Qwen/Qwen2.5-7B-Instruct",
+        model="Qwen/Qwen2.5-VL-72B-Instruct",
         temperature=0.6,
         target_words=4096,
         top_k=10,

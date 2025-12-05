@@ -3,7 +3,7 @@
 """
 from pydantic_settings import BaseSettings
 from typing import List
-
+import os
 
 class Settings(BaseSettings):
     """应用设置"""
@@ -38,8 +38,8 @@ class Settings(BaseSettings):
 
     # 模型配置
     # SiliconFlow API配置
-    SiliconFlow_api_url = "https://api.siliconflow.cn/v1"
-    SiliconFlow_api_key = os.getenv("SILICONFLOW_API_KEY", "sk-neqbejylufpcstngbwwzfbkbnaxrwxcsvoasevfphsfalyrp")  # 从环境变量获取API密钥
+    SiliconFlow_base_url: str = os.getenv("SILICONFLOW_BASE_URL", "https://api.siliconflow.cn/v1")
+    SiliconFlow_api_key: str = os.getenv("SILICONFLOW_API_KEY", "sk-neqbejylufpcstngbwwzfbkbnaxrwxcsvoasevfphsfalyrp")  # 从环境变量获取API密钥
 
     
     # 服务器配置
