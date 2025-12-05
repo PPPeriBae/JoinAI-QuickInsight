@@ -39,6 +39,16 @@ async def lifespan(app: FastAPI):
     init_session_manager(db.database)
     # 启动数据清理调度器
     await start_scheduler()
+
+    # 初始化BoCha搜索服务
+    from app.services.bocha_search import get_bocha_search_service
+    get_bocha_search_service()  # 初始化单例实例
+
+    # 初始化搜索总结服务
+    from app.services.search_and_summarize import get_search_summarize_service
+    get_search_summarize_service()  # 初始化单例实例
+    
+    
     yield
     # 关闭时执行
     await stop_scheduler()
