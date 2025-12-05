@@ -168,7 +168,6 @@ export function AskAI({
   setReportSessionId: setReportSessionIdProp,
   isDownloading: isDownloadingProp,
   setIsDownloading: setIsDownloadingProp,
-  iframeRef,
 }: {
   html: string;
   setHtml: (html: string) => void;
@@ -198,7 +197,6 @@ export function AskAI({
   setReportSessionId?: (id: string | null) => void;
   isDownloading?: boolean;
   setIsDownloading?: (downloading: boolean) => void;
-  iframeRef?: React.RefObject<HTMLIFrameElement | null>;
 }) {
   const refThink = useRef<HTMLDivElement | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
@@ -372,7 +370,7 @@ export function AskAI({
     }
   };
 
-  // ✅ 两阶段报告生成（V2）- 支持纯搜索模式
+  // ✅ 三阶段报告生成（V2）- 搜索 → 整理内容 → 生成报告
   const generateReportV2 = async (queryText?: string, file?: File | null) => {
     if (isAiWorking) {
       toast.warning("AI 正在工作中，请稍候");
@@ -490,85 +488,75 @@ export function AskAI({
           // 更新任务状态
           setReportTasks(prev => updateTasksByEvent(prev, eventType, eventData));
 
-          // 处理不同事件类型
+          // 处理不同事件类型（三阶段流程）
           switch (eventType) {
+            // 阶段1: 搜索资料
             case 'search_start':
               setReportProgress({ stage: 'searching', progress: 10 });
               break;
 
             case 'search_done':
-              setReportProgress({ stage: 'searching', progress: 25 });
+              setReportProgress({ stage: 'searching', progress: 30 });
               break;
 
-            case 'outline_start':
-              setReportProgress({ stage: 'outlining', progress: 30 });
+            // 阶段2: 整理内容
+            case 'summarize_start':
+              setReportProgress({ stage: 'summarizing', progress: 35 });
               break;
 
-            case 'outline':
-              if (eventData.outline) {
-                setReportOutline(eventData.outline);
-              }
-              setReportProgress({ stage: 'outlining', progress: 40 });
+            case 'summarize_done':
+              setReportProgress({ stage: 'summarizing', progress: 50 });
               break;
 
-            case 'skeleton':
-              // 收到骨架 HTML，立即显示
-              if (eventData.html) {
-                receivedHtml = eventData.html;
-                setHtml(receivedHtml);
-                onScrollToBottom();
-              }
-              setReportProgress({ stage: 'skeleton', progress: 50 });
-              break;
-
-            case 'content_start':
+            // 阶段3: 生成报告（流式 HTML）
+            case 'generate_start':
               setReportProgress({ stage: 'generating', progress: 55 });
               break;
 
-            case 'content_chunk':
-              // 收到内容片段，通过 postMessage 更新 iframe 内部 DOM（避免闪烁）
-              if (eventData.section_id && eventData.content) {
-                const sectionId = eventData.section_id;
-                const content = eventData.content;
+            case 'content':
+              // 收到 HTML 内容片段，累加并节流更新
+              if (eventData.content) {
+                receivedHtml += eventData.content;
 
-                // 方案1：通过 postMessage 直接操作 iframe 内部 DOM（无闪烁）
-                if (iframeRef?.current?.contentWindow) {
-                  iframeRef.current.contentWindow.postMessage({
-                    type: 'updateSection',
-                    sectionId: sectionId,
-                    content: content
-                  }, '*');
-                }
-
-                // 同时更新 receivedHtml（用于最终导出和保存）
-                const currentHtml = receivedHtml || "";
-                const parser = new DOMParser();
-                const doc = parser.parseFromString(currentHtml, 'text/html');
-                const section = doc.getElementById(sectionId);
-                if (section) {
-                  const contentContainer = section.querySelector('.section-content') || section;
-                  const skeletonElements = contentContainer.querySelectorAll('.skeleton-loading');
-                  if (skeletonElements.length > 0) {
-                    contentContainer.innerHTML = '';
+                // 节流更新 iframe（每 1.5 秒更新一次，避免闪烁）
+                const now = Date.now();
+                if (now - lastRenderTime > 1500) {
+                  // 补全不完整的 HTML 标签
+                  let partialDoc = receivedHtml;
+                  partialDoc = partialDoc.replace(/<\/([a-z][a-z0-9]*)\s*$/i, '</$1>');
+                  if (partialDoc.includes("<head>") && !partialDoc.includes("</head>")) {
+                    partialDoc += "\n</head>";
                   }
-                  contentContainer.innerHTML += content;
-                  section.classList.remove('skeleton-section');
-                  section.setAttribute('data-status', 'loaded');
+                  const scriptOpenCount = (partialDoc.match(/<script/g) || []).length;
+                  const scriptCloseCount = (partialDoc.match(/<\/script>/g) || []).length;
+                  if (scriptOpenCount > scriptCloseCount) {
+                    partialDoc += "</script>";
+                  }
+                  if (partialDoc.includes("data-lucide") && !partialDoc.includes("lucide.createIcons()")) {
+                    partialDoc += "\n<script>lucide.createIcons();</script>";
+                  }
+                  if (partialDoc.includes("<body") && !partialDoc.includes("</body>")) {
+                    partialDoc += "\n</body>";
+                  }
+                  if (!partialDoc.includes("</html>")) {
+                    partialDoc += "\n</html>";
+                  }
+
+                  setHtml(partialDoc);
+                  lastRenderTime = now;
                 }
-                receivedHtml = doc.documentElement.outerHTML;
 
                 // 滚动到底部
-                onScrollToBottom();
-              }
-              setReportProgress({ stage: 'generating', progress: Math.min(95, 55 + Math.random() * 35) });
-              break;
+                if (receivedHtml.length > 200) {
+                  onScrollToBottom();
+                }
 
-            case 'content_done':
-              // 单个章节完成
+                setReportProgress({ stage: 'generating', progress: Math.min(95, 55 + Math.random() * 35) });
+              }
               break;
 
             case 'done':
-              receivedHtml = receivedHtml || eventData.html || "";
+              // 确保最终内容被显示
               if (receivedHtml) {
                 setHtml(receivedHtml);
               }

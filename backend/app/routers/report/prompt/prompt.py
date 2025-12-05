@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
-方案C：简洁HTML渲染
+Markdown 转 HTML 提示词
+- 使用外部 CSS 文件引用（libs/css/report-components.css）
+- 默认浅色主题
 - 支持[card]标记来控制卡片渲染
 - 二级标题不带图标，三级标题带小图标
 """
@@ -19,127 +21,13 @@ MARKDOWN_TO_HTML_PROMPT = """
 使用以下完整的HTML结构（替换【】中的内容）：
 
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="light">
 <head>
   <meta charset="UTF-8">
   <title>【文档的一级标题】</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="libs/css/report-components.css">
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
-  <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-      font-family: "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
-    }
-    body {
-      background: #000;
-      color: #f5f5f5;
-      line-height: 1.6;
-      padding: 2rem;
-      max-width: 1000px;
-      margin: 0 auto;
-    }
-    .title-group {
-      text-align: center;
-      margin-bottom: 2rem;
-    }
-    .title-group-main {
-      font-size: 1.8rem;
-      color: #a3e635;
-      margin-bottom: 0.5rem;
-    }
-    .title-tag {
-      font-size: 0.85rem;
-      color: #9ca3af;
-      margin-bottom: 1rem;
-      display: block;
-    }
-    h2 {
-      font-size: 1.4rem;
-      color: #a3e635;
-      margin: 1.8rem 0 1rem;
-    }
-    h3 {
-      font-size: 1.1rem;
-      color: #a3e635;
-      margin: 1.5rem 0 0.8rem;
-      display: flex;
-      align-items: center;
-      gap: 0.4rem;
-    }
-    .mini-icon {
-      width: 14px;
-      height: 14px;
-      color: #a3e635;
-      flex-shrink: 0;
-    }
-    p {
-      margin: 0.8rem 0;
-      color: #e5e7eb;
-      font-size: 0.95rem;
-    }
-    strong {
-      color: #fff;
-    }
-    blockquote {
-      margin: 1rem 0;
-      padding-left: 1rem;
-      border-left: 2px solid #a3e635;
-      color: #d1d5db;
-      font-size: 0.9rem;
-    }
-    ul, ol {
-      margin: 0.8rem 0 0.8rem 1.8rem;
-      color: #e5e7eb;
-    }
-    li {
-      margin: 0.4rem 0;
-      font-size: 0.95rem;
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      margin: 1rem 0;
-      font-size: 0.9rem;
-    }
-    th {
-      color: #a3e635;
-      padding: 0.6rem;
-      text-align: left;
-      font-weight: 600;
-    }
-    td {
-      color: #e5e7eb;
-      padding: 0.6rem;
-      border-top: 1px solid #1f2937;
-    }
-    img {
-      max-width: 100%;
-      margin: 1rem 0;
-      display: block;
-    }
-    .img-caption {
-      font-size: 0.8rem;
-      color: #9ca3af;
-      text-align: center;
-      margin-bottom: 1.5rem;
-    }
-    .simple-block {
-      background: #111827;
-      padding: 1rem;
-      margin: 1rem 0;
-      color: #e5e7eb;
-    }
-    footer {
-      margin-top: 3rem;
-      padding-top: 1rem;
-      border-top: 1px solid #1f2937;
-      color: #9ca3af;
-      text-align: center;
-      font-size: 0.85rem;
-    }
-  </style>
 </head>
 <body>
   <div class="title-group">
@@ -150,7 +38,7 @@ MARKDOWN_TO_HTML_PROMPT = """
 
   【这里放置转换后的正文内容】
 
-  <footer class="footer-inspiration>
+  <footer class="footer-inspiration">
     <div class="footer-icon">
       <i data-lucide="【根据文档主题选择合适的图标名】" class="w-8 h-8 footer-icon-pulse"></i>
     </div>

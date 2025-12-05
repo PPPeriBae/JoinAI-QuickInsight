@@ -529,8 +529,8 @@ export const Preview = ({
   const [showColorPicker, setShowColorPicker] = useState(false);
   const lastScrollTop = useRef(0);
 
-  // Report 主题状态：'dark' | 'light'
-  const [reportTheme, setReportTheme] = useState<'dark' | 'light'>('dark');
+  // Report 主题状态：'dark' | 'light'（默认浅色主题）
+  const [reportTheme, setReportTheme] = useState<'dark' | 'light'>('light');
   const isManualRefresh = useRef(false);
   const prevHtml = useRef(html);
 

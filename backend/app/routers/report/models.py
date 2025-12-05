@@ -64,24 +64,19 @@ class SSEEvent(BaseModel):
 
 # SSE事件类型常量
 class SSEEventType:
-    """SSE事件类型定义"""
-    # 搜索阶段
+    """SSE事件类型定义 - 三阶段流程"""
+    # 阶段1: 搜索资料
     SEARCH_START = "search_start"       # 开始搜索
-    SEARCH_PROGRESS = "search_progress" # 搜索进度
     SEARCH_DONE = "search_done"         # 搜索完成
-    
-    # 大纲阶段
-    OUTLINE_START = "outline_start"     # 开始生成大纲
-    OUTLINE = "outline"                 # 大纲数据
-    
-    # 骨架阶段
-    SKELETON = "skeleton"               # 骨架HTML
-    
-    # 内容填充阶段
-    CONTENT_START = "content_start"     # 开始生成内容
-    CONTENT_CHUNK = "content_chunk"     # 内容片段（带section_id）
-    CONTENT_DONE = "content_done"       # 章节内容完成
-    
+
+    # 阶段2: 整理内容（生成 Markdown）
+    SUMMARIZE_START = "summarize_start" # 开始整理内容
+    SUMMARIZE_DONE = "summarize_done"   # 整理完成
+
+    # 阶段3: 生成报告（Markdown → HTML）
+    GENERATE_START = "generate_start"   # 开始生成报告
+    CONTENT = "content"                 # HTML内容片段（流式）
+
     # 完成/错误
     DONE = "done"                       # 全部完成
     ERROR = "error"                     # 错误

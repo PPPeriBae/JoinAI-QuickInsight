@@ -11,16 +11,12 @@ import {
   DEFAULT_TASKS,
   SSEEventType,
   SSEPayload,
-  ReportOutline,
   updateTasksByEvent,
 } from "./types";
 
 interface TaskCardProps {
   isVisible: boolean;
   onClose?: () => void;
-  onSkeletonReady?: (html: string) => void;
-  onContentChunk?: (sectionId: string, content: string) => void;
-  onOutlineReady?: (outline: ReportOutline) => void;
   onComplete?: () => void;
   onError?: (error: string) => void;
   className?: string;
@@ -29,17 +25,12 @@ interface TaskCardProps {
 export function TaskCard({
   isVisible,
   onClose,
-  onSkeletonReady,
-  onContentChunk,
-  onOutlineReady,
   onComplete,
   onError,
   className,
 }: TaskCardProps) {
   const [state, setState] = useState<TaskCardState>({
     tasks: [...DEFAULT_TASKS],
-    outline: null,
-    skeletonHtml: null,
     isGenerating: false,
     currentStage: null,
     error: null,
@@ -47,36 +38,19 @@ export function TaskCard({
   
   const [isExpanded, setIsExpanded] = useState(true);
   
-  // 处理 SSE 事件
+  // 处理 SSE 事件（三阶段流程）
   const handleSSEEvent = useCallback((eventType: SSEEventType, payload: SSEPayload) => {
     setState(prev => {
       const newTasks = updateTasksByEvent(prev.tasks, eventType, payload);
-      
-      let newOutline = prev.outline;
-      let newSkeletonHtml = prev.skeletonHtml;
+
       let newError = prev.error;
       let newIsGenerating = prev.isGenerating;
-      
+
       switch (eventType) {
         case 'search_start':
+        case 'summarize_start':
+        case 'generate_start':
           newIsGenerating = true;
-          break;
-        case 'outline':
-          if (payload.outline) {
-            newOutline = payload.outline;
-            onOutlineReady?.(payload.outline);
-          }
-          break;
-        case 'skeleton':
-          if (payload.html) {
-            newSkeletonHtml = payload.html;
-            onSkeletonReady?.(payload.html);
-          }
-          break;
-        case 'content_chunk':
-          if (payload.section_id && payload.content) {
-            onContentChunk?.(payload.section_id, payload.content);
-          }
           break;
         case 'done':
           newIsGenerating = false;
@@ -88,25 +62,21 @@ export function TaskCard({
           onError?.(newError);
           break;
       }
-      
+
       return {
         ...prev,
         tasks: newTasks,
-        outline: newOutline,
-        skeletonHtml: newSkeletonHtml,
         error: newError,
         isGenerating: newIsGenerating,
         currentStage: eventType,
       };
     });
-  }, [onSkeletonReady, onContentChunk, onOutlineReady, onComplete, onError]);
+  }, [onComplete, onError]);
   
   // 重置状态
   const resetState = useCallback(() => {
     setState({
       tasks: [...DEFAULT_TASKS],
-      outline: null,
-      skeletonHtml: null,
       isGenerating: false,
       currentStage: null,
       error: null,

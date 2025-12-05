@@ -1,19 +1,16 @@
 /**
  * 任务卡片类型定义
- * 用于展示两阶段报告生成的进度
+ * 用于展示三阶段报告生成的进度
  */
 
 // SSE 事件类型（与后端 models.py 保持一致）
-export type SSEEventType = 
+export type SSEEventType =
   | 'search_start'
-  | 'search_progress'
   | 'search_done'
-  | 'outline_start'
-  | 'outline'
-  | 'skeleton'
-  | 'content_start'
-  | 'content_chunk'
-  | 'content_done'
+  | 'summarize_start'
+  | 'summarize_done'
+  | 'generate_start'
+  | 'content'
   | 'done'
   | 'error';
 
@@ -81,90 +78,82 @@ export interface SSEPayload {
   stage?: string;
 }
 
-// 任务卡片状态
+// 任务卡片状态（三阶段流程）
 export interface TaskCardState {
   tasks: TaskItem[];
-  outline: ReportOutline | null;
-  skeletonHtml: string | null;
   isGenerating: boolean;
   currentStage: SSEEventType | null;
   error: string | null;
 }
 
-// 默认任务列表
+// 默认任务列表（三阶段）
 export const DEFAULT_TASKS: TaskItem[] = [
   {
     id: 'search',
-    title: '搜索相关资料',
+    title: '搜索资料',
     status: 'pending',
     icon: 'Search',
   },
   {
-    id: 'outline',
-    title: '生成报告大纲',
+    id: 'summarize',
+    title: '整理内容',
     status: 'pending',
-    icon: 'ListTree',
+    icon: 'FileSearch',
   },
   {
-    id: 'skeleton',
-    title: '构建页面框架',
-    status: 'pending',
-    icon: 'Layout',
-  },
-  {
-    id: 'content',
-    title: '填充报告内容',
+    id: 'generate',
+    title: '生成报告',
     status: 'pending',
     icon: 'FileText',
   },
 ];
 
-// 根据 SSE 事件更新任务状态
+// 根据 SSE 事件更新任务状态（三阶段流程）
 export function updateTasksByEvent(
   tasks: TaskItem[],
   eventType: SSEEventType,
   payload?: SSEPayload
 ): TaskItem[] {
   const newTasks = [...tasks];
-  
+
   switch (eventType) {
+    // 阶段1: 搜索资料
     case 'search_start':
       updateTask(newTasks, 'search', 'running', payload?.message || '正在搜索...');
       break;
     case 'search_done':
-      updateTask(newTasks, 'search', 'completed', payload?.message);
+      updateTask(newTasks, 'search', 'completed', payload?.message || '搜索完成');
       break;
-    case 'outline_start':
-      updateTask(newTasks, 'outline', 'running', '正在生成大纲...');
+
+    // 阶段2: 整理内容
+    case 'summarize_start':
+      updateTask(newTasks, 'summarize', 'running', payload?.message || '正在整理内容...');
       break;
-    case 'outline':
-      updateTask(newTasks, 'outline', 'completed', '大纲生成完成');
+    case 'summarize_done':
+      updateTask(newTasks, 'summarize', 'completed', payload?.message || '内容整理完成');
       break;
-    case 'skeleton':
-      updateTask(newTasks, 'skeleton', 'completed', '页面框架已就绪');
+
+    // 阶段3: 生成报告
+    case 'generate_start':
+      updateTask(newTasks, 'generate', 'running', payload?.message || '正在生成报告...');
       break;
-    case 'content_start':
-      updateTask(newTasks, 'content', 'running', '开始生成内容...');
-      break;
-    case 'content_chunk':
-      updateTask(newTasks, 'content', 'running', `正在生成: ${payload?.section_id || ''}`);
-      break;
-    case 'content_done':
-      // 单个章节完成，继续 running 状态
-      updateTask(newTasks, 'content', 'running', `已完成: ${payload?.section_id || ''}`);
+    case 'content':
+      // 流式内容，保持 running 状态
+      updateTask(newTasks, 'generate', 'running', '正在生成报告...');
       break;
     case 'done':
-      updateTask(newTasks, 'content', 'completed', '报告生成完成');
+      updateTask(newTasks, 'generate', 'completed', '报告生成完成');
       break;
+
+    // 错误处理
     case 'error':
-      // 找到当前 running 的任务，标记为 error
       const runningTask = newTasks.find(t => t.status === 'running');
       if (runningTask) {
         updateTask(newTasks, runningTask.id, 'error', payload?.message || '发生错误');
       }
       break;
   }
-  
+
   return newTasks;
 }
 

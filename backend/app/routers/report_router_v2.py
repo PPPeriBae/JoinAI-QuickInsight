@@ -1,14 +1,15 @@
 # -*- coding: utf-8 -*-
 """
-Report V2 两阶段生成路由
+Report V2 三阶段生成路由
 支持纯搜索模式和文件上传模式
-流程: 搜索/解析 → 大纲 → 骨架HTML → 内容填充（流式）
+流程: 搜索资料 → 整理内容(Markdown) → 生成报告(HTML)
 """
 import json
 import time
 import logging
 import uuid
 import asyncio
+from datetime import datetime
 from pathlib import Path
 from typing import Optional, List, Dict, Any
 
@@ -18,9 +19,7 @@ from fastapi.responses import StreamingResponse
 from .juzhi_llm_api import create_openai_client
 from .report.file_utils import extract_text_and_images, get_file_title, validate_file_extension
 from .report.models import SSEEventType
-from .report.prompt.outline_prompt import get_outline_prompt
-from .report.prompt.skeleton_generator import generate_skeleton_html
-from .report.prompt.content_filler_prompt import get_content_filler_prompt
+from .report.prompt_utils import get_report_prompt
 
 from app.database import get_database
 from app.services.bocha_search import (
@@ -29,6 +28,7 @@ from app.services.bocha_search import (
     BochaSearchType,
 )
 from app.services.stats_service import StatsService
+from app.services.prompt import SEARCH_SUMMARIZE_SYSTEM_PROMPT, SEARCH_SUMMARIZE_USER_PROMPT_TEMPLATE
 from app.utils.logger import log_llm_request, log_llm_response
 
 router = APIRouter()
@@ -37,10 +37,23 @@ logger = logging.getLogger(__name__)
 # 支持的文件格式
 SUPPORTED_EXTENSIONS = ['.pdf', '.docx', '.txt', '.md', '.markdown']
 
+# 支持的模型列表
+SUPPORTED_MODELS = [
+    "Pro/deepseek-ai/DeepSeek-V3.2-Exp",
+    "Pro/deepseek-ai/DeepSeek-V3.1-Terminus",
+    "DeepSeek-V3", "DeepSeek-R1", "qwen3_coder", "Qwen3-235B_sort1"
+]
+DEFAULT_MODEL = "Pro/deepseek-ai/DeepSeek-V3.2-Exp"
+
 
 def _format_sse(event: str, data: dict) -> str:
     """格式化 SSE 事件"""
     return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+
+def _get_actual_model(model: str) -> str:
+    """获取实际使用的模型"""
+    return model if model in SUPPORTED_MODELS else DEFAULT_MODEL
 
 
 @router.post("/generate_v2")
@@ -184,82 +197,57 @@ async def generate_report_v2(
                     "stage": "material"
                 })
                 return
-            
-            # ========== 阶段2: 大纲生成 ==========
-            yield _format_sse(SSEEventType.OUTLINE_START, {
-                "message": "正在生成报告大纲..."
+
+            # ========== 阶段2: 整理内容（生成 Markdown）==========
+            yield _format_sse(SSEEventType.SUMMARIZE_START, {
+                "message": "正在整理内容..."
             })
-            
-            outline = await _generate_outline(
+
+            markdown_content = await _generate_markdown_summary(
                 content=content_material,
                 query=query,
                 model=model,
                 session_id=session_id,
                 request_id=request_id
             )
-            
-            if not outline:
+
+            if not markdown_content:
                 yield _format_sse(SSEEventType.ERROR, {
-                    "message": "大纲生成失败",
-                    "stage": "outline"
+                    "message": "内容整理失败",
+                    "stage": "summarize"
                 })
                 return
-            
-            yield _format_sse(SSEEventType.OUTLINE, {
-                "outline": outline,
-                "message": "大纲生成完成"
+
+            yield _format_sse(SSEEventType.SUMMARIZE_DONE, {
+                "message": "内容整理完成",
+                "word_count": len(markdown_content)
             })
-            
-            logger.info(f"[REPORT-V2][SID:{session_id}] 大纲生成完成: {outline.get('title')}")
-            
-            # ========== 阶段3: 骨架HTML生成 ==========
-            skeleton_html = generate_skeleton_html(outline)
-            
-            yield _format_sse(SSEEventType.SKELETON, {
-                "html": skeleton_html,
-                "message": "骨架页面已生成"
+
+            logger.info(f"[REPORT-V2][SID:{session_id}] 内容整理完成: {len(markdown_content)} 字符")
+
+            # ========== 阶段3: 生成报告（Markdown → HTML）==========
+            yield _format_sse(SSEEventType.GENERATE_START, {
+                "message": "正在生成报告..."
             })
-            
-            logger.info(f"[REPORT-V2][SID:{session_id}] 骨架HTML生成完成: {len(skeleton_html)} 字符")
-            
-            # ========== 阶段4: 内容流式填充 ==========
-            yield _format_sse(SSEEventType.CONTENT_START, {
-                "message": "开始生成报告内容..."
-            })
-            
-            # 收集所有章节（包括子章节）
-            all_sections = _collect_all_sections(outline)
-            
-            # 逐章节生成内容
-            for section in all_sections:
-                section_id = section.get("id")
-                section_title = section.get("title")
-                
-                logger.info(f"[REPORT-V2][SID:{session_id}] 开始生成章节: {section_id} - {section_title}")
-                
-                async for chunk in _generate_section_content_stream(
-                    section=section,
-                    content=content_material,
-                    model=model,
-                    session_id=session_id,
-                    request_id=request_id
-                ):
-                    yield _format_sse(SSEEventType.CONTENT_CHUNK, {
-                        "section_id": section_id,
-                        "content": chunk,
-                    })
-                
-                yield _format_sse(SSEEventType.CONTENT_DONE, {
-                    "section_id": section_id,
-                    "message": f"章节 {section_title} 生成完成"
+
+            # 流式生成 HTML
+            async for chunk in _generate_html_stream(
+                markdown_content=markdown_content,
+                extra_prompt=prompt or "",
+                model=model,
+                session_id=session_id,
+                request_id=request_id
+            ):
+                yield _format_sse(SSEEventType.CONTENT, {
+                    "content": chunk
                 })
-            
+
             # ========== 完成 ==========
             yield _format_sse(SSEEventType.DONE, {
                 "message": "报告生成完成",
                 "session_dir": str(session_dir)
             })
-            
+
             logger.info(f"[REPORT-V2][SID:{session_id}] 报告生成完成")
             
         except Exception as e:
@@ -280,48 +268,35 @@ async def generate_report_v2(
     )
 
 
-def _collect_all_sections(outline: Dict[str, Any]) -> List[Dict[str, Any]]:
-    """收集大纲中的所有章节（扁平化）"""
-    sections = []
-
-    for section in outline.get("sections", []):
-        sections.append(section)
-        # 收集子章节
-        for subsection in section.get("subsections", []):
-            sections.append(subsection)
-
-    # 添加结论章节
-    conclusion = outline.get("conclusion")
-    if conclusion:
-        sections.append(conclusion)
-
-    return sections
-
-
-async def _generate_outline(
+async def _generate_markdown_summary(
     content: str,
     query: str,
     model: str,
     session_id: str,
     request_id: str
-) -> Optional[Dict[str, Any]]:
-    """生成报告大纲（使用流式调用）"""
-    result_text = ""
+) -> Optional[str]:
+    """
+    整理内容，生成 Markdown 格式的文档
+    使用 search_and_summarize 中的 prompt 模板
+    """
     try:
-        # 支持的模型列表（优先使用公网 SiliconFlow API）
-        supported_models = [
-            "Pro/deepseek-ai/DeepSeek-V3.2-Exp",  # 公网
-            "Pro/deepseek-ai/DeepSeek-V3.1-Terminus",  # 公网
-            "DeepSeek-V3", "DeepSeek-R1", "qwen3_coder", "Qwen3-235B_sort1"  # 内网
-        ]
-        # 默认使用公网模型
-        actual_model = model if model in supported_models else "Pro/deepseek-ai/DeepSeek-V3.2-Exp"
+        actual_model = _get_actual_model(model)
 
-        prompt = get_outline_prompt(content, query)
+        # 构建 summarize prompt（参考 search_and_summarize.py）
+        current_date = datetime.now().strftime("%Y年%m月%d日")
+        target_words = 2500  # 默认目标字数
+
+        user_prompt = SEARCH_SUMMARIZE_USER_PROMPT_TEMPLATE.format(
+            query=query,
+            search_context=content,
+            target_words=target_words,
+            current_date=current_date,
+            source_count=1,  # 简化，默认1个来源
+        )
 
         messages = [
-            {"role": "system", "content": "你是一个专业的报告结构规划专家。请严格按照要求输出JSON格式的大纲。"},
-            {"role": "user", "content": prompt}
+            {"role": "system", "content": SEARCH_SUMMARIZE_SYSTEM_PROMPT},
+            {"role": "user", "content": user_prompt}
         ]
 
         # 记录请求
@@ -329,120 +304,69 @@ async def _generate_outline(
             model=actual_model,
             messages=messages,
             session_id=session_id,
-            request_id=f"{request_id}_outline",
-            temperature=0.3,
-            max_tokens=4096,
-            stream=True  # 使用流式调用
+            request_id=f"{request_id}_summarize",
+            temperature=0.6,
+            max_tokens=8192,
+            stream=False
         ))
 
         llm_start = time.time()
         client = create_openai_client(actual_model)
 
-        logger.info(f"[REPORT-V2][SID:{session_id}] 调用 LLM 生成大纲（流式），模型: {actual_model}")
+        logger.info(f"[REPORT-V2][SID:{session_id}] 调用 LLM 整理内容，模型: {actual_model}")
 
-        # 使用流式调用
+        # 非流式调用
         response = await client.chat.completions.create(
             model=actual_model,
             messages=messages,
-            temperature=0.3,
-            max_tokens=4096,
-            stream=True,  # 流式调用
+            temperature=0.6,
+            max_tokens=8192,
+            stream=False,
         )
 
-        finish_reason = "stop"
-
-        # 收集流式响应
-        async for chunk in response:
-            finish_reason = chunk.choices[0].finish_reason or finish_reason
-            delta = chunk.choices[0].delta.content or ""
-            if delta:
-                result_text += delta
-
+        markdown_content = response.choices[0].message.content or ""
+        finish_reason = response.choices[0].finish_reason or "stop"
         llm_duration = (time.time() - llm_start) * 1000
-
-        logger.info(f"[REPORT-V2][SID:{session_id}] LLM 响应完成，耗时: {llm_duration:.0f}ms, 内容长度: {len(result_text)}")
-
-        # 如果返回为空，记录警告
-        if not result_text.strip():
-            logger.warning(f"[REPORT-V2][SID:{session_id}] LLM 返回空内容")
-            return None
 
         # 记录响应
         asyncio.create_task(log_llm_response(
-            response=result_text,
+            response=markdown_content,
             duration_ms=llm_duration,
             session_id=session_id,
-            request_id=f"{request_id}_outline",
+            request_id=f"{request_id}_summarize",
             finish_reason=finish_reason,
-            is_stream=True
+            is_stream=False
         ))
 
-        # 解析 JSON（处理可能的 markdown 代码块）
-        json_text = result_text.strip()
-        if json_text.startswith("```"):
-            # 移除 markdown 代码块
-            lines = json_text.split("\n")
-            # 找到第一个 { 或 [ 的位置
-            start_idx = 1
-            end_idx = len(lines) - 1
-            for i, line in enumerate(lines):
-                if line.strip().startswith('{') or line.strip().startswith('['):
-                    start_idx = i
-                    break
-            # 找到最后一个 } 或 ] 的位置
-            for i in range(len(lines) - 1, -1, -1):
-                if lines[i].strip().endswith('}') or lines[i].strip().endswith(']'):
-                    end_idx = i + 1
-                    break
-            json_text = "\n".join(lines[start_idx:end_idx])
+        logger.info(f"[REPORT-V2][SID:{session_id}] 内容整理完成，耗时: {llm_duration:.0f}ms, 字数: {len(markdown_content)}")
 
-        logger.debug(f"[REPORT-V2][SID:{session_id}] 解析JSON: {json_text[:200]}...")
+        return markdown_content if markdown_content.strip() else None
 
-        outline = json.loads(json_text)
-        return outline
-
-    except json.JSONDecodeError as e:
-        logger.error(f"[REPORT-V2][SID:{session_id}] 大纲JSON解析失败: {e}, 原始内容: {result_text[:500] if result_text else 'EMPTY'}")
-        return None
     except Exception as e:
-        logger.error(f"[REPORT-V2][SID:{session_id}] 大纲生成失败: {e}", exc_info=True)
+        logger.error(f"[REPORT-V2][SID:{session_id}] 内容整理失败: {e}", exc_info=True)
         return None
 
 
-async def _generate_section_content_stream(
-    section: Dict[str, Any],
-    content: str,
+async def _generate_html_stream(
+    markdown_content: str,
+    extra_prompt: str,
     model: str,
     session_id: str,
     request_id: str
 ):
-    """流式生成章节内容"""
-    section_id = section.get("id", "unknown")
-    section_title = section.get("title", "")
-    estimated_length = section.get("estimatedLength", "medium")
-    key_points = section.get("keyPoints", [])
-
-    # 支持的模型列表（优先使用公网 SiliconFlow API）
-    supported_models = [
-        "Pro/deepseek-ai/DeepSeek-V3.2-Exp",  # 公网
-        "Pro/deepseek-ai/DeepSeek-V3.1-Terminus",  # 公网
-        "DeepSeek-V3", "DeepSeek-R1", "qwen3_coder", "Qwen3-235B_sort1"  # 内网
-    ]
-    # 默认使用公网模型
-    actual_model = model if model in supported_models else "Pro/deepseek-ai/DeepSeek-V3.2-Exp"
-
+    """
+    流式生成 HTML 报告
+    使用 prompt.py 的 Markdown → HTML 转换
+    """
     try:
-        prompt = get_content_filler_prompt(
-            section_id=section_id,
-            section_title=section_title,
-            estimated_length=estimated_length,
-            key_points=key_points,
-            content=content
-        )
+        actual_model = _get_actual_model(model)
+
+        # 获取完整的 HTML 生成提示词
+        html_prompt = get_report_prompt(markdown_content, extra_prompt)
 
         messages = [
-            {"role": "system", "content": "你是一个专业的报告内容撰写专家。请直接输出HTML内容片段，不要添加任何说明。"},
-            {"role": "user", "content": prompt}
+            {"role": "system", "content": "你是一个专业的网页开发助手。请直接输出完整的HTML代码，不要添加任何说明文字。"},
+            {"role": "user", "content": html_prompt}
         ]
 
         # 记录请求
@@ -450,20 +374,23 @@ async def _generate_section_content_stream(
             model=actual_model,
             messages=messages,
             session_id=session_id,
-            request_id=f"{request_id}_{section_id}",
-            temperature=0.5,
-            max_tokens=4096,
+            request_id=f"{request_id}_html",
+            temperature=0.3,
+            max_tokens=16384,
             stream=True
         ))
 
         llm_start = time.time()
         client = create_openai_client(actual_model)
 
+        logger.info(f"[REPORT-V2][SID:{session_id}] 调用 LLM 生成 HTML，模型: {actual_model}")
+
+        # 流式调用
         response = await client.chat.completions.create(
             model=actual_model,
             messages=messages,
-            temperature=0.5,
-            max_tokens=4096,
+            temperature=0.3,
+            max_tokens=16384,
             stream=True,
         )
 
@@ -484,14 +411,14 @@ async def _generate_section_content_stream(
             response=full_content,
             duration_ms=llm_duration,
             session_id=session_id,
-            request_id=f"{request_id}_{section_id}",
+            request_id=f"{request_id}_html",
             finish_reason=finish_reason,
             is_stream=True
         ))
 
-        logger.info(f"[REPORT-V2][SID:{session_id}] 章节 {section_id} 生成完成: {len(full_content)} 字符")
+        logger.info(f"[REPORT-V2][SID:{session_id}] HTML 生成完成，耗时: {llm_duration:.0f}ms, 字符数: {len(full_content)}")
 
     except Exception as e:
-        logger.error(f"[REPORT-V2][SID:{session_id}] 章节 {section_id} 生成失败: {e}", exc_info=True)
-        yield f"<p class='error'>章节生成失败: {str(e)}</p>"
+        logger.error(f"[REPORT-V2][SID:{session_id}] HTML 生成失败: {e}", exc_info=True)
+        yield f"<html><body><h1>生成失败</h1><p>{str(e)}</p></body></html>"
 
