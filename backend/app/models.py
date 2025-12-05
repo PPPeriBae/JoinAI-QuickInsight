@@ -125,6 +125,7 @@ class DailyStats(BaseModel):
     date: str = Field(..., description="日期 YYYY-MM-DD")
     ui_calls: int = Field(default=0, description="UI模式调用次数")
     ppt_calls: int = Field(default=0, description="PPT模式调用次数")
+    report_calls: int = Field(default=0, description="Report模式调用次数")
     total_calls: int = Field(default=0, description="当日总调用量")
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
@@ -141,6 +142,7 @@ class GlobalStats(BaseModel):
     stat_name: str = Field(..., description="统计项名称")
     ui_total_calls: int = Field(default=0, description="UI模式总调用量")
     ppt_total_calls: int = Field(default=0, description="PPT模式总调用量")
+    report_total_calls: int = Field(default=0, description="Report模式总调用量")
     stat_value: int = Field(default=0, description="统计值（总调用量）")
     updated_at: datetime = Field(default_factory=datetime.utcnow)
 

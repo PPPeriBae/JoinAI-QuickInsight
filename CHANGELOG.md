@@ -21,13 +21,21 @@
   - `report-front/components/editor/index.tsx` - 实现 `onScrollToBottom` 回调
   - `report-front/components/editor/ask-ai/index.tsx` - 添加 HTML 补全和滚动逻辑
 
-#### **UI 助手 - 添加"报告助手"按钮**
+#### **UI/PPT 助手 - 添加"报告助手"按钮**
 - ✅ 在 UI 助手和 PPT 助手的 Header 中添加"报告助手"按钮
   - **问题原因**：Report 助手界面有三个模式切换按钮，但 UI/PPT 助手只有两个
   - **解决方案**：
     1. 更新 `mode` 类型为 `"ui" | "ppt" | "report"`
     2. 添加"报告助手"按钮，样式与其他按钮保持一致
     3. 在 `handleModeChange` 中添加跳转到报告助手的逻辑
+    4. 更新 `AskAI` 和 `Preview` 组件的 `mode` props 类型（修复编译错误）
+- **修改文件**：
+  - `ui-front/components/editor/header/index.tsx` - 添加报告助手按钮
+  - `ui-front/components/editor/index.tsx` - 添加 report 跳转逻辑
+  - `ui-front/components/editor/ask-ai/index.tsx` - 更新 mode 类型
+  - `ui-front/components/editor/preview/index.tsx` - 更新 mode 类型
+  - `ppt-front/components/editor/header/index.tsx` - 添加报告助手按钮
+  - `ppt-front/components/editor/index.tsx` - 添加 report 跳转逻辑
   - **效果**：三个助手之间可以相互跳转
 - **修改文件**：
   - `ui-front/components/editor/header/index.tsx` - 添加按钮
@@ -39,6 +47,50 @@
   - **解决方案**：移除 `return null` 语句
   - **效果**：Report 助手右上角显示调用量统计看板按钮
 - **修改文件**：`report-front/components/editor/header/dashboard-info.tsx`
+
+#### **修复 Report 前端 Dashboard CORS 错误**
+- ✅ 修复 Report 前端访问 Dashboard API 时的 CORS 错误
+  - **问题原因**：`.env` 文件中 `ALLOWED_ORIGINS` 缺少 `http://localhost:3012`
+  - **解决方案**：在 `ALLOWED_ORIGINS` 中添加 `http://localhost:3012`
+- **修改文件**：`.env`
+
+#### **修复 Report 助手初始化时 Monaco 滚动到底部的问题**
+- ✅ 修复进入或刷新 Report 助手时，Monaco 编辑器自动滚动到底部的问题
+  - **问题原因**：`onMount` 回调中有自动滚动到最后一行的代码
+  - **解决方案**：移除 `onMount` 中的滚动逻辑，与 UI 助手保持一致
+- **修改文件**：`report-front/components/editor/index.tsx`
+
+#### **优化 Report 助手 iframe 滚动逻辑**
+- ✅ 修复 Report 助手生成报告时，右侧 iframe 不会自动滚动到底部的问题
+- ✅ 新增编辑代码后 iframe 恢复到编辑前位置的功能
+  - **改造方案**：参考 PPT 助手的单一入口滚动策略
+  - **移除**：useEffect 中的滚动逻辑
+  - **改为**：在 `handleIframeLoad` 中统一处理所有滚动场景
+  - **场景覆盖**：
+    1. AI 生成时 → 滚动到底部
+    2. 手动刷新 → 恢复到刷新前位置
+    3. 编辑代码后 → 恢复到编辑前位置
+    4. 页面初始化 → 保持顶部
+- **修改文件**：`report-front/components/editor/preview/index.tsx`
+
+#### **新增 Report 调用量统计功能**
+- ✅ 在调用量统计看板中新增 Report 助手的调用次数统计
+  - **后端数据模型**：
+    - `DailyStats` 新增 `report_calls` 字段
+    - `GlobalStats` 新增 `report_total_calls` 字段
+  - **后端统计服务**：
+    - `record_ai_call()` 支持 `mode="report"`
+    - `get_dashboard_data()` 返回 report 统计数据
+  - **前端显示**：
+    - Dashboard 从 2 列改为 3 列布局
+    - 新增"报告助手"统计卡片（绿色主题）
+- **修改文件**：
+  - `backend/app/models.py` - 数据模型新增 report 字段
+  - `backend/app/services/stats_service.py` - 统计服务支持 report 模式
+  - `backend/app/routers/stats.py` - 手动记录 API 支持 report
+  - `ui-front/components/editor/header/dashboard-info.tsx` - UI显示
+  - `ppt-front/components/editor/header/dashboard-info.tsx` - UI显示
+  - `report-front/components/editor/header/dashboard-info.tsx` - UI显示
 
 #### **Report 助手 - 修复 Monaco Editor 流式生成时不自动滚动问题**
 - ✅ 修复 Report 助手流式生成时左侧 Monaco Editor 不自动滚动到底部的问题

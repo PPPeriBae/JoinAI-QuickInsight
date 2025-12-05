@@ -7,12 +7,14 @@ interface DailyStatsItem {
   date: string;
   ui: number;
   ppt: number;
+  report: number;
   total: number;
 }
 
 interface TotalCalls {
   ui: number;
   ppt: number;
+  report: number;
   total: number;
 }
 
@@ -268,7 +270,7 @@ export function DashboardInfo() {
               </div>
 
               {/* 模式分布 */}
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-3 gap-2">
                 <div className="text-center p-2 bg-blue-50 rounded-md">
                   <div className="text-xs text-gray-600">UI助手</div>
                   <div className="font-bold text-blue-600">{dashboardData.totalCalls.ui.toLocaleString()}</div>
@@ -276,6 +278,10 @@ export function DashboardInfo() {
                 <div className="text-center p-2 bg-purple-50 rounded-md">
                   <div className="text-xs text-gray-600">PPT助手</div>
                   <div className="font-bold text-purple-600">{dashboardData.totalCalls.ppt.toLocaleString()}</div>
+                </div>
+                <div className="text-center p-2 bg-green-50 rounded-md">
+                  <div className="text-xs text-gray-600">报告助手</div>
+                  <div className="font-bold text-green-600">{dashboardData.totalCalls.report.toLocaleString()}</div>
                 </div>
               </div>
 

@@ -1164,14 +1164,8 @@ export const Preview = ({
     }
   }, [showColorPicker]);
 
-  // PPT模式下AI生成时自动滚动到最新内容
-  useEffect(() => {
-    if (!isManualRefresh.current && prevHtml.current !== html && isAiWorking) {
-      // 立即滚动，无延迟
-      scrollToBottom();
-    }
-    prevHtml.current = html;
-  }, [isAiWorking, html]);
+  // ✅ 移除 useEffect 滚动逻辑，只保留 handleIframeLoad 中的单一滚动入口
+  // Report 模式的滚动逻辑统一在 handleIframeLoad 中处理
 
   const selectedElementForUI = useMemo(() => {
     if (mode !== "ui" || !isEditableModeEnabled || !hoveredElement) return null;
@@ -1197,8 +1191,55 @@ export const Preview = ({
           if (docEl) docEl.scrollTop = targetHeight;
           if (bodyEl) (bodyEl as any).scrollTop = targetHeight;
         }
+      } else if (mode === "report") {
+        // 🆕 Report 模式滚动逻辑（单一入口）
+        const isHtmlChanged = prevHtml.current !== html;
+
+        console.log('🔍 Report模式 handleIframeLoad:', {
+          isAiWorking,
+          isManualRefresh: isManualRefresh.current,
+          isHtmlChanged,
+          lastScrollTop: lastScrollTop.current
+        });
+
+        if (isAiWorking) {
+          // 场景1：AI 生成 - 滚动到底部
+          console.log('📜 Report-AI生成 - 滚动到底部');
+          scrollToBottom();
+        } else if (isManualRefresh.current) {
+          // 场景2：手动刷新 - 恢复位置
+          console.log('📜 Report-手动刷新 - 恢复到位置:', lastScrollTop.current);
+          setTimeout(() => {
+            try {
+              iframeWindow.scrollTo(0, lastScrollTop.current);
+            } catch (e) { /* ignore */ }
+            isManualRefresh.current = false;
+          }, 100);
+        } else if (isHtmlChanged && lastScrollTop.current > 0) {
+          // 场景3：编辑导致的内容变化 - 恢复位置
+          console.log('📜 Report-编辑保存 - 恢复到位置:', lastScrollTop.current);
+          setTimeout(() => {
+            try {
+              iframeWindow.scrollTo(0, lastScrollTop.current);
+            } catch (e) { /* ignore */ }
+          }, 100);
+        } else {
+          // 场景4：初始化 - 保持顶部
+          console.log('📜 Report-初始化 - 保持顶部');
+          // 不做任何操作，iframe 默认就在顶部
+        }
+
+        // 更新 prevHtml
+        prevHtml.current = html;
+
+        // 在所有处理完成后，记录当前滚动位置（供下次使用）
+        setTimeout(() => {
+          if (iframeRef?.current?.contentWindow && !isAiWorking) {
+            lastScrollTop.current = iframeRef.current.contentWindow.scrollY || 0;
+          }
+        }, 200);
       } else {
-        // UI 模式：与 PPT 模式保持一致的滚动策略
+        // UI 模式：与原逻辑保持一致
         if (isAiWorking) {
           scrollToBottom();
         } else {
@@ -1306,13 +1347,13 @@ export const Preview = ({
       } catch (err) {
         // 安静失败，避免影响其他逻辑
       }
-      
-      // 如果是手动刷新，恢复滚动位置
-      if (isManualRefresh.current) {
-        try { 
-          iframeWindow.scrollTo(0, lastScrollTop.current); 
+
+      // 如果是手动刷新（非 Report 模式，因为 Report 模式已在上面处理）
+      if (mode !== "report" && isManualRefresh.current) {
+        try {
+          iframeWindow.scrollTo(0, lastScrollTop.current);
         } catch(e) {
-          // ignore 
+          // ignore
         }
         isManualRefresh.current = false;
       }
