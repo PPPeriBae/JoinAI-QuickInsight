@@ -30,6 +30,18 @@ class Settings(BaseSettings):
     # 离线模式配置
     offline_mode: bool = False  # 禁用离线模式，使用真实AI API
     
+    # BoCha搜索配置
+    bocha_api_key: str = "sk-1e44df1508b04172a8bb161f3a9b2d3d"
+    bocha_ai_search_url: str = "https://api.bocha.cn/v1/ai-search"
+    bocha_web_search_url: str = "https://api.bocha.cn/v1/web_search"
+    bocha_search_timeout: int = 30
+
+    # 模型配置
+    # SiliconFlow API配置
+    SiliconFlow_api_url = "https://api.siliconflow.cn/v1"
+    SiliconFlow_api_key = os.getenv("SILICONFLOW_API_KEY", "sk-neqbejylufpcstngbwwzfbkbnaxrwxcsvoasevfphsfalyrp")  # 从环境变量获取API密钥
+
+    
     # 服务器配置
     host: str = "0.0.0.0"
     port: int = 8079

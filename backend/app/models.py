@@ -152,4 +152,13 @@ class GlobalStats(BaseModel):
         json_encoders = {ObjectId: str}
 
 
+class SearchSummarizeRequest(BaseModel):
+    """搜索总结请求 - 基于博查AI搜索生成深度内容"""
+    query: str = Field(..., description="搜索关键词或问题")
+    model: str = Field(default="DeepSeek-V3", description="使用的大模型")
+    temperature: float = Field(default=0.7, ge=0.0, le=2.0, description="生成温度")
+    top_k: int = Field(default=10, ge=1, le=20, description="搜索结果数量")
+    target_words: int = Field(default=2000, ge=500, le=5000, description="目标字数")
+    freshness: str = Field(default="noLimit", description="搜索时效性")
+    stream: bool = Field(default=False, description="是否流式输出")
 
