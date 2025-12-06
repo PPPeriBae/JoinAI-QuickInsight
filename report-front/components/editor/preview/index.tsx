@@ -1,6 +1,6 @@
 "use client";
 import { useUpdateEffect } from "react-use";
-import { useMemo, useState, useRef, useEffect } from "react";
+import { useMemo, useState, useRef, useEffect, useCallback } from "react";
 import classNames from "classnames";
 import { toast } from "sonner";
 import { TbReload, TbEdit, TbEye, TbPointer, TbKeyboard, TbBold, TbItalic, TbUnderline, TbPalette, TbDownload, TbSun, TbMoon } from "react-icons/tb";
@@ -447,6 +447,15 @@ const processHtmlForIframe = (html: string, baseUrl: string): string => {
 // 这个简单的HTML字符串将在服务器端和客户端首次渲染时使用，以保证一致性。
 const EMPTY_IFRAME_CONTENT = `<!DOCTYPE html><html><head></head><body></body></html>`;
 
+// Report 模式 iframe 操作接口（用于流式渲染）
+export interface ReportIframeHandle {
+  initializeReportIframe: (baseUrl?: string) => void;
+  updateIframeContent: (accumulatedContent: string) => void; // 使用累积的完整内容更新 iframe（避免不完整 HTML 片段解析问题）
+  setIframeTitle: (title: string) => void;
+  isIframeReady: () => boolean;
+  writeFullHtmlToIframe: (html: string) => void; // 写入完整 HTML（用于加载历史报告或生成完成后）
+}
+
 export const Preview = ({
   html,
   isResizing,
@@ -461,6 +470,7 @@ export const Preview = ({
   onHtmlChange,
   sessionDir,
   pptStatus,
+  onReportIframeReady,
 }: {
   html: string;
   isResizing: boolean;
@@ -475,6 +485,7 @@ export const Preview = ({
   onHtmlChange?: (newHtml: string) => void;
   sessionDir?: string | undefined;
   pptStatus?: 'idle' | 'outlining' | 'generating' | 'done';
+  onReportIframeReady?: (handle: ReportIframeHandle) => void;
 }) => {
   const [isMounted, setIsMounted] = useState(false);
   const [blobUrl, setBlobUrl] = useState<string>('');
@@ -533,6 +544,148 @@ export const Preview = ({
   const [reportTheme, setReportTheme] = useState<'dark' | 'light'>('light');
   const isManualRefresh = useRef(false);
   const prevHtml = useRef(html);
+
+  // Report 模式：iframe 是否已初始化为流式模式（使用 useRef 避免闭包问题，同步更新）
+  const isReportIframeInitializedRef = useRef(false);
+
+  // Report 模式：初始化 iframe 为流式渲染模式
+  const initializeReportIframe = useCallback((customBaseUrl?: string) => {
+    if (!iframeRef?.current) {
+      console.warn('[Report-Iframe] iframeRef 不存在');
+      return;
+    }
+
+    const iframe = iframeRef.current;
+    const doc = iframe.contentDocument;
+
+    if (!doc) {
+      console.warn('[Report-Iframe] contentDocument 不可用');
+      return;
+    }
+
+    const finalBaseUrl = customBaseUrl || baseUrl;
+    console.log('[Report-Iframe] 初始化流式渲染 iframe, baseUrl:', finalBaseUrl);
+
+    // 使用 document.write 写入骨架 HTML
+    doc.open();
+    doc.write(`<!DOCTYPE html>
+<html lang="zh-CN" class="light">
+<head>
+  <meta charset="UTF-8">
+  <title id="doc-title">报告生成中...</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <base href="${finalBaseUrl}">
+  <link rel="stylesheet" href="libs/css/report-components.css">
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"><\/script>
+</head>
+<body>
+  <div id="report-content-container"></div>
+</body>
+</html>`);
+    doc.close();
+
+    isReportIframeInitializedRef.current = true;
+    console.log('[Report-Iframe] 骨架 HTML 已写入, isReportIframeInitializedRef 设置为 true');
+  }, [baseUrl, iframeRef]);
+
+  // Report 模式：更新 iframe 内容（使用累积的完整内容，避免不完整 HTML 片段解析问题）
+  const updateIframeContent = useCallback((accumulatedContent: string) => {
+    if (!iframeRef?.current?.contentDocument) {
+      console.warn('[Report-Iframe] 无法更新内容：iframe 不可用');
+      return;
+    }
+
+    const doc = iframeRef.current.contentDocument;
+    const container = doc.getElementById('report-content-container');
+
+    console.log('[Report-Iframe] updateIframeContent 调用, container 存在:', !!container, ', 累积内容长度:', accumulatedContent.length);
+
+    if (container) {
+      // 使用 innerHTML 设置累积的完整内容（而不是 insertAdjacentHTML 追加片段）
+      // 这样可以避免不完整 HTML 片段（如 "<div "）被错误解析的问题
+      container.innerHTML = accumulatedContent;
+      console.log('[Report-Iframe] 内容已更新, container.innerHTML 长度:', container.innerHTML.length);
+
+      // 触发 lucide 图标渲染
+      const win = iframeRef.current.contentWindow as any;
+      if (win?.lucide?.createIcons) {
+        win.lucide.createIcons();
+      }
+      // 滚动到底部
+      win?.scrollTo(0, doc.body.scrollHeight);
+    } else {
+      // 如果找不到 container，尝试直接设置 body
+      console.warn('[Report-Iframe] 未找到 report-content-container, 尝试设置到 body');
+      if (doc.body) {
+        doc.body.innerHTML = accumulatedContent;
+        console.log('[Report-Iframe] 内容已设置到 body');
+      }
+    }
+  }, [iframeRef]);
+
+  // Report 模式：设置标题
+  const setIframeTitle = useCallback((title: string) => {
+    if (!iframeRef?.current?.contentDocument) return;
+
+    const doc = iframeRef.current.contentDocument;
+    const titleEl = doc.getElementById('doc-title');
+    if (titleEl) {
+      titleEl.textContent = title;
+    }
+    doc.title = title;
+  }, [iframeRef]);
+
+  // Report 模式：检查 iframe 是否已初始化（直接读取 ref，避免闭包问题）
+  const isIframeReady = useCallback(() => {
+    return isReportIframeInitializedRef.current && !!iframeRef?.current?.contentDocument;
+  }, [iframeRef]);
+
+  // Report 模式：写入完整 HTML 到 iframe（用于加载历史报告或生成完成后）
+  const writeFullHtmlToIframe = useCallback((fullHtml: string) => {
+    if (!iframeRef?.current) {
+      console.warn('[Report-Iframe] writeFullHtmlToIframe: iframeRef 不存在');
+      return;
+    }
+
+    const iframe = iframeRef.current;
+    const doc = iframe.contentDocument;
+
+    if (!doc) {
+      console.warn('[Report-Iframe] writeFullHtmlToIframe: contentDocument 不可用');
+      return;
+    }
+
+    console.log('[Report-Iframe] 写入完整 HTML, 长度:', fullHtml.length);
+
+    // 使用 document.write 写入完整 HTML
+    doc.open();
+    doc.write(fullHtml);
+    doc.close();
+
+    // 触发 lucide 图标渲染
+    const win = iframe.contentWindow as any;
+    if (win?.lucide?.createIcons) {
+      setTimeout(() => {
+        win.lucide.createIcons();
+      }, 100);
+    }
+
+    isReportIframeInitializedRef.current = true;
+    console.log('[Report-Iframe] 完整 HTML 已写入');
+  }, [iframeRef]);
+
+  // 当 mode 为 report 且组件挂载时，通知父组件 iframe 操作接口已就绪
+  useEffect(() => {
+    if (mode === 'report' && isMounted && onReportIframeReady) {
+      onReportIframeReady({
+        initializeReportIframe,
+        updateIframeContent,
+        setIframeTitle,
+        isIframeReady,
+        writeFullHtmlToIframe,
+      });
+    }
+  }, [mode, isMounted, onReportIframeReady, initializeReportIframe, updateIframeContent, setIframeTitle, isIframeReady, writeFullHtmlToIframe]);
 
   // 下载PPT
   const downloadPPT = async () => {
@@ -1529,7 +1682,11 @@ export const Preview = ({
         </html>
       `;
     }
-    // For report mode (or UI mode), show the HTML content
+    // Report 模式：完全不使用 srcDoc，所有内容通过 document.write() 直接操作 DOM
+    if (mode === 'report') {
+      return undefined;
+    }
+    // For UI mode, show the HTML content
     if (blobUrl) return undefined;
     return processHtmlForIframe(html, baseUrl);
   }, [isMounted, mode, html, blobUrl, isClient, baseUrl]);

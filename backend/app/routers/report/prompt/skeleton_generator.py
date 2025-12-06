@@ -18,11 +18,11 @@ def _get_inline_css() -> str:
 
     # CSS文件路径
     # 当前文件: backend/app/routers/report/prompt/skeleton_generator.py
-    # CSS目录:  backend/static/libs/css/
-    # 需要向上5级到 backend，再进入 static/libs/css
+    # CSS目录:  shared/public/libs/css/（统一使用 shared 目录，前后端共用）
+    # 需要向上5级到 joinai-vibe-coding 根目录，再进入 shared/public/libs/css
     current_dir = Path(__file__).resolve().parent  # .../prompt/
-    backend_dir = current_dir.parent.parent.parent.parent  # .../backend/
-    css_dir = backend_dir / "static" / "libs" / "css"
+    project_root = current_dir.parent.parent.parent.parent.parent  # .../joinai-vibe-coding/
+    css_dir = project_root / "shared" / "public" / "libs" / "css"
 
     css_content = ""
 
