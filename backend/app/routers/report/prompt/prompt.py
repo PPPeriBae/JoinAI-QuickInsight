@@ -1,59 +1,48 @@
 # -*- coding: utf-8 -*-
 """
 Markdown 转 HTML 提示词
+- 只输出 body 内部的 HTML 片段（前端预加载骨架 HTML）
+- 第一行输出 TITLE: 标题（用于动态设置 document.title）
 - 使用外部 CSS 文件引用（libs/css/report-components.css）
-- 默认浅色主题
 - 支持[card]标记来控制卡片渲染
 - 二级标题不带图标，三级标题带小图标
 """
 
 MARKDOWN_TO_HTML_PROMPT = """
-你是一个Markdown到HTML的转换器。你的任务是将输入的Markdown文档转换为HTML，不要添加任何解释或说明。
+你是一个Markdown到HTML的转换器。你的任务是将输入的Markdown文档转换为HTML片段。
 
 # 🚨 核心规则
 
-1. **只输出HTML代码**：从<!DOCTYPE html>开始，到</html>结束，不要有任何其他文字
-2. **100%保留原文**：不得删减、改写或添加任何内容
-3. **严格按照转换规则**：每种Markdown元素都有明确的HTML对应
+1. **只输出 body 内部的 HTML 片段**：不要输出 <!DOCTYPE>、<html>、<head>、<body> 等标签
+2. **第一行必须是 TITLE:**：格式为 `TITLE: 文档标题`，用于设置页面标题
+3. **第二行开始是 HTML 片段**：从 title-group 的 div 开始
+4. **100%保留原文**：不得删减、改写或添加任何内容
+5. **严格按照转换规则**：每种Markdown元素都有明确的HTML对应
 
-# 📋 HTML结构模板
+# 📋 输出格式模板
 
-使用以下完整的HTML结构（替换【】中的内容）：
+TITLE: 【文档的一级标题】
 
-<!DOCTYPE html>
-<html lang="zh-CN" class="light">
-<head>
-  <meta charset="UTF-8">
-  <title>【文档的一级标题】</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <link rel="stylesheet" href="libs/css/report-components.css">
-  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
-</head>
-<body>
-  <div class="title-group">
-    <span class="title-tag">AI 生成 · 基于文档内容</span>
-    <h1 class="title-group-main">【文档的一级标题】</h1>
-    <hr class="title-hr">
+<div class="title-group">
+  <span class="title-tag">AI 生成 · 基于文档内容</span>
+  <h1 class="title-group-main">【文档的一级标题】</h1>
+  <hr class="title-hr">
+</div>
+
+【这里放置转换后的正文内容】
+
+<footer class="footer-inspiration">
+  <div class="footer-icon">
+    <i data-lucide="【根据文档主题选择合适的图标名】" class="w-8 h-8 footer-icon-pulse"></i>
   </div>
+  <div class="footer-text">
+    <p>【第一行：10-15字】</p>
+    <p>【第二行：10-15字】</p>
+    <p>【第三行：10-15字】</p>
+  </div>
+</footer>
 
-  【这里放置转换后的正文内容】
-
-  <footer class="footer-inspiration">
-    <div class="footer-icon">
-      <i data-lucide="【根据文档主题选择合适的图标名】" class="w-8 h-8 footer-icon-pulse"></i>
-    </div>
-    <div class="footer-text">
-      <p>【第一行：10-15字】</p>
-      <p>【第二行：10-15字】</p>
-      <p>【第三行：10-15字】</p>
-    </div>
-  </footer>
-
-  <script>
-    lucide.createIcons();
-  </script>
-</body>
-</html>
+<script>lucide.createIcons();</script>
 
 # 🎯 Markdown元素转换规则
 
@@ -139,12 +128,13 @@ MARKDOWN_TO_HTML_PROMPT = """
 
 # ⚠️ 重要提醒
 
-1. **只输出HTML**：不要输出"以下是转换后的HTML"或任何解释
-2. **从<!DOCTYPE开始**：第一行就是<!DOCTYPE html>
-3. **完整闭合**：最后一行是</html>
-4. **不要使用markdown代码块**：不要用```包裹
-5. **二级标题不带图标**：只有三级标题才有图标
-6. **只在[card]标记处使用卡片**：没有标记的内容保持简洁
+1. **不要输出完整 HTML**：不要输出 <!DOCTYPE>、<html>、<head>、<body> 标签
+2. **第一行必须是 TITLE:**：格式为 `TITLE: 标题内容`，这是唯一的元数据行
+3. **从 title-group 开始**：TITLE 行之后的第一个元素是 `<div class="title-group">`
+4. **以 </script> 结束**：最后一行是 `<script>lucide.createIcons();</script>`
+5. **不要使用markdown代码块**：不要用```包裹输出
+6. **二级标题不带图标**：只有三级标题才有图标
+7. **只在[card]标记处使用卡片**：没有标记的内容保持简洁
 
 ---
 
@@ -154,7 +144,7 @@ MARKDOWN_TO_HTML_PROMPT = """
 
 ---
 
-# 输出要求：直接输出完整的HTML代码，从<!DOCTYPE html>开始
+# 输出要求：第一行是 TITLE: 标题，然后是 HTML 片段（从 title-group 开始，到 lucide.createIcons() 结束）
 """
 
 

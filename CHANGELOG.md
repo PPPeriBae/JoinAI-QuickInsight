@@ -6,7 +6,89 @@
 
 ---
 
-## [Unreleased] - 2025-12-06
+## [Unreleased] - 2025-12-07
+
+### ✨ **功能优化**
+
+#### **Report 助手 - 流式 HTML 渲染架构重构（灵光方案 v2.2）**
+- ✅ **彻底移除 Report 模式对 `srcDoc` 的依赖**
+  - **问题现象**：即使使用直接 DOM 操作，React 的 `srcDoc` 状态变化仍会导致 iframe 被重置，覆盖 `document.write()` 写入的内容
+  - **根本原因**：`srcDoc` 属性和直接 DOM 操作存在冲突，当 `srcDoc` 从有值变为 `undefined` 时，浏览器会重置 iframe
+  - **解决方案**：Report 模式完全不使用 `srcDoc`，所有内容通过 `document.write()` 直接操作 DOM
+
+- ✅ **修复 iframe 状态判断的闭包问题**
+  - **问题现象**：`isIframeReady()` 始终返回 false，导致所有 content chunk 被缓存而不是写入 iframe
+  - **根本原因**：`isReportIframeInitialized` 使用 `useState` 管理，异步更新 + 闭包捕获旧值
+  - **解决方案**：改用 `useRef` 存储初始化状态，同步更新，避免闭包问题
+  - **技术改动**：
+    - `useState(false)` → `useRef(false)`
+    - `setIsReportIframeInitialized(true)` → `isReportIframeInitializedRef.current = true`
+    - `isIframeReady()` 直接读取 `ref.current`（同步值）
+
+- ✅ **修复 CSS 资源 404 问题**
+  - **问题现象**：CSS 路径被解析为 `/report/projects/libs/css/...`，多了 `/projects/`
+  - **根本原因**：`assembleFullHtml` 生成的 HTML 没有 `<base>` 标签，浏览器用当前页面 URL 解析相对路径
+  - **解决方案**：在 `assembleFullHtml` 中添加 `<base href="${baseUrl}">` 标签
+  - **新增函数**：`getReportBaseUrl()` - 获取 Report 资源的基础 URL
+
+- ✅ **修复流式 HTML 片段解析错误问题**
+  - **问题现象**：右侧 iframe 显示内容时，HTML 标签开头部分（如 `<div `）被丢失，后续内容被当作纯文本显示
+  - **根本原因**：`insertAdjacentHTML` 处理不完整 HTML 片段时会静默忽略（如 `<div ` 缺少 `>`），后续片段被当作文本
+  - **解决方案**：改用 `innerHTML` 设置累积的完整内容，而不是 `insertAdjacentHTML` 逐个追加片段
+  - **技术改动**：
+    - `appendContentToIframe(chunk)` → `updateIframeContent(accumulatedContent)`
+    - 每次收到 chunk 时，用累积的完整内容重新设置 `innerHTML`
+    - 简化了流式处理逻辑，不再需要 `pendingChunksRef` 缓存机制
+
+- ✅ **修复 Monaco 编辑器流式生成时不自动滚动问题**
+  - **问题现象**：流式生成过程中，左侧 Monaco 编辑器一直停留在顶部，无法看到正在生成的内容
+  - **根本原因**：Report 模式的 `content` 事件处理中没有调用 `onScrollToBottom()`（PPT/UI 模式有调用）
+  - **解决方案**：在 `setHtml()` 后添加 `onScrollToBottom()` 调用，使编辑器自动滚动到底部
+
+- ✅ **修复报告正文图片不居中问题 & 统一 CSS 文件**
+  - **问题现象**：报告中的图片没有居中显示
+  - **根本原因**：存在两个 `report-components.css` 文件（`backend/static/` 和 `shared/public/`），最近的修改只改了 backend 版本，但前端实际使用的是 shared 版本
+  - **解决方案**：
+    - 统一使用 `shared/public/libs/css/` 目录，删除 `backend/static/` 目录
+    - 将图片居中样式添加到 `shared/public/libs/css/report-components.css`
+    - 将 `skeleton.css` 移动到 `shared/public/libs/css/`
+    - 修改 `skeleton_generator.py` 读取 CSS 的路径
+    - 删除 `main.py` 中无用的静态资源挂载
+
+- **修改文件**：
+  - `report-front/components/editor/preview/index.tsx` - 新增 `updateIframeContent` 方法，使用 `innerHTML` 设置累积内容
+  - `report-front/components/editor/ask-ai/index.tsx` - 使用累积内容更新 iframe，简化流式处理逻辑，添加 Monaco 自动滚动
+  - `shared/public/libs/css/report-components.css` - 添加图片居中样式
+  - `shared/public/libs/css/skeleton.css` - 从 backend 移动过来
+  - `backend/app/routers/report/prompt/skeleton_generator.py` - 修改 CSS 路径指向 shared
+  - `backend/app/main.py` - 删除无用的静态资源挂载
+  - `backend/static/` - 删除整个目录
+
+---
+
+## [Previous] - 2025-12-06
+
+### ✨ **功能优化**
+
+#### **Report 助手 - 流式 HTML 渲染优化（灵光方案 v1）**
+- ✅ 采用直接 DOM 操作方案，实现无闪烁流式渲染
+  - **问题现象**：原 postMessage 方案存在时序问题，iframe 未加载完成时消息丢失，导致显示原始 HTML 字符串
+  - **解决方案**：参考灵光 AI 的实现，使用 `contentDocument` 直接操作 iframe DOM
+  - **技术方案**：
+    - 使用 `document.write` 初始化骨架 HTML（只执行一次）
+    - 通过 `insertAdjacentHTML('beforeend', chunk)` 流式追加内容
+    - CSS 通过 `<link>` 标签预加载，浏览器自动缓存
+    - 添加 `pendingChunksRef` 缓存 iframe 未就绪时收到的 chunks
+  - **核心改动**：
+    - `preview/index.tsx`：新增 `ReportIframeHandle` 接口，暴露 `initializeReportIframe`、`appendContentToIframe`、`setIframeTitle`、`isIframeReady` 方法
+    - `editor/index.tsx`：传递 `reportIframeHandle` 给 AskAI 组件
+    - `ask-ai/index.tsx`：移除 postMessage 方式，改用直接 DOM 操作
+- **修改文件**：
+  - `report-front/components/editor/preview/index.tsx` - 添加 iframe 操作接口
+  - `report-front/components/editor/index.tsx` - 传递 reportIframeHandle
+  - `report-front/components/editor/ask-ai/index.tsx` - 使用直接 DOM 操作
+
+---
 
 ### 🐛 **Bug 修复**
 

@@ -21,6 +21,63 @@ import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
 
 import { X } from "lucide-react";
 import { TreeNode } from "@/components/editor/tree-editor"; // 引入TreeNode类型
+import { ReportIframeHandle } from "@/components/editor/preview";
+
+// 骨架 HTML 模板（已移至 preview 组件中，这里仅用于 assembleFullHtml）
+const SKELETON_HTML = `<!DOCTYPE html>
+<html lang="zh-CN" class="light">
+<head>
+  <meta charset="UTF-8">
+  <title id="doc-title">报告生成中...</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="libs/css/report-components.css">
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+</head>
+<body>
+  <script>
+    window.addEventListener('message', function(e) {
+      if (e.data && e.data.type === 'setTitle') {
+        document.getElementById('doc-title').textContent = e.data.title;
+        document.title = e.data.title;
+      } else if (e.data && e.data.type === 'appendContent') {
+        document.body.insertAdjacentHTML('beforeend', e.data.content);
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+        window.scrollTo(0, document.body.scrollHeight);
+      }
+    });
+  </script>
+</body>
+</html>`;
+
+// 获取基础URL用于iframe中的资源加载（与 preview 组件保持一致）
+function getReportBaseUrl(): string {
+  const basePath = process.env.NEXT_PUBLIC_REPORT_BASE_PATH || '/agentV2/general-agent/report';
+  if (typeof window === 'undefined') {
+    const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3012';
+    const origin = baseUrl.replace(/\/agentV2\/.*$/, '') || 'http://localhost:3012';
+    return `${origin}${basePath}/`;
+  }
+  return `${window.location.origin}${basePath}/`;
+}
+
+// 组装完整 HTML 的辅助函数（用于导出和编辑）
+function assembleFullHtml(title: string, bodyContent: string): string {
+  const baseUrl = getReportBaseUrl();
+  return `<!DOCTYPE html>
+<html lang="zh-CN" class="light">
+<head>
+  <meta charset="UTF-8">
+  <title>${title}</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <base href="${baseUrl}">
+  <link rel="stylesheet" href="libs/css/report-components.css">
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+</head>
+<body>
+${bodyContent}
+</body>
+</html>`;
+}
 
 // HTML清理函数，用于处理AI响应中的额外文本
 function cleanAIResponse(response: string): string {
@@ -168,6 +225,8 @@ export function AskAI({
   setReportSessionId: setReportSessionIdProp,
   isDownloading: isDownloadingProp,
   setIsDownloading: setIsDownloadingProp,
+  iframeRef,
+  reportIframeHandle,
 }: {
   html: string;
   setHtml: (html: string) => void;
@@ -197,6 +256,8 @@ export function AskAI({
   setReportSessionId?: (id: string | null) => void;
   isDownloading?: boolean;
   setIsDownloading?: (downloading: boolean) => void;
+  iframeRef?: React.RefObject<HTMLIFrameElement | null>;
+  reportIframeHandle?: ReportIframeHandle | null;
 }) {
   const refThink = useRef<HTMLDivElement | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
@@ -242,6 +303,9 @@ export function AskAI({
   const setIsDownloading = setIsDownloadingProp || setIsDownloadingInternal;
   
   const [reportProgress, setReportProgress] = useState({ stage: '', progress: 0 });
+
+  // ✅ Report 模式：缓存 iframe 未就绪时收到的 chunks
+  const pendingChunksRef = useRef<string[]>([]);
 
   // ✅ 两阶段报告生成状态
   const [showTaskCard, setShowTaskCard] = useState(false);
@@ -452,10 +516,11 @@ export function AskAI({
       }
 
       const decoder = new TextDecoder("utf-8");
-      let receivedHtml = "";
+      let receivedContent = "";  // 累积的 body 内容
+      let extractedTitle = "";   // 提取的标题
+      let titleExtracted = false; // 是否已提取标题
       let buffer = "";
       let hasError = false;
-      let lastRenderTime = 0;
 
       while (true) {
         const { done, value } = await reader.read();
@@ -508,58 +573,89 @@ export function AskAI({
               setReportProgress({ stage: 'summarizing', progress: 50 });
               break;
 
-            // 阶段3: 生成报告（流式 HTML）
+            // 阶段3: 生成报告（流式 HTML 片段）
             case 'generate_start':
+              // 使用直接 DOM 操作初始化 iframe（灵光方案）
+              pendingChunksRef.current = []; // 清空待处理的 chunks
+              // 同步更新 Monaco 显示骨架
+              setHtml(SKELETON_HTML);
+
+              if (reportIframeHandle) {
+                reportIframeHandle.initializeReportIframe();
+                console.log('[Report-Stream] iframe 已初始化为流式模式, isReady:', reportIframeHandle.isIframeReady());
+              } else {
+                console.warn('[Report-Stream] reportIframeHandle 不可用');
+              }
               setReportProgress({ stage: 'generating', progress: 55 });
               break;
 
             case 'content':
-              // 收到 HTML 内容片段，累加并节流更新
+              // 收到 HTML 内容片段
               if (eventData.content) {
-                receivedHtml += eventData.content;
+                receivedContent += eventData.content;
+                const iframeReady = reportIframeHandle?.isIframeReady() ?? false;
+                console.log('[Report-Stream] 收到 content chunk, iframe ready:', iframeReady, ', chunk 长度:', eventData.content.length);
 
-                // 节流更新 iframe（每 1.5 秒更新一次，避免闪烁）
-                const now = Date.now();
-                if (now - lastRenderTime > 1500) {
-                  // 补全不完整的 HTML 标签
-                  let partialDoc = receivedHtml;
-                  partialDoc = partialDoc.replace(/<\/([a-z][a-z0-9]*)\s*$/i, '</$1>');
-                  if (partialDoc.includes("<head>") && !partialDoc.includes("</head>")) {
-                    partialDoc += "\n</head>";
-                  }
-                  const scriptOpenCount = (partialDoc.match(/<script/g) || []).length;
-                  const scriptCloseCount = (partialDoc.match(/<\/script>/g) || []).length;
-                  if (scriptOpenCount > scriptCloseCount) {
-                    partialDoc += "</script>";
-                  }
-                  if (partialDoc.includes("data-lucide") && !partialDoc.includes("lucide.createIcons()")) {
-                    partialDoc += "\n<script>lucide.createIcons();</script>";
-                  }
-                  if (partialDoc.includes("<body") && !partialDoc.includes("</body>")) {
-                    partialDoc += "\n</body>";
-                  }
-                  if (!partialDoc.includes("</html>")) {
-                    partialDoc += "\n</html>";
-                  }
+                // 检查是否需要提取 TITLE 行（只在第一次包含换行时检查）
+                if (!titleExtracted && receivedContent.includes('\n')) {
+                  const firstNewlineIndex = receivedContent.indexOf('\n');
+                  const firstLine = receivedContent.substring(0, firstNewlineIndex).trim();
 
-                  setHtml(partialDoc);
-                  lastRenderTime = now;
+                  if (firstLine.startsWith('TITLE: ')) {
+                    extractedTitle = firstLine.substring(7).trim();
+                    titleExtracted = true;
+                    console.log('[Report-Stream] 提取到标题:', extractedTitle);
+
+                    // 通过直接 DOM 操作设置标题
+                    if (iframeReady) {
+                      reportIframeHandle!.setIframeTitle(extractedTitle);
+                    }
+
+                    // 从内容中移除 TITLE 行，获取剩余内容
+                    const remainingContent = receivedContent.substring(firstNewlineIndex + 1);
+                    receivedContent = remainingContent;
+
+                    // 用累积的完整内容更新 iframe（不再逐个 chunk 追加，避免不完整 HTML 片段解析问题）
+                    if (remainingContent && iframeReady) {
+                      console.log('[Report-Stream] 更新 iframe 内容（提取标题后）, 累积内容长度:', remainingContent.length);
+                      reportIframeHandle!.updateIframeContent(remainingContent);
+                    }
+                  } else {
+                    // 没有 TITLE 行，用累积内容更新 iframe
+                    if (iframeReady) {
+                      console.log('[Report-Stream] 更新 iframe 内容（无 TITLE 行）, 累积内容长度:', receivedContent.length);
+                      reportIframeHandle!.updateIframeContent(receivedContent);
+                    }
+                  }
+                } else if (titleExtracted) {
+                  // 标题已提取，用累积内容更新 iframe
+                  if (iframeReady) {
+                    console.log('[Report-Stream] 更新 iframe 内容, 累积内容长度:', receivedContent.length);
+                    reportIframeHandle!.updateIframeContent(receivedContent);
+                  }
                 }
+                // 如果还没收到换行，暂不更新 iframe，等待完整的第一行（标题行）
 
-                // 滚动到底部
-                if (receivedHtml.length > 200) {
-                  onScrollToBottom();
-                }
+                // 同步更新 Monaco（左侧编辑器）
+                setHtml(assembleFullHtml(extractedTitle || '报告生成中...', receivedContent));
+                // 滚动 Monaco 编辑器到底部，显示正在生成的内容
+                onScrollToBottom();
 
                 setReportProgress({ stage: 'generating', progress: Math.min(95, 55 + Math.random() * 35) });
               }
               break;
 
             case 'done':
-              // 确保最终内容被显示
-              if (receivedHtml) {
-                setHtml(receivedHtml);
-              }
+              // 生成完成，组装完整 HTML（用于导出和编辑）
+              const finalTitle = extractedTitle || '报告';
+              const fullHtml = assembleFullHtml(finalTitle, receivedContent);
+
+              // 写入完整 HTML 到 iframe（确保最终状态正确）
+              reportIframeHandle?.writeFullHtmlToIframe(fullHtml);
+
+              // 同步更新 Monaco（用于查看和导出）
+              setHtml(fullHtml);
+
               if (eventData.session_dir) {
                 const sessionId = eventData.session_dir.split('/').pop() || eventData.session_dir;
                 setReportSessionId(sessionId);
@@ -568,7 +664,7 @@ export function AskAI({
               setisAiWorking(false);
               if (!hasError) {
                 toast.success("报告生成完成！");
-                onSuccess(receivedHtml, query || `基于文件 "${file?.name}" 生成的报告`);
+                onSuccess(fullHtml, query || `基于文件 "${file?.name}" 生成的报告`);
               }
               break;
 
@@ -665,11 +761,13 @@ export function AskAI({
       }
 
       const decoder = new TextDecoder("utf-8");
-      let receivedHtml = "";
+      let receivedContent = "";  // 累积的 body 内容
+      let extractedTitle = "";   // 提取的标题
+      let titleExtracted = false; // 是否已提取标题
+      let skeletonLoaded = false; // 是否已加载骨架
       let buffer = "";
       let hasError = false; // ✅ 添加错误状态标志
       let errorAlreadyShown = false; // ✅ 标记错误是否已经显示过
-      let lastRenderTime = 0; // ✅ 添加时间节流，避免闪烁
 
       try {
         while (true) {
@@ -788,67 +886,76 @@ export function AskAI({
                   setisAiWorking(false);
                   // ✅ 只有没有错误时才显示成功提示
                   if (!hasError) {
+                    // 组装完整 HTML（用于导出和编辑）
+                    const finalTitle = extractedTitle || '报告';
+                    const fullHtml = assembleFullHtml(finalTitle, receivedContent);
+                    setHtml(fullHtml);
                     toast.success("报告生成完成！");
-                    onSuccess(receivedHtml, `基于文件 "${file.name}" 生成的报告`);
+                    onSuccess(fullHtml, `基于文件 "${file.name}" 生成的报告`);
                   }
                   return; // 正常完成，直接返回
                 }
-                
+
                 // 处理重试通知
                 if (data.retry) {
                   toast.info(data.message || `正在重试（第${data.attempt}次）...`);
                 }
 
-                // 处理生成阶段的流式内容（一步式流程）
+                // 处理生成阶段的流式内容
                 if (data.stage === "generating" && data.content) {
-                  receivedHtml += data.content;
-
-                  // ✅ 使用时间节流，每 1.5 秒更新一次，避免闪烁（与UI前端保持一致）
-                  const now = Date.now();
-                  if (now - lastRenderTime > 1500) {
-                    // ✅ 补全不完整的 HTML 标签，让右侧 iframe 能正常显示（与UI前端保持一致）
-                    let partialDoc = receivedHtml;
-
-                    // ✅ 修复不完整的闭合标签（如 </div 补全为 </div>）
-                    // 匹配字符串末尾的 </标签名 后面没有 > 的情况
-                    partialDoc = partialDoc.replace(/<\/([a-z][a-z0-9]*)\s*$/i, '</$1>');
-
-                    // 补全 </head>
-                    if (partialDoc.includes("<head>") && !partialDoc.includes("</head>")) {
-                      partialDoc += "\n</head>";
-                    }
-
-                    // ✅ 补全未闭合的 </script> 标签（统计开闭标签数量）
-                    const scriptOpenCount = (partialDoc.match(/<script/g) || []).length;
-                    const scriptCloseCount = (partialDoc.match(/<\/script>/g) || []).length;
-                    if (scriptOpenCount > scriptCloseCount) {
-                      partialDoc += "</script>";
-                    }
-
-                    // ✅ 如果有 Lucide 图标元素但没有初始化脚本，自动注入（让图标提前显示）
-                    const hasLucideElements = partialDoc.includes("data-lucide");
-                    const hasLucideInit = partialDoc.includes("lucide.createIcons()");
-                    if (hasLucideElements && !hasLucideInit) {
-                      partialDoc += "\n<script>lucide.createIcons();</script>";
-                    }
-
-                    // 补全 </body>
-                    if (partialDoc.includes("<body") && !partialDoc.includes("</body>")) {
-                      partialDoc += "\n</body>";
-                    }
-
-                    // 补全 </html>
-                    if (!partialDoc.includes("</html>")) {
-                      partialDoc += "\n</html>";
-                    }
-
-                    setHtml(partialDoc);
-                    lastRenderTime = now;
+                  // 首次收到内容时加载骨架 HTML
+                  if (!skeletonLoaded) {
+                    setHtml(SKELETON_HTML);
+                    skeletonLoaded = true;
                   }
 
-                  // ✅ 滚动到底部（移到节流外面，与UI前端保持一致）
-                  if (receivedHtml.length > 200) {
-                    onScrollToBottom();
+                  receivedContent += data.content;
+
+                  // 检查是否需要提取 TITLE 行
+                  if (!titleExtracted && receivedContent.includes('\n')) {
+                    const firstNewlineIndex = receivedContent.indexOf('\n');
+                    const firstLine = receivedContent.substring(0, firstNewlineIndex).trim();
+
+                    if (firstLine.startsWith('TITLE: ')) {
+                      extractedTitle = firstLine.substring(7).trim();
+                      titleExtracted = true;
+
+                      // 通过 postMessage 设置标题
+                      if (iframeRef?.current?.contentWindow) {
+                        iframeRef.current.contentWindow.postMessage({
+                          type: 'setTitle',
+                          title: extractedTitle
+                        }, '*');
+                      }
+
+                      // 从内容中移除 TITLE 行
+                      const remainingContent = receivedContent.substring(firstNewlineIndex + 1);
+                      receivedContent = remainingContent;
+
+                      // 追加剩余内容
+                      if (remainingContent && iframeRef?.current?.contentWindow) {
+                        iframeRef.current.contentWindow.postMessage({
+                          type: 'appendContent',
+                          content: remainingContent
+                        }, '*');
+                      }
+                    } else {
+                      // 没有 TITLE 行，直接追加
+                      if (iframeRef?.current?.contentWindow) {
+                        iframeRef.current.contentWindow.postMessage({
+                          type: 'appendContent',
+                          content: data.content
+                        }, '*');
+                      }
+                    }
+                  } else if (titleExtracted) {
+                    // 标题已提取，直接追加新内容
+                    if (iframeRef?.current?.contentWindow) {
+                      iframeRef.current.contentWindow.postMessage({
+                        type: 'appendContent',
+                        content: data.content
+                      }, '*');
+                    }
                   }
 
                   setReportProgress({ stage: 'generating', progress: 50 });
@@ -865,7 +972,7 @@ export function AskAI({
           }
         }
 
-        // ✅ flush buffer：流结束时处理 buffer 中可能残留的数据（参考 UI 助手实现）
+        // ✅ flush buffer：流结束时处理 buffer 中可能残留的数据
         if (buffer.length > 0) {
           const remainingMessage = buffer.trim();
           if (remainingMessage.startsWith("data: ")) {
@@ -873,7 +980,13 @@ export function AskAI({
               const data = JSON.parse(remainingMessage.substring(6));
               // 处理残留的生成内容
               if (data.stage === "generating" && data.content) {
-                receivedHtml += data.content;
+                receivedContent += data.content;
+                if (iframeRef?.current?.contentWindow) {
+                  iframeRef.current.contentWindow.postMessage({
+                    type: 'appendContent',
+                    content: data.content
+                  }, '*');
+                }
               }
               // 处理残留的完成标记
               if (data.done && !hasError) {
@@ -884,7 +997,11 @@ export function AskAI({
                 }
                 setisAiWorking(false);
                 toast.success("报告生成完成！");
-                onSuccess(receivedHtml, `基于文件 "${file.name}" 生成的报告`);
+                // 组装完整 HTML（用于导出和编辑）
+                const finalTitle = extractedTitle || '报告';
+                const fullHtml = assembleFullHtml(finalTitle, receivedContent);
+                setHtml(fullHtml);
+                onSuccess(fullHtml, `基于文件 "${file.name}" 生成的报告`);
               }
             } catch (e) {
               // 忽略最后的解析错误
@@ -895,13 +1012,15 @@ export function AskAI({
         }
 
         // 如果流正常结束但没有 done 标记，可能是异常结束
-        if (!hasError && !receivedHtml) {
+        if (!hasError && !receivedContent) {
           throw new Error("流式响应异常结束，未收到完整数据");
         }
 
-        // ✅ 流结束后，确保最终内容被显示（节流可能跳过最后一次更新）
-        if (receivedHtml) {
-          setHtml(receivedHtml);
+        // ✅ 流结束后，组装完整 HTML（用于导出和编辑）
+        if (receivedContent) {
+          const finalTitle = extractedTitle || '报告';
+          const fullHtml = assembleFullHtml(finalTitle, receivedContent);
+          setHtml(fullHtml);
         }
       } catch (streamError: any) {
         // 流式处理中的错误，确保资源清理

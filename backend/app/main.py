@@ -97,7 +97,7 @@ async def health_check():
 
 # 导入路由
 from app.routers import projects, ai, admin, stats, ppt, logs, report_router as report
-from app.routers import report_router_v2 as report_v2
+from app.routers.report_router_v2 import router as report_v2_router
 
 # 注册路由
 # 修改后
@@ -107,7 +107,7 @@ app.include_router(admin.router, prefix="/agentV2/general-agent/vibe-coding/back
 app.include_router(stats.router, prefix="/agentV2/general-agent/vibe-coding/backend/api/stats", tags=["统计"])
 app.include_router(ppt.router, prefix="/agentV2/general-agent/vibe-coding/backend/api/ppt", tags=["PPT生成"])
 app.include_router(report.router, prefix="/agentV2/general-agent/vibe-coding/backend/api/report", tags=["报告生成"])
-app.include_router(report_v2.router, prefix="/agentV2/general-agent/vibe-coding/backend/api/report", tags=["报告生成V2"])
+app.include_router(report_v2_router, prefix="/agentV2/general-agent/vibe-coding/backend/api/report", tags=["报告生成V2"])
 app.include_router(logs.router, prefix="/agentV2/general-agent/vibe-coding/backend/api/logs", tags=["日志"])
 
 # 确保output目录存在
@@ -118,21 +118,6 @@ app.mount(
     StaticFiles(directory="/app/output"),
     name="ppt_files"
 )
-
-# 挂载静态资源（CSS/JS库），用于Report组件样式
-# 路径：backend/static/libs/css/report-components.css, skeleton.css
-# 注意：由于 Docker 只挂载 backend 目录，CSS 文件需要放在 backend/static 下
-from pathlib import Path
-static_libs_dir = Path(__file__).resolve().parent.parent / "static" / "libs"
-if static_libs_dir.exists():
-    app.mount(
-        "/agentV2/general-agent/vibe-coding/backend/libs",
-        StaticFiles(directory=str(static_libs_dir)),
-        name="static_libs"
-    )
-    logging.getLogger(__name__).info(f"已挂载静态资源目录: {static_libs_dir}")
-else:
-    logging.getLogger(__name__).warning(f"静态资源目录不存在: {static_libs_dir}")
 
 if __name__ == "__main__":
     import uvicorn

@@ -19,7 +19,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Header } from "@/components/editor/header";
 import { defaultHTML } from "@/lib/consts";
 import { useEditor } from "@/hooks/useEditor";
-import { Preview } from "@/components/editor/preview";
+import { Preview, ReportIframeHandle } from "@/components/editor/preview";
 import { AskAI } from "@/components/editor/ask-ai";
 import { Project, HtmlHistory } from "@/types";
 import { isTheSameHtml } from "@/lib/compare-html-diff";
@@ -62,6 +62,9 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
   const [uploadedReportFile, setUploadedReportFile] = useState<File | null>(null);
   const [reportSessionId, setReportSessionId] = useState<string | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
+
+  // ✅ Report 模式：iframe 操作接口（用于流式渲染，灵光方案）
+  const [reportIframeHandle, setReportIframeHandle] = useState<ReportIframeHandle | null>(null);
 
   // ✅ 重置报告相关状态的函数，供AskAI组件调用（用于删除文件时重置）
   const resetReportState = useCallback(() => {
@@ -363,6 +366,8 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
                   setReportSessionId={setReportSessionId}
                   isDownloading={isDownloading}
                   setIsDownloading={setIsDownloading}
+                  iframeRef={iframeRef}
+                  reportIframeHandle={reportIframeHandle}
                 />
             </div>
             <div
@@ -392,6 +397,7 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
             const bodyContent = doc.body.innerHTML;
             setHtml(bodyContent);
           }}
+          onReportIframeReady={setReportIframeHandle}
         />
       </main>
     </section>
