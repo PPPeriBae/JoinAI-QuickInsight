@@ -313,13 +313,81 @@ html.light .footer-icon-pulse {
 .w-8 { width: 2rem; }
 .h-8 { height: 2rem; }
 
-/* ===== 强制修复：报告正文图片居中 ===== */
+/* ===== 报告正文图片自适应容器 ===== */
+/* 默认图片样式（未被容器包裹时） */
 body img {
   display: block !important;
-  max-width: 720px !important;
+  max-width: min(720px, 100%) !important;
   width: auto !important;
   height: auto !important;
   margin: 28px auto !important;
   border-radius: 10px;
   object-fit: contain;
+}
+
+/* ===== 图片容器（支持宽图/长图点击放大） ===== */
+.image-container {
+  position: relative;
+  display: block;
+  max-width: min(720px, 100%);
+  margin: 28px auto;
+  border-radius: 10px;
+  overflow: hidden;
+  cursor: zoom-in;
+  transition: max-width 0.3s ease;
+}
+
+/* 容器内的图片 */
+.image-container img {
+  display: block !important;
+  width: 100% !important;
+  max-width: none !important;
+  max-height: 400px;
+  height: auto !important;
+  margin: 0 !important;
+  border-radius: 10px;
+  object-fit: contain;
+  transition: max-height 0.3s ease;
+}
+
+/* 放大图标 */
+.image-container::after {
+  content: '';
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 36px;
+  height: 36px;
+  background-color: rgba(0, 0, 0, 0.6);
+  border-radius: 50%;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='15 3 21 3 21 9'%3E%3C/polyline%3E%3Cpolyline points='9 21 3 21 3 15'%3E%3C/polyline%3E%3Cline x1='21' y1='3' x2='14' y2='10'%3E%3C/line%3E%3Cline x1='3' y1='21' x2='10' y2='14'%3E%3C/line%3E%3C/svg%3E");
+  background-size: 20px;
+  background-repeat: no-repeat;
+  background-position: center;
+  opacity: 0.8;
+  transition: opacity 0.2s ease;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.image-container:hover::after {
+  opacity: 1;
+}
+
+/* 展开状态 */
+.image-container.expanded {
+  max-width: 100%;
+  overflow: auto;
+  cursor: zoom-out;
+}
+
+.image-container.expanded img {
+  max-height: none;
+  width: auto !important;
+  max-width: none;
+}
+
+/* 展开后显示缩小图标 */
+.image-container.expanded::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='4 14 10 14 10 20'%3E%3C/polyline%3E%3Cpolyline points='20 10 14 10 14 4'%3E%3C/polyline%3E%3Cline x1='14' y1='10' x2='21' y2='3'%3E%3C/line%3E%3Cline x1='3' y1='21' x2='10' y2='14'%3E%3C/line%3E%3C/svg%3E");
 }

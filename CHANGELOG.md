@@ -55,10 +55,20 @@
     - 修改 `skeleton_generator.py` 读取 CSS 的路径
     - 删除 `main.py` 中无用的静态资源挂载
 
+- ✅ **图片自适应容器 & 点击放大功能**
+  - **问题现象**：宽图/长图在手机端显示不完整或占据太多空间
+  - **解决方案**：
+    - 宽图：默认 `max-width: min(720px, 100%)` 自适应屏幕宽度
+    - 长图：默认 `max-height: 400px` 等比缩放显示
+    - 被压缩的图片自动包裹在 `.image-container` 容器中
+    - 右上角显示放大图标，点击可展开查看原图
+    - 再次点击收回到缩放状态
+    - 支持流式渲染场景（MutationObserver 监听动态添加的图片）
+
 - **修改文件**：
   - `report-front/components/editor/preview/index.tsx` - 新增 `updateIframeContent` 方法，使用 `innerHTML` 设置累积内容
-  - `report-front/components/editor/ask-ai/index.tsx` - 使用累积内容更新 iframe，简化流式处理逻辑，添加 Monaco 自动滚动
-  - `shared/public/libs/css/report-components.css` - 添加图片居中样式
+  - `report-front/components/editor/ask-ai/index.tsx` - 使用累积内容更新 iframe，简化流式处理逻辑，添加 Monaco 自动滚动，添加图片自适应脚本
+  - `shared/public/libs/css/report-components.css` - 添加图片居中样式、图片容器样式、放大/缩小图标
   - `shared/public/libs/css/skeleton.css` - 从 backend 移动过来
   - `backend/app/routers/report/prompt/skeleton_generator.py` - 修改 CSS 路径指向 shared
   - `backend/app/main.py` - 删除无用的静态资源挂载

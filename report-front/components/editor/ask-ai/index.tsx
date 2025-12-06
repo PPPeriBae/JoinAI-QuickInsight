@@ -63,6 +63,72 @@ function getReportBaseUrl(): string {
 // 组装完整 HTML 的辅助函数（用于导出和编辑）
 function assembleFullHtml(title: string, bodyContent: string): string {
   const baseUrl = getReportBaseUrl();
+  // 图片自适应脚本：检测被压缩的图片，包裹容器，添加点击放大功能
+  const imageScript = `
+<script>
+(function() {
+  // 等待 DOM 和图片加载完成
+  function initImageContainers() {
+    document.querySelectorAll('body img').forEach(function(img) {
+      // 跳过已处理的图片
+      if (img.parentElement && img.parentElement.classList.contains('image-container')) return;
+
+      // 图片加载完成后检测是否需要放大功能
+      function checkAndWrap() {
+        // 判断图片是否被压缩（原始尺寸 > 显示尺寸）
+        var isCompressed = img.naturalWidth > img.clientWidth + 10 || img.naturalHeight > img.clientHeight + 10;
+        // 或者是长图（高度 > 500px 或 高宽比 > 1.5）
+        var isLongImage = img.naturalHeight > 500 || (img.naturalHeight / img.naturalWidth) > 1.5;
+
+        if (isCompressed || isLongImage) {
+          // 创建容器
+          var container = document.createElement('div');
+          container.className = 'image-container';
+          img.parentNode.insertBefore(container, img);
+          container.appendChild(img);
+
+          // 点击切换展开/收起
+          container.addEventListener('click', function() {
+            this.classList.toggle('expanded');
+          });
+        }
+      }
+
+      // 如果图片已加载，直接检测；否则等待加载
+      if (img.complete && img.naturalWidth > 0) {
+        checkAndWrap();
+      } else {
+        img.addEventListener('load', checkAndWrap);
+      }
+    });
+  }
+
+  // DOM 加载完成后初始化
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initImageContainers);
+  } else {
+    initImageContainers();
+  }
+
+  // 监听动态添加的图片（流式渲染场景）
+  var observer = new MutationObserver(function(mutations) {
+    mutations.forEach(function(mutation) {
+      mutation.addedNodes.forEach(function(node) {
+        if (node.nodeName === 'IMG') {
+          setTimeout(initImageContainers, 100);
+        } else if (node.querySelectorAll) {
+          var imgs = node.querySelectorAll('img');
+          if (imgs.length > 0) {
+            setTimeout(initImageContainers, 100);
+          }
+        }
+      });
+    });
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+})();
+</script>`;
+
   return `<!DOCTYPE html>
 <html lang="zh-CN" class="light">
 <head>
@@ -75,6 +141,7 @@ function assembleFullHtml(title: string, bodyContent: string): string {
 </head>
 <body>
 ${bodyContent}
+${imageScript}
 </body>
 </html>`;
 }
