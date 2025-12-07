@@ -7,7 +7,9 @@ import logger from './logger';
 
 // API基础URL - 支持前后端分离部署
 // 优先使用环境变量，如果未设置则使用默认的相对路径
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || '/agentV2/general-agent/vibe-coding/backend';
+// 开发环境：在 .env.local 中设置 NEXT_PUBLIC_API_URL=http://localhost:8079/agentV2/general-agent/vibe-coding/backend
+// 生产环境：使用默认的相对路径，由 Nginx 代理
+export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || '/agentV2/general-agent/vibe-coding/backend';
 
 // 前端basePath - 用于前端内部路由和资源
 const FRONTEND_BASE_PATH = process.env.NEXT_PUBLIC_REPORT_BASE_PATH || '/agentV2/general-agent/report';

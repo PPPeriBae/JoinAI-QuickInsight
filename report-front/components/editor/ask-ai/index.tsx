@@ -19,6 +19,7 @@ import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
 
 import { X } from "lucide-react";
 import { ReportIframeHandle } from "@/components/editor/preview";
+import { API_BASE_URL } from "@/lib/api-client";
 
 // 骨架 HTML 模板（仅用于 Monaco 编辑器显示，实际 iframe 渲染在 preview 组件中）
 const SKELETON_HTML = `<!DOCTYPE html>
@@ -336,11 +337,6 @@ export function AskAI({
     toast.info('正在准备下载，请稍候...');
 
     try {
-      const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 
-        (typeof window !== 'undefined' && window.location.hostname === 'localhost' 
-          ? 'http://localhost:8079/agentV2/general-agent/vibe-coding/backend'
-          : '/agentV2/general-agent/vibe-coding/backend');
-      
       const response = await fetch(
         `${API_BASE_URL}/api/report/download/${reportSessionId}`
       );
@@ -410,11 +406,6 @@ export function AskAI({
       if (file) {
         formData.append("file", file);
       }
-
-      const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ||
-        (typeof window !== 'undefined' && window.location.hostname === 'localhost'
-          ? 'http://localhost:8079/agentV2/general-agent/vibe-coding/backend'
-          : '/agentV2/general-agent/vibe-coding/backend');
 
       const response = await fetch(
         `${API_BASE_URL}/api/report/generate_v2`,
@@ -636,11 +627,6 @@ export function AskAI({
         formData.append("prompt", prompt);
       }
 
-      // 使用环境变量构建 API URL，开发环境使用完整 URL，生产环境使用相对路径
-      const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 
-        (typeof window !== 'undefined' && window.location.hostname === 'localhost' 
-          ? 'http://localhost:8079/agentV2/general-agent/vibe-coding/backend'
-          : '/agentV2/general-agent/vibe-coding/backend');
       const response = await fetch(
         `${API_BASE_URL}/api/report/upload_and_generate`,
         {

@@ -8,6 +8,21 @@
 
 ## [Unreleased] - 2025-12-07
 
+### 🔧 **API配置优化**
+
+#### **Report 前端 - 统一API路径配置**
+- ✅ **修改 `lib/api-client.ts`**
+  - 导出 `API_BASE_URL` 常量，供其他模块使用
+  - 添加注释说明开发/生产环境配置方式
+
+- ✅ **优化 `ask-ai/index.tsx`**（从1276行减少到1261行）
+  - 删除3处重复的 API_BASE_URL 定义（原有 localhost:8079 硬编码）
+  - 统一从 `@/lib/api-client` 导入 `API_BASE_URL`
+  - 开发环境：通过 `.env.local` 设置 `NEXT_PUBLIC_API_URL`
+  - 生产环境：使用相对路径 `/agentV2/general-agent/vibe-coding/backend`，由 Nginx 代理
+
+---
+
 ### 🧹 **代码清理与架构优化**
 
 #### **Report 前端 - 彻底清理 PPT 相关死代码**
