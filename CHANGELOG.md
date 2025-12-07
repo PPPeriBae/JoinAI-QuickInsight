@@ -8,6 +8,56 @@
 
 ## [Unreleased] - 2025-12-07
 
+### 🧹 **代码清理与架构优化**
+
+#### **Report 前端 - 彻底清理 PPT 相关死代码**
+- ✅ **清理 `ask-ai/index.tsx`**（从约1600行减少到1276行）
+  - 删除 SKELETON_HTML 中的 postMessage 脚本（不再需要）
+  - 删除所有调试用 console.log（`[HTML-CLEAN]`、`[OUTLINE-PARSE]`、`[Report-Stream]` 系列）
+  - 删除 PPT 相关的 import、props、state、函数
+  - 简化为纯 Report 模式
+
+- ✅ **清理 `preview/index.tsx`**（从约1890行减少到504行）
+  - 删除 PPT 相关的 CSS_CONTENT（约330行）
+  - 删除 PPT 相关的 props（`mode`、`sessionDir`、`pptStatus`）
+  - 删除 PPT 编辑模式的事件处理和内容保存逻辑
+  - 删除未使用的工具函数（`obfuscateCSS`、`obfuscateHTML`、`processHtmlForIframe`、`handleRefreshIframe`）
+  - 删除所有调试用 console.log（`[Report-Iframe]` 系列）
+  - 简化 `finalSrcDoc` 和 `handleIframeLoad` 为 Report 专用
+
+- ✅ **清理 `history/index.tsx`**
+  - 删除 PPT 相关的 props 和恢复逻辑
+  - 简化组件接口
+
+- ✅ **清理 `index.tsx`（主编辑器组件）**
+  - 删除传递给 Preview 的 PPT 相关 props（`isEditableModeEnabled`、`onClickElement`、`mode`、`onHtmlChange`）
+  - 删除传递给 AskAI 的 PPT 相关 props（`mode`、`setOutline`、`setSessionDir`、`setPptStatus`、`sessionDir`、`currentOutline`、`triggerPPTGeneration`、`setUserEditedOutline`）
+  - 删除 `mode` 变化时的 `useUpdateEffect`（因为 mode 始终是 "report"）
+  - 简化 `resetLayout` 函数（删除 PPT 模式的特殊布局逻辑）
+
+- ✅ **总计清理约 1700 行死代码**，代码更简洁、可维护性更高
+
+#### **Report 助手 - 清理死代码和修复CDN依赖**
+- ✅ **删除9个废弃文件**（共约1500行死代码）
+  - `report_router_twostep.py` - 废弃的两步式路由
+  - `report/prompt_utils_twostep.py` - 废弃的两步式工具
+  - `report/prompt/skeleton_generator.py` - 废弃的骨架生成器
+  - `report/prompt/outline_prompt.py` - 废弃的大纲提示词
+  - `report/prompt/content_filler_prompt.py` - 废弃的内容填充提示词
+  - `report/prompt/prompt_twostep.py` - 废弃的两步式提示词
+  - `report/prompt/prompt_浅色.py` - 废弃的浅色主题提示词
+  - `report/prompt/prompt.backup.py` - 备份文件
+  - `report/prompt/css_components.css` - 废弃的CSS（已迁移到shared）
+
+- ✅ **修复CDN依赖问题，支持离线模式**
+  - **问题现象**：报告中引用外部CDN `https://unpkg.com/lucide@latest`，离线环境无法加载图标
+  - **解决方案**：将3处CDN引用改为本地路径 `libs/js/lucide.min.js`
+  - **修改文件**：
+    - `report-front/components/editor/ask-ai/index.tsx` (第34、140行)
+    - `report-front/components/editor/preview/index.tsx` (第579行)
+
+---
+
 ### ✨ **功能优化**
 
 #### **Report 助手 - 流式 HTML 渲染架构重构（灵光方案 v2.2）**

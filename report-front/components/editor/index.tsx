@@ -133,18 +133,11 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
     if (window.innerWidth >= 1024) {
       const resizerWidth = resizer.current?.offsetWidth ?? 8;
       const availableWidth = window.innerWidth - resizerWidth;
-      
-      let initialEditorWidth: number;
-      let initialPreviewWidth: number;
-      
-      if (mode === "ppt") {
-        initialEditorWidth = availableWidth * 0.35;
-        initialPreviewWidth = availableWidth - initialEditorWidth;
-      } else {
-        initialEditorWidth = availableWidth / 3;
-        initialPreviewWidth = availableWidth - initialEditorWidth;
-      }
-      
+
+      // Report 模式：编辑器占1/3，预览占2/3
+      const initialEditorWidth = availableWidth / 3;
+      const initialPreviewWidth = availableWidth - initialEditorWidth;
+
       editor.current.style.width = `${initialEditorWidth}px`;
       preview.current.style.width = `${initialPreviewWidth}px`;
     } else {
@@ -254,15 +247,9 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
     }
   }, [currentTab]);
 
-  useUpdateEffect(() => {
-    resetLayout();
-  }, [mode]);
-
   const handleEditorValidation = (markers: editor.IMarker[]) => {
     console.log("Editor validation markers:", markers);
   };
-
-  // Report mode doesn't need PPT-related useUpdateEffect hooks
 
   return (
     <section className="h-[100dvh] bg-background flex flex-col">
@@ -351,14 +338,6 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
                     }
                   }}
                   htmlHistory={htmlHistory}
-                  mode={mode}
-                  setOutline={() => {}}
-                  setSessionDir={() => {}}
-                  setPptStatus={() => {}}
-                  sessionDir={undefined}
-                  currentOutline={[]}
-                  triggerPPTGeneration={false}
-                  setUserEditedOutline={() => {}}
                   onResetReportState={resetReportState}
                   uploadedReportFile={uploadedReportFile}
                   setUploadedReportFile={setUploadedReportFile}
@@ -383,20 +362,7 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
           ref={preview}
           device={device}
           currentTab={currentTab}
-          isEditableModeEnabled={isEditableModeEnabled}
           iframeRef={iframeRef}
-          onClickElement={(element: HTMLElement) => {
-            setIsEditableModeEnabled(false);
-            setSelectedElement(element);
-            setCurrentTab("chat");
-          }}
-          mode={mode}
-          onHtmlChange={(newHtml: string) => {
-            const parser = new DOMParser();
-            const doc = parser.parseFromString(newHtml, 'text/html');
-            const bodyContent = doc.body.innerHTML;
-            setHtml(bodyContent);
-          }}
           onReportIframeReady={setReportIframeHandle}
         />
       </main>

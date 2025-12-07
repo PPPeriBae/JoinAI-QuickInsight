@@ -12,40 +12,26 @@ import { Button } from "@/components/ui/button";
 import { MODELS } from "@/lib/providers";
 import { HtmlHistory, Model } from "@/types";
 import { Settings } from "@/components/editor/ask-ai/settings";
-import { PartialOutline, normalizePartialOutline } from "@/lib/progressive-parser";
-
 import { ReImagine } from "@/components/editor/ask-ai/re-imagine";
 import Loading from "@/components/loading";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
 
 import { X } from "lucide-react";
-import { TreeNode } from "@/components/editor/tree-editor"; // 引入TreeNode类型
 import { ReportIframeHandle } from "@/components/editor/preview";
 
-// 骨架 HTML 模板（已移至 preview 组件中，这里仅用于 assembleFullHtml）
+// 骨架 HTML 模板（仅用于 Monaco 编辑器显示，实际 iframe 渲染在 preview 组件中）
 const SKELETON_HTML = `<!DOCTYPE html>
 <html lang="zh-CN" class="light">
 <head>
   <meta charset="UTF-8">
-  <title id="doc-title">报告生成中...</title>
+  <title>报告生成中...</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="stylesheet" href="libs/css/report-components.css">
-  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <script src="libs/js/lucide.min.js"></script>
 </head>
 <body>
-  <script>
-    window.addEventListener('message', function(e) {
-      if (e.data && e.data.type === 'setTitle') {
-        document.getElementById('doc-title').textContent = e.data.title;
-        document.title = e.data.title;
-      } else if (e.data && e.data.type === 'appendContent') {
-        document.body.insertAdjacentHTML('beforeend', e.data.content);
-        if (typeof lucide !== 'undefined') lucide.createIcons();
-        window.scrollTo(0, document.body.scrollHeight);
-      }
-    });
-  </script>
+  <p style="text-align:center;color:#888;padding:40px;">正在生成报告，请稍候...</p>
 </body>
 </html>`;
 
@@ -137,7 +123,7 @@ function assembleFullHtml(title: string, bodyContent: string): string {
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <base href="${baseUrl}">
   <link rel="stylesheet" href="libs/css/report-components.css">
-  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <script src="libs/js/lucide.min.js"></script>
 </head>
 <body>
 ${bodyContent}
@@ -148,20 +134,15 @@ ${imageScript}
 
 // HTML清理函数，用于处理AI响应中的额外文本
 function cleanAIResponse(response: string): string {
-  const originalLength = response.length;
-  console.log("[HTML-CLEAN] 开始清理，原始内容前100字符:", response.substring(0, 100));
-
   // 1. 尝试提取完整的HTML文档（最严格的匹配）
   const htmlMatch = response.match(/<!DOCTYPE html>[\s\S]*?<\/html>/);
   if (htmlMatch) {
-    console.log("[HTML-CLEAN] ✅ 提取完整HTML文档，原长度:", originalLength, "清理后:", htmlMatch[0].length);
     return htmlMatch[0];
   }
 
   // 2. 尝试提取HTML代码块
   const codeBlockMatch = response.match(/```html\s*([\s\S]*?)\s*```/);
   if (codeBlockMatch) {
-    console.log("[HTML-CLEAN] ✅ 提取HTML代码块，原长度:", originalLength, "清理后:", codeBlockMatch[1].trim().length);
     return codeBlockMatch[1].trim();
   }
 
@@ -171,7 +152,6 @@ function cleanAIResponse(response: string): string {
     const htmlPart = response.substring(htmlStartIndex);
     const htmlEndMatch = htmlPart.match(/<!DOCTYPE html>[\s\S]*?<\/html>/);
     if (htmlEndMatch) {
-      console.log("[HTML-CLEAN] ✅ 找到HTML开始位置并提取，原长度:", originalLength, "清理后:", htmlEndMatch[0].length);
       return htmlEndMatch[0];
     }
   }
@@ -186,71 +166,11 @@ function cleanAIResponse(response: string): string {
 
   // 5. 如果清理后的内容以<!DOCTYPE开始，说明是有效的HTML
   if (cleaned.startsWith('<!DOCTYPE') || cleaned.startsWith('<html')) {
-    console.log("[HTML-CLEAN] ✅ 手动清理成功，原长度:", originalLength, "清理后:", cleaned.length);
     return cleaned;
   }
 
   // 6. 最后的fallback，返回原始响应
-  console.log("[HTML-CLEAN] ❌ 无法清理，返回原始响应，长度:", originalLength);
   return response;
-}
-
-/**
- * 从可能包含额外文本的AI响应中提取并解析JSON对象。
- * @param responseText - AI返回的原始字符串
- * @returns 解析后的JSON对象，如果失败则返回null
- */
-function cleanAndParseOutline(responseText: string): any | null {
-  console.log("[OUTLINE-PARSE] 接收到原始大纲内容:", responseText);
-  
-  // 1. 尝试直接解析
-  try {
-    return JSON.parse(responseText);
-  } catch (e) {
-    console.log("[OUTLINE-PARSE] 直接解析失败，尝试清洗...");
-  }
-
-  // 2. 从Markdown代码块(```json)中提取
-  const jsonMatch = responseText.match(/```json\s*([\s\S]*?)\s*```/);
-  if (jsonMatch && jsonMatch[1]) {
-    try {
-      console.log("[OUTLINE-PARSE] ✅ 从json代码块中提取成功");
-      return JSON.parse(jsonMatch[1]);
-    } catch (e) {
-      console.warn("[OUTLINE-PARSE] 从代码块提取后解析JSON失败:", e);
-    }
-  }
-
-  // 3. 查找第一个 '{' 并通过括号平衡匹配来提取最外层的JSON对象
-  const firstBrace = responseText.indexOf('{');
-  if (firstBrace !== -1) {
-    let openBraces = 0;
-    let matchingLastBrace = -1;
-    for (let i = firstBrace; i < responseText.length; i++) {
-        if (responseText[i] === '{') {
-            openBraces++;
-        } else if (responseText[i] === '}') {
-            openBraces--;
-        }
-        if (openBraces === 0) {
-            matchingLastBrace = i;
-            break;
-        }
-    }
-
-    if (matchingLastBrace !== -1) {
-        const potentialJson = responseText.substring(firstBrace, matchingLastBrace + 1);
-        try {
-            console.log("[OUTLINE-PARSE] ✅ 通过括号平衡匹配提取成功");
-            return JSON.parse(potentialJson);
-        } catch (e) {
-            console.error("[OUTLINE-PARSE] 括号平衡匹配后解析失败", e);
-        }
-    }
-  }
-  
-  console.error("[OUTLINE-PARSE] ❌ 所有解析尝试均失败");
-  return null;
 }
 
 import { TooltipContent } from "@radix-ui/react-tooltip";
@@ -259,8 +179,6 @@ import { FollowUpTooltip } from "./follow-up-tooltip";
 import { isTheSameHtml } from "@/lib/compare-html-diff";
 import { History } from "@/components/editor/history";
 import { FileUpload } from "@/components/editor/ask-ai/file-upload";
-import { parseOutlineToTree, treeToOutlineJSON } from "@/lib/outline-parser";
-import { createPPTApiClient } from "@/lib/ppt-api";
 import { TaskCard, TaskItem, SSEEventType, SSEPayload, DEFAULT_TASKS, updateTasksByEvent, ReportOutline } from "@/components/task-card";
 
 export function AskAI({
@@ -276,14 +194,6 @@ export function AskAI({
   onNewPrompt,
   onSuccess,
   htmlHistory = [],
-  mode = "ui",
-  setOutline,
-  setSessionDir,
-  setPptStatus,
-  sessionDir,
-  currentOutline = [],
-  triggerPPTGeneration = false,
-  setUserEditedOutline,
   resetRef,
   onResetReportState,
   uploadedReportFile: uploadedReportFileProp,
@@ -307,14 +217,6 @@ export function AskAI({
   setIsEditableModeEnabled: React.Dispatch<React.SetStateAction<boolean>>;
   selectedElement?: HTMLElement | null;
   setSelectedElement: React.Dispatch<React.SetStateAction<HTMLElement | null>>;
-  mode?: "ui" | "ppt" | "report";
-  setOutline: (outline: TreeNode[]) => void;
-  setSessionDir: (dir: string | undefined) => void;
-  setPptStatus: (status: 'idle' | 'outlining' | 'generating' | 'done') => void;
-  sessionDir: string | undefined;
-  currentOutline?: TreeNode[];
-  triggerPPTGeneration?: boolean;
-  setUserEditedOutline?: (outline: TreeNode[]) => void;
   resetRef?: React.RefObject<() => void>;
   onResetReportState?: () => void;
   uploadedReportFile?: File | null;
@@ -343,19 +245,6 @@ export function AskAI({
   const [controller, setController] = useState<AbortController | null>(null);
   const [isFollowUp, setIsFollowUp] = useState(false);
   const [uploadedFileContent, setUploadedFileContent] = useState<string>("");
-  
-  // PPT文件上传相关状态
-  const [uploadedFile, setUploadedFile] = useState<File | null>(null);
-  const [isGeneratingPPT, setIsGeneratingPPT] = useState(false);
-  const [pptProgress, setPptProgress] = useState({ stage: '', progress: 0 });
-  
-  // 新的PPT生成流程状态
-  const [pptStage, setPptStage] = useState<'upload' | 'outline' | 'editing' | 'generating' | 'preview'>('upload');
-  const [outlineData, setOutlineData] = useState<TreeNode[]>([]);
-  const [rawOutlineText, setRawOutlineText] = useState<string>('');
-  const [originalOutlineJSON, setOriginalOutlineJSON] = useState<any>(null); // 保存原始大纲JSON数据
-  const [currentSession, setCurrentSession] = useState<{sessionDir: string; prompt: string} | null>(null);
-  const [pptHtml, setPptHtml] = useState<string>('');
 
   // 报告生成相关状态 - 使用props传入的状态（如果提供），否则使用内部状态
   const [uploadedReportFileInternal, setUploadedReportFileInternal] = useState<File | null>(null);
@@ -388,24 +277,15 @@ export function AskAI({
     setIsThinking(true);
     setIsFollowUp(false);
     setUploadedFileContent('');
-    setUploadedFile(null);
-    setPptStage('upload');
-    setOutlineData([]);
-    setRawOutlineText('');
-    setOriginalOutlineJSON(null);
-    setCurrentSession(null);
-    setPptHtml('');
-    // ✅ 报告生成相关状态重置
+    // 报告生成相关状态重置
     setUploadedReportFile(null);
     setReportSessionId(null);
     setReportProgress({ stage: '', progress: 0 });
-    // ✅ 两阶段报告状态重置
+    // 两阶段报告状态重置
     setShowTaskCard(false);
     setReportTasks([...DEFAULT_TASKS]);
     setReportOutline(null);
-    setIsGeneratingPPT(false);
-    setPptProgress({ stage: '', progress: 0 });
-    setIsDownloading(false); // ✅ 重置下载状态
+    setIsDownloading(false);
   }, [setUploadedReportFile, setReportSessionId, setIsDownloading]);
   useImperativeHandle(resetRef, () => resetAll, [resetAll]);
 
@@ -414,19 +294,10 @@ export function AskAI({
     return availableModels.find((m) => m.value === model);
   }, [model]);
 
-  // 处理文件上传
+  // 处理文件上传（报告模式）
   const handleFileUpload = (file: File) => {
-    if (mode === "report") {
-      // 报告生成模式：直接触发报告生成
-      setUploadedReportFile(file);
-      generateReportFromFile(file);
-    } else {
-      // PPT模式：保存文件并设置提示词
-      setUploadedFile(file);
-      setPrompt(prev => prev || `为文件 "${file.name}" 生成PPT演示文稿`);
-      setPptStage('upload');
-      toast.success(`文件 "${file.name}" 上传成功`);
-    }
+    setUploadedReportFile(file);
+    generateReportFromFile(file);
   };
 
   // 移除报告文件 - ✅ 改进：添加确认提示和完整重置逻辑
@@ -643,15 +514,11 @@ export function AskAI({
             // 阶段3: 生成报告（流式 HTML 片段）
             case 'generate_start':
               // 使用直接 DOM 操作初始化 iframe（灵光方案）
-              pendingChunksRef.current = []; // 清空待处理的 chunks
-              // 同步更新 Monaco 显示骨架
+              pendingChunksRef.current = [];
               setHtml(SKELETON_HTML);
 
               if (reportIframeHandle) {
                 reportIframeHandle.initializeReportIframe();
-                console.log('[Report-Stream] iframe 已初始化为流式模式, isReady:', reportIframeHandle.isIframeReady());
-              } else {
-                console.warn('[Report-Stream] reportIframeHandle 不可用');
               }
               setReportProgress({ stage: 'generating', progress: 55 });
               break;
@@ -661,7 +528,6 @@ export function AskAI({
               if (eventData.content) {
                 receivedContent += eventData.content;
                 const iframeReady = reportIframeHandle?.isIframeReady() ?? false;
-                console.log('[Report-Stream] 收到 content chunk, iframe ready:', iframeReady, ', chunk 长度:', eventData.content.length);
 
                 // 检查是否需要提取 TITLE 行（只在第一次包含换行时检查）
                 if (!titleExtracted && receivedContent.includes('\n')) {
@@ -671,43 +537,30 @@ export function AskAI({
                   if (firstLine.startsWith('TITLE: ')) {
                     extractedTitle = firstLine.substring(7).trim();
                     titleExtracted = true;
-                    console.log('[Report-Stream] 提取到标题:', extractedTitle);
 
-                    // 通过直接 DOM 操作设置标题
                     if (iframeReady) {
                       reportIframeHandle!.setIframeTitle(extractedTitle);
                     }
 
-                    // 从内容中移除 TITLE 行，获取剩余内容
                     const remainingContent = receivedContent.substring(firstNewlineIndex + 1);
                     receivedContent = remainingContent;
 
-                    // 用累积的完整内容更新 iframe（不再逐个 chunk 追加，避免不完整 HTML 片段解析问题）
                     if (remainingContent && iframeReady) {
-                      console.log('[Report-Stream] 更新 iframe 内容（提取标题后）, 累积内容长度:', remainingContent.length);
                       reportIframeHandle!.updateIframeContent(remainingContent);
                     }
                   } else {
-                    // 没有 TITLE 行，用累积内容更新 iframe
                     if (iframeReady) {
-                      console.log('[Report-Stream] 更新 iframe 内容（无 TITLE 行）, 累积内容长度:', receivedContent.length);
                       reportIframeHandle!.updateIframeContent(receivedContent);
                     }
                   }
                 } else if (titleExtracted) {
-                  // 标题已提取，用累积内容更新 iframe
                   if (iframeReady) {
-                    console.log('[Report-Stream] 更新 iframe 内容, 累积内容长度:', receivedContent.length);
                     reportIframeHandle!.updateIframeContent(receivedContent);
                   }
                 }
-                // 如果还没收到换行，暂不更新 iframe，等待完整的第一行（标题行）
 
-                // 同步更新 Monaco（左侧编辑器）
                 setHtml(assembleFullHtml(extractedTitle || '报告生成中...', receivedContent));
-                // 滚动 Monaco 编辑器到底部，显示正在生成的内容
                 onScrollToBottom();
-
                 setReportProgress({ stage: 'generating', progress: Math.min(95, 55 + Math.random() * 35) });
               }
               break;
@@ -1116,555 +969,15 @@ export function AskAI({
       setController(null);
     }
   };
-  
-  const handleRemoveFile = () => {
-    setUploadedFile(null);
-    // 如果移除的是当前使用的文件，重置所有相关状态
-    setPptStage('upload');
-    setOutlineData([]);
-    setOriginalOutlineJSON(null);
-    setRawOutlineText('');
-    setPptHtml('');
-    setCurrentSession(null);
-  };
-
-const generateOutlineFromFile = async () => {
-    // 🔧 修改1: 如果已经有sessionDir（从历史记录恢复），则直接使用它而不是创建新的
-    if (sessionDir && !uploadedFile) {
-      toast.info('使用已恢复的会话');
-      setIsGeneratingPPT(true);
-      setPptStage('outline');
-      setPptProgress({ stage: '恢复会话数据', progress: 50 });
-      
-      try {
-        const apiClient = createPPTApiClient();
-        
-        // 直接获取已存在的大纲数据
-        const outlineResult = await apiClient.getOutline(sessionDir);
-        const outlineContent = outlineResult.outline;
-        
-        setRawOutlineText(outlineContent);
-        const outlineJSON = cleanAndParseOutline(outlineContent);
-
-        if (outlineJSON) {
-          setOriginalOutlineJSON(outlineJSON);
-          const treeData = parseOutlineToTree(outlineJSON);
-          
-          setOutlineData(treeData);
-          setOutline(treeData);
-          setUserEditedOutline?.(treeData);
-          
-          setPptProgress({ stage: '会话恢复完成', progress: 100 });
-          setPptStage('editing');
-          setPptStatus('outlining');
-          
-          toast.success('会话已恢复，请继续编辑大纲');
-        } else {
-          throw new Error("无法解析已保存的大纲");
-        }
-      } catch (error: any) {
-        console.error('恢复会话失败:', error);
-        toast.error(`恢复会话失败: ${error.message}`);
-        setPptStage('upload');
-        setPptStatus('idle');
-      } finally {
-        setIsGeneratingPPT(false);
-        setPptProgress({ stage: '', progress: 0 });
-      }
-      return;
-    }
-    if (!uploadedFile) {
-      toast.error('请先上传文件');
-      return;
-    }
-
-    setIsGeneratingPPT(true);
-    setPptStage('outline');
-    setPptProgress({ stage: '上传文件并生成大纲', progress: 0 });
-    let outlineContent = '';
-
-    try {
-      const apiClient = createPPTApiClient();
-      
-      setPptProgress({ stage: '上传文件', progress: 25 });
-      const uploadResult = await apiClient.uploadFile(uploadedFile, prompt);
-      
-      setCurrentSession({ sessionDir: uploadResult.session_dir, prompt: uploadResult.prompt });
-      // 🔧 确保sessionDir传递给父组件，以便下载按钮可用
-      setSessionDir(uploadResult.session_dir);
-      console.log('📝 文件上传成功，设置sessionDir:', uploadResult.session_dir);
-
-      setPptProgress({ stage: '生成大纲', progress: 50 });
-
-      // 渐进式大纲生成 - 支持流式显示
-      let lastDisplayedPages = 0;
-
-      outlineContent = await apiClient.generateOutline(
-        uploadResult.session_dir,
-        prompt,
-        model as string,
-        (data: any) => {
-          //  console.log('🎯 收到大纲生成数据:', data);
-
-          // 🔄 处理重试通知
-          if (data.resetState || data.retry) {
-            console.log('🔄 处理重试状态重置');
-
-            // 重置所有相关状态
-            setOutlineData([]);
-            setOutline([]);
-            lastDisplayedPages = 0;
-            outlineContent = ''; // 重置累积内容
-
-            // 显示重试提示
-            const retryMessage = data.message || `正在重新生成大纲（第${data.attempt || 1}次尝试）`;
-            toast.info(retryMessage, {
-              id: 'outline-retry',
-              duration: 3000
-            });
-
-            // 更新进度显示
-            setPptProgress({
-              stage: retryMessage,
-              progress: 20
-            });
-
-            return; // 不执行后续的渐进式显示逻辑
-          }
-
-          if (data.content) {
-            outlineContent += data.content;
-          }
-
-          // 🎯 渐进式显示逻辑
-          if (data.partialOutline && data.completedPages > lastDisplayedPages) {
-            lastDisplayedPages = data.completedPages;
-
-            console.log(`🎯 渐进式显示: 显示 ${data.completedPages} 个章节`);
-
-            // 标准化部分大纲数据
-            const normalizedOutline = normalizePartialOutline(data.partialOutline);
-
-            // 转换为树形结构并显示
-            try {
-              const treeData = parseOutlineToTree(normalizedOutline);
-              setOutlineData(treeData);
-              setOutline(treeData);
-
-              // 更新进度显示
-              const progressPercent = Math.min(50 + (data.completedPages * 10), 90);
-              setPptProgress({
-                stage: `生成大纲中... (${data.completedPages} 页)`,
-                progress: progressPercent
-              });
-
-              // 显示渐进式提示
-              toast.success(`已生成 ${data.completedPages} 页`, {
-                duration: 1000,
-                id: 'progressive-outline'
-              });
-            } catch (e) {
-              console.warn('渐进式解析失败:', e);
-            }
-          }
-        }
-      );
-
-      // 🎯 最终完整解析
-      setRawOutlineText(outlineContent);
-      const outlineJSON = cleanAndParseOutline(outlineContent);
-
-      if (outlineJSON) {
-        // 成功解析完整大纲
-        console.log('🎯 完整大纲解析成功，章节数:', outlineJSON.pages?.length || 0);
-
-        setOriginalOutlineJSON(outlineJSON);
-        const treeData = parseOutlineToTree(outlineJSON);
-
-        // 最终更新显示（确保显示完整大纲）
-        setOutlineData(treeData);
-        setOutline(treeData);
-        setUserEditedOutline?.(treeData);
-
-        setPptProgress({ stage: '大纲生成完成', progress: 100 });
-        setPptStage('editing');
-        setPptStatus('outlining');
-
-        // 清除渐进式提示，显示最终完成消息
-        toast.dismiss('progressive-outline');
-        toast.success(`大纲生成完成！共 ${outlineJSON.pages?.length || 0} 个章节，请在编辑器中修改并提交`);
-      } else {
-        // API 成功，但内容无法解析
-        toast.error("无法解析大纲内容，请检查后台日志或重试。");
-        console.error("无法解析的大纲内容:", outlineContent);
-        throw new Error("无法解析的大纲内容");
-      }
-
-    } catch (error: any) {
-      // 统一处理所有错误（API错误 或 解析错误）
-      console.error('生成大纲失败:', error);
-
-      // 清理重试相关的toast
-      toast.dismiss('outline-retry');
-      toast.dismiss('progressive-outline');
-
-      // 根据错误类型显示不同的提示
-      if (error.message?.includes('流式中断') || error.message?.includes('重试')) {
-        toast.error('大纲生成多次重试失败，请稍后再试或检查网络连接');
-      } else {
-        toast.error(error.message || '生成大纲失败，请稍后重试');
-      }
-
-      // 重置状态，让用户可以重新开始
-      setPptStage('upload');
-      setPptStatus('idle');
-    } finally {
-      setIsGeneratingPPT(false);
-      setPptProgress({ stage: '', progress: 0 });
-    }
-};
-  // 2. 基于编辑的大纲生成PPT
-  const generatePPTFromOutline = async () => {
-    if (!currentSession) {
-      toast.error('无有效会话，请重新上传文件');
-      return;
-    }
-
-    if (!currentOutline || currentOutline.length === 0) {
-      toast.error('请先生成大纲');
-      return;
-    }
-
-    setIsGeneratingPPT(true);
-    setPptStage('generating');
-    setPptProgress({ stage: '生成PPT', progress: 0 });
-    setPptStatus('generating');
-
-    try {
-      const apiClient = createPPTApiClient();
-      
-      const editedOutlineJSON = treeToOutlineJSON(currentOutline, originalOutlineJSON);
-
-      const hasOutlineChanged = JSON.stringify(editedOutlineJSON) !== JSON.stringify(originalOutlineJSON);
-
-      if (hasOutlineChanged) {
-        // 如果已修改，则先调用接口更新大纲
-        await apiClient.modifyOutline(currentSession.sessionDir, JSON.stringify(editedOutlineJSON));
-        toast.info("大纲已更新");
-        // 更新本地的原始大纲记录，防止下次无意义的提交
-        setOriginalOutlineJSON(editedOutlineJSON); 
-      }
-
-      const outlineText = JSON.stringify(editedOutlineJSON, null, 2);
-      
-      console.log('发送给后端的大纲JSON:', editedOutlineJSON);
-      
-      let pptContent = '';
-      let lastPptRenderTime = 0; // PPT生成时的专用时间戳
-      
-      await apiClient.generatePPT(
-        currentSession.sessionDir,
-        // `基于以下JSON格式大纲生成PPT:\n${outlineText}`,
-        `基于JSON格式大纲生成PPT`,
-        model as string, // Pass the selected model
-        (data: any) => {
-          if (data.content) {
-            pptContent += data.content;
-            setPptProgress({ stage: '生成PPT', progress: 75 });
-            setPptHtml(pptContent);
-            
-            // 🔧 PPT生成时使用更慢的刷新频率 - 每3秒更新一次
-            const now = Date.now();
-            if (now - lastPptRenderTime > 3000) {
-              setHtml(pptContent);
-              lastPptRenderTime = now;
-            }
-          }
-        }
-      );
-
-      setPptProgress({ stage: 'PPT生成完成', progress: 100 });
-      setPptHtml(pptContent);
-      // 🔧 确保最终内容被显示，给用户更好的体验
-      setHtml(pptContent);
-      setPptStage('preview');
-      setPptStatus('done');
-      
-      toast.success('PPT生成完成！请在右侧预览');
-      onSuccess(pptContent, `基于文件 "${uploadedFile?.name}" 生成的PPT`);
-
-    } catch (error: any) {
-      console.error('生成PPT失败:', error);
-      toast.error(`生成PPT失败: ${error.message}`);
-      // 增加状态重置，以便用户可以重试
-      setPptStage('editing');
-      setPptStatus('outlining');
-    } finally {
-      setIsGeneratingPPT(false);
-      // 仅在生成未成功时重置进度条
-      if (pptStage !== 'preview') {
-        setPptProgress({ stage: '', progress: 0 });
-      }
-    }
-  };
-
-  // 3. 下载PPT
-  const downloadPPT = async () => {
-    if (!currentSession) {
-      toast.error('无可下载的PPT');
-      return;
-    }
-    // 防止重复点击
-    if (isDownloading) return;
-
-    setIsDownloading(true); // <--- 在开始时设置为 true
-    toast.info('正在准备下载，请稍候...'); // <--- 给予用户提示
-
-
-    try {
-      const apiClient = createPPTApiClient();
-      const blob = await apiClient.downloadPPT(currentSession.sessionDir);
-      
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${uploadedFile?.name.split('.')[0] || 'presentation'}.pptx`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      
-      toast.success('PPT下载成功！');
-    } catch (error: any) {
-      console.error('下载PPT失败:', error);
-      toast.error(`下载PPT失败: ${error.message}`);
-    } finally {
-      setIsDownloading(false); // <--- 在结束时（无论成功失败）设置为 false
-    }
-  };
 
   const callAi = async (redesignMarkdown?: string) => {
     if (isAiWorking) return;
 
-    // 报告模式：使用两阶段生成（V2），支持纯搜索模式
-    if (mode === "report") {
-      // V2：支持纯搜索模式（无文件）或文件模式
-      await generateReportV2(prompt.trim() || undefined, uploadedReportFile);
-      return;
-    }
-
-    if (mode === "ppt" && uploadedFile) {
-      if (pptStage === 'upload') {
-        await generateOutlineFromFile();
-      } else if (pptStage === 'editing') {
-        await generatePPTFromOutline();
-      }
-      return;
-    }
-    
-    if (!redesignMarkdown && !prompt.trim() && !uploadedFileContent) return;
-    
-    setisAiWorking(true);
-    setProviderError("");
-    setThink("");
-    setOpenThink(false);
-    setIsThinking(true);
-
-    let contentResponse = "";
-    let thinkResponse = "";
-    let lastRenderTime = 0;
-
-    const abortController = new AbortController();
-    setController(abortController);
-    try {
-      onNewPrompt(prompt);
-      if (isFollowUp && !isTheSameHtml(html)) {
-        const selectedElementHtml = selectedElement
-          ? selectedElement.outerHTML
-          : "";
-        const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || '/agentV2/general-agent/vibe-coding/backend';
-        const request = await fetch(`${API_BASE_URL}/api/ai/ask-ai`, {
-          method: "PUT",
-          body: JSON.stringify({
-            prompt: uploadedFileContent ? `${prompt}\n\n文件内容参考:\n${uploadedFileContent}` : prompt,
-            html,
-            previousPrompt,
-            selectedElementHtml,
-            mode,
-            model,
-          }),
-          headers: {
-            "Content-Type": "application/json",
-          },
-          signal: abortController.signal,
-        });
-
-        if (request && request.body) {
-          const res = await request.json();
-          if (!request.ok) {
-            if (res.openLogin) {
-              toast.error("认证失败，请重试");
-            } else if (res.openSelectProvider) {
-              setOpenProvider(true);
-              setProviderError(res.message);
-            } else if (res.openProModal) {
-              setOpenProModal(true);
-            } else {
-              toast.error(res.message);
-            }
-            setisAiWorking(false);
-            return;
-          }
-          const cleanedHtml = cleanAIResponse(res.html);
-          setHtml(cleanedHtml);
-          toast.success("生成完成");
-          setPreviousPrompt(prompt);
-          setPrompt("");
-          setisAiWorking(false);
-          onSuccess(cleanedHtml, prompt, res.updatedLines);
-          if (audio.current) audio.current.play();
-        }
-      } else {
-        const requestBody = {
-          prompt: uploadedFileContent ? `${prompt}\n\n文件内容参考:\n${uploadedFileContent}` : prompt,
-          html: isTheSameHtml(html) ? "" : html,
-          mode: mode,
-          model,
-        };
-        const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || '/agentV2/general-agent/vibe-coding/backend';
-        const request = await fetch(`${API_BASE_URL}/api/ai/ask-ai`, {
-          method: "POST",
-          body: JSON.stringify(requestBody),
-          headers: {
-            "Content-Type": "application/json",
-          },
-          signal: abortController.signal,
-        });
-        if (request && request.body) {
-          const reader = request.body.getReader();
-          const decoder = new TextDecoder("utf-8");
-          const selectedModel = MODELS.find(
-            (m) => m?.value === model
-          );
-          let contentThink: string | undefined = undefined;
-          const read = async () => {
-            const { done, value } = await reader.read();
-            if (done) {
-              const isJson =
-                contentResponse.trim().startsWith("{") &&
-                contentResponse.trim().endsWith("}");
-              const jsonResponse = isJson ? JSON.parse(contentResponse) : null;
-              if (jsonResponse && !jsonResponse.ok) {
-                if (jsonResponse.openLogin) {
-                  toast.error("认证失败，请重试");
-                } else if (jsonResponse.openSelectProvider) {
-                  setOpenProvider(true);
-                  setProviderError(jsonResponse.message);
-                } else if (jsonResponse.openProModal) {
-                  setOpenProModal(true);
-                } else {
-                  toast.error(jsonResponse.message);
-                }
-                setisAiWorking(false);
-                return;
-              }
-
-              toast.success("生成完成");
-              setPreviousPrompt(prompt);
-              setPrompt("");
-              setisAiWorking(false);
-              setHasAsked(true);
-              if (selectedModel?.isThinker) {
-                setModel(MODELS[0].value);
-              }
-              if (audio.current) audio.current.play();
-
-              const cleanedHtml = cleanAIResponse(contentResponse);
-              setHtml(cleanedHtml);
-              onSuccess(cleanedHtml, prompt);
-
-              return;
-            }
-
-            const chunk = decoder.decode(value, { stream: true });
-
-            const lines = chunk.split('\n');
-            for (const line of lines) {
-              if (line.startsWith('data: ')) {
-                try {
-                  const data = JSON.parse(line.slice(6));
-                  if (data.content) {
-                    thinkResponse += data.content;
-                    if (selectedModel?.isThinker) {
-                      const thinkMatch = thinkResponse.match(/<think>[\s\S]*/)?.[0];
-                      if (thinkMatch && !thinkResponse?.includes("</think>")) {
-                        if ((contentThink?.length ?? 0) < 3) {
-                          setOpenThink(true);
-                        }
-                        setThink(thinkMatch.replace("<think>", "").trim());
-                        contentThink += data.content;
-                        return read();
-                      }
-                    }
-                    contentResponse += data.content;
-                  }
-                  if (data.done) {
-                    return read();
-                  }
-                } catch (e) {
-                  console.warn('Failed to parse SSE data:', line);
-                }
-              }
-            }
-            const newHtml = contentResponse.match(
-              /<!DOCTYPE html>[\s\S]*/
-            )?.[0];
-            if (newHtml) {
-              setIsThinking(false);
-              let partialDoc = newHtml;
-              if (
-                partialDoc.includes("<head>") &&
-                !partialDoc.includes("</head>")
-              ) {
-                partialDoc += "\n</head>";
-              }
-              if (
-                partialDoc.includes("<body") &&
-                !partialDoc.includes("</body>")
-              ) {
-                partialDoc += "\n</body>";
-              }
-              if (!partialDoc.includes("</html>")) {
-                partialDoc += "\n</html>";
-              }
-
-              const now = Date.now();
-              // 🔧 PPT模式使用更慢的刷新频率（每3秒），UI模式使用较快的刷新频率（每1.5秒）
-              const refreshInterval = mode === "ppt" ? 3000 : 1500;
-              if (now - lastRenderTime > refreshInterval) {
-                setHtml(partialDoc);
-                lastRenderTime = now;
-              }
-
-              if (partialDoc.length > 200) {
-                onScrollToBottom();
-              }
-            }
-            read();
-          };
-
-          read();
-        }
-      }
-    } catch (error: any) {
-      setisAiWorking(false);
-      toast.error(error.message);
-      if (error.openLogin) {
-        toast.error("认证失败，请重试");
-      }
-    }
+    // 报告模式：使用两阶段生成（V2），支持纯搜索模式或文件模式
+    await generateReportV2(prompt.trim() || undefined, uploadedReportFile);
   };
 
+  // 停止生成控制器
   const stopController = () => {
     if (controller) {
       controller.abort();
@@ -1676,6 +989,7 @@ const generateOutlineFromFile = async () => {
     }
   };
 
+  // useUpdateEffect 监听 think 变化
   useUpdateEffect(() => {
     if (refThink.current) {
       refThink.current.scrollTop = refThink.current.scrollHeight;
@@ -1688,92 +1002,9 @@ const generateOutlineFromFile = async () => {
     }
   }, [isThinking]);
 
-  useEffect(() => {
-    if (triggerPPTGeneration && pptStage === 'editing') {
-      generatePPTFromOutline();
-    }
-  }, [triggerPPTGeneration, pptStage]);
-
   return (
     <div className="px-3">
       <div className="relative bg-card border border-border rounded-2xl ring-[4px] focus-within:ring-ring/30 focus-within:border-ring ring-transparent z-10 w-full group shadow-sm dark:shadow-none focus-within:shadow-md dark:focus-within:shadow-none transition-shadow duration-200">
-        {/* PPT生成状态显示 */}
-        {mode === "ppt" && uploadedFile && (
-          <div className="px-4 py-3 border-b border-border">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="flex items-center gap-2">
-                  <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></div>
-                  <span className="text-sm font-medium text-blue-700 dark:text-blue-300">
-                    文件: {uploadedFile.name}
-                  </span>
-                </div>
-                {isGeneratingPPT && (
-                  <div className="flex items-center gap-2 px-3 py-1 bg-blue-50 dark:bg-blue-950 rounded-md">
-                    <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></div>
-                    <span className="text-xs text-blue-700 dark:text-blue-300">
-                      正在{pptProgress.stage} 
-                    </span>
-                  </div>
-                )}
-              </div>
-              <div className="flex items-center gap-2">
-                {pptStage === 'editing' && !isGeneratingPPT && (
-                  <Button
-                    size="sm"
-                    onClick={generatePPTFromOutline}
-                    variant="ghost"
-                    className="h-7 px-3 text-xs bg-blue-600 hover:bg-blue-700 text-white rounded-md shadow-sm transition-colors"
-                  >
-                    生成PPT
-                  </Button>
-                )}
-                {!isGeneratingPPT && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={handleRemoveFile}
-                    className="h-6 w-6 p-0 text-muted-foreground hover:text-red-600"
-                    title="移除文件"
-                  >
-                    <X className="size-3" />
-                  </Button>
-                )}
-              </div>
-            </div>
-            <div className="mt-2 text-xs text-muted-foreground">
-              {pptStage === 'upload' && '请点击上传按钮，开始PPT大纲生成'}
-              {pptStage === 'outline' && '正在生成PPT大纲，请稍候...'}
-              {pptStage === 'editing' && '大纲已生成，请在左侧编辑器中修改大纲结构'}
-              {pptStage === 'generating' && '正在根据大纲生成PPT，请稍候...'}
-              {pptStage === 'preview' && 'PPT生成完成，可在右侧预览'}
-            </div>
-          </div>
-        )}
-        
-        {/* PPT生成完成后的下载按钮 */}
-        {pptStage === 'preview' && currentSession && (
-          <div className="px-4 pb-3 border-b border-border">
-            <div className="flex items-center justify-between bg-green-50 dark:bg-green-950 rounded-lg p-3">
-              <div className="flex items-center gap-2">
-                <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                <span className="text-sm text-green-700 dark:text-green-300 font-medium">
-                  PPT生成完成
-                </span>
-              </div>
-              <Button
-                size="sm"
-                onClick={downloadPPT}
-                disabled={isDownloading} 
-                className="bg-green-600 hover:bg-green-700 text-white text-xs"
-              >
-                {isDownloading ? '正在准备...' : '下载PPT'} 
-                {/* 下载 */}
-              </Button>
-            </div>
-          </div>
-        )}
-        
         {think && (
           <div className="w-full border-b border-border relative overflow-hidden">
             <header
@@ -1840,34 +1071,17 @@ const generateOutlineFromFile = async () => {
             </div>
           )}
           <textarea
-            disabled={isAiWorking || (mode === "ppt" && pptStage !== 'upload')}
+            disabled={isAiWorking}
             className={classNames(
               "w-full bg-transparent text-sm outline-none text-foreground placeholder:text-muted-foreground p-4 resize-none min-h-[44px] max-h-[200px] overflow-y-auto",
               {
-                "!pt-2.5": selectedElement && !isAiWorking,
-                "opacity-50 cursor-not-allowed": mode === "ppt" && pptStage !== 'upload'
+                "!pt-2.5": selectedElement && !isAiWorking
               }
             )}
             placeholder={
-              mode === "report"
-                ? uploadedReportFile
-                  ? "可以输入额外提示词（可选），或直接点击发送重新生成"
-                  : "请先上传文件以生成报告"
-                : mode === "ppt" && pptStage !== 'upload'
-                ? pptStage === 'outline' 
-                  ? "正在生成大纲..."
-                  : pptStage === 'editing'
-                  ? "请在下方大纲编辑器中修改"
-                  : pptStage === 'generating'
-                  ? "正在生成PPT..."
-                  : "PPT已生成完成"
-                : selectedElement
-                ? `想要如何修改选中的元素？`
-                : hasAsked
-                ? "告诉聚智您想怎么修改"
-                : mode === "ppt" 
-                ? "请先上传文件以生成PPT"
-                : "用聚智开始轻松编程"
+              uploadedReportFile
+                ? "可以输入额外提示词（可选），或直接点击发送重新生成"
+                : "请输入报告主题，或上传文件生成报告"
             }
             value={prompt}
             onChange={(e) => {
@@ -1880,17 +1094,13 @@ const generateOutlineFromFile = async () => {
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
-                if (mode === 'ppt' && !uploadedFile) {
-                  toast.error("请先上传文件再开始生成PPT");
-                  return;
-                }
                 callAi();
               }
             }}
           />
         </div>
         {/* ✅ 两阶段报告生成任务卡片 */}
-        {mode === "report" && showTaskCard && (
+        {showTaskCard && (
           <div className="px-4 py-3 border-b border-border">
             <TaskCard
               isVisible={showTaskCard}
@@ -1901,7 +1111,7 @@ const generateOutlineFromFile = async () => {
         )}
 
         {/* 报告生成文件显示 */}
-        {mode === "report" && uploadedReportFile && !showTaskCard && (
+        {uploadedReportFile && !showTaskCard && (
           <div className="px-4 py-3 border-b border-border">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -1930,8 +1140,8 @@ const generateOutlineFromFile = async () => {
           </div>
         )}
 
-        {/* ✅ 报告生成完成后的下载按钮 - 参考PPT的实现 */}
-        {mode === "report" && reportProgress.stage === 'done' && reportSessionId && (
+        {/* ✅ 报告生成完成后的下载按钮 */}
+        {reportProgress.stage === 'done' && reportSessionId && (
           <div className="px-4 py-3 border-b border-border">
             <div className="flex items-center justify-between bg-green-50 dark:bg-green-950 rounded-lg p-3">
               <div className="flex items-center gap-2">
@@ -1983,33 +1193,18 @@ const generateOutlineFromFile = async () => {
                 选择您想修改的元素，或直接说明需求。
               </TooltipContent>
             </Tooltip>
-            {/* 文件上传按钮 - 仅在报告模式下显示 */}
-            {mode === "report" && (
-              <FileUpload 
-                mode={mode} 
-                disabled={isAiWorking}
-                onFileUpload={handleFileUpload}
-              />
-            )}
+            {/* 文件上传按钮 */}
+            <FileUpload
+              mode="report"
+              disabled={isAiWorking}
+              onFileUpload={handleFileUpload}
+            />
           </div>
           <div className="flex items-center justify-end gap-2">
-            <History 
-              history={htmlHistory} 
+            <History
+              history={htmlHistory}
               setHtml={setHtml}
-              setOutline={setOutline}
-              setSessionDir={setSessionDir}
-              setPptStatus={setPptStatus}
-              setUserEditedOutline={setUserEditedOutline}
-              mode={mode}
             />
-            {/* PPT模式的文件上传按钮 - 保持在原位置 */}
-            {mode === "ppt" && (
-              <FileUpload 
-                mode={mode} 
-                disabled={isAiWorking || pptStage !== 'upload'}
-                onFileUpload={handleFileUpload}
-              />
-            )}
             <Settings
               provider={provider as string}
               model={model as string}
@@ -2020,42 +1215,21 @@ const generateOutlineFromFile = async () => {
               isFollowUp={!isTheSameHtml(html) && isFollowUp}
               onClose={setOpenProvider}
             />
-            {/* <Button
+            <Button
               size="iconXs"
               disabled={
-                isAiWorking || 
-                (!prompt.trim() && !uploadedFile) ||
-                hasAsked || 
-                (mode === "ppt" && pptStage !== 'upload' && pptStage !== 'editing') 
+                isAiWorking ||
+                (!prompt.trim() && !uploadedReportFile) ||
+                hasAsked
               }
-              onClick={() => callAi()} */}
-              <Button
-                size="iconXs"
-                // 修改 disabled 属性
-                disabled={
-                  isAiWorking ||
-                  // 报告模式：有文件或有输入即可；PPT模式：必须有文件；UI模式：必须有输入
-                  (mode === 'report' ? (!prompt.trim() && !uploadedReportFile) :
-                   mode === 'ppt' ? !uploadedFile : !prompt.trim()) ||
-                  hasAsked ||
-                  (mode === "ppt" && pptStage !== 'upload' && pptStage !== 'editing')
-                }
-                onClick={() => callAi()}
+              onClick={() => callAi()}
               className={classNames(
                 "bg-black text-white hover:bg-black/50 dark:bg-white dark:text-black dark:hover:bg-white/90",
                 {
-                  "opacity-50 cursor-not-allowed": (mode === "ppt" && pptStage !== 'upload' && pptStage !== 'editing') || hasAsked
+                  "opacity-50 cursor-not-allowed": hasAsked
                 }
               )}
-              title={
-                mode === "ppt" && uploadedFile
-                  ? pptStage === 'upload' 
-                    ? '生成大纲'
-                    : pptStage === 'editing'
-                    ? '生成PPT'
-                    : '处理中...'
-                  : '发送'
-              }
+              title="发送"
             >
               <ArrowUp className="size-4" />
             </Button>
