@@ -8,6 +8,58 @@
 
 ## [Unreleased] - 2025-12-07
 
+### 🏗️ **组件架构优化**
+
+#### **Report 前端 - 重构 TaskCard 组件为受控模式**
+- ✅ **重构 `task-card/index.tsx`**（从187行减少到132行）
+  - 删除内部状态管理（`useState` 的 `TaskCardState`）
+  - 改为接收 props：`tasks`、`isGenerating`、`error`
+  - 删除 `window.__taskCard` 全局对象通信（死代码）
+  - 删除 `handleSSEEvent`、`resetState` 等内部方法
+  - 添加 JSDoc 注释说明组件用途
+
+- ✅ **更新 `ask-ai/index.tsx`**
+  - 传入 `tasks={reportTasks}` 和 `isGenerating={isAiWorking}` props
+  - 修复注释：两阶段 → 三阶段
+
+**优化效果：**
+- 消除重复状态（之前父组件和子组件各维护一份任务状态）
+- 符合 React 单向数据流最佳实践
+- 代码更简洁，减少约55行
+
+#### **Report 前端 - 提取公共错误处理逻辑**
+- ✅ **新增 `lib/api-client.ts` 中的 `parseHttpError` 函数**
+  - 统一解析 HTTP 错误响应（支持 JSON 和纯文本）
+  - 自动识别 HTML 错误页面并提取有用信息
+  - 添加 JSDoc 注释说明用途
+
+- ✅ **优化 `ask-ai/index.tsx`**（从1264行减少到1225行）
+  - `generateReportV2` 函数：22行错误处理 → 4行
+  - `generateReportFromFile` 函数：24行错误处理 → 4行
+
+**优化效果：**
+- 消除约40行重复的错误处理代码
+- 统一错误信息格式
+- 便于后续维护和扩展
+
+#### **Report 前端 - 删除冗余的 generateReportFromFile 函数**
+- ✅ **删除 `ask-ai/index.tsx` 中的 `generateReportFromFile` 函数**（约333行）
+  - 该函数使用旧版 `/api/report/upload_and_generate` API
+  - `generateReportV2` 已完整支持文件上传功能
+  - 统一使用三阶段流程（搜索 → 整理 → 生成）
+
+- ✅ **修改 `handleFileUpload` 函数**
+  - 改为调用 `generateReportV2(undefined, file)`
+  - 文件上传按钮和发送按钮现在走同一个函数
+
+**优化效果：**
+- 文件从 1226 行减少到 893 行（减少 333 行）
+- 统一前端所有报告生成的入口
+- 消除 SSE 解析逻辑的重复（两套不同的协议变成一套）
+- 文件上传也能享受 TaskCard 三阶段进度展示
+
+---
+
 ### 🔧 **API配置优化**
 
 #### **Report 前端 - 统一API路径配置**

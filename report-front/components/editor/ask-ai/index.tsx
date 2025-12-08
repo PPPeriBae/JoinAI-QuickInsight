@@ -19,7 +19,7 @@ import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
 
 import { X } from "lucide-react";
 import { ReportIframeHandle } from "@/components/editor/preview";
-import { API_BASE_URL } from "@/lib/api-client";
+import { API_BASE_URL, parseHttpError } from "@/lib/api-client";
 
 // 骨架 HTML 模板（仅用于 Monaco 编辑器显示，实际 iframe 渲染在 preview 组件中）
 const SKELETON_HTML = `<!DOCTYPE html>
@@ -295,10 +295,10 @@ export function AskAI({
     return availableModels.find((m) => m.value === model);
   }, [model]);
 
-  // 处理文件上传（报告模式）
+  // 处理文件上传（报告模式）- 统一使用 generateReportV2
   const handleFileUpload = (file: File) => {
     setUploadedReportFile(file);
-    generateReportFromFile(file);
+    generateReportV2(undefined, file);
   };
 
   // 移除报告文件 - ✅ 改进：添加确认提示和完整重置逻辑
@@ -417,25 +417,7 @@ export function AskAI({
       );
 
       if (!response.ok) {
-        const contentType = response.headers.get("content-type");
-        let errorMessage = `HTTP error! status: ${response.status}`;
-
-        try {
-          if (contentType && contentType.includes("application/json")) {
-            const errorData = await response.json();
-            errorMessage = errorData.detail || errorData.message || errorMessage;
-          } else {
-            const errorText = await response.text();
-            if (errorText.includes("<!DOCTYPE")) {
-              errorMessage = `服务器返回错误页面 (${response.status})，请检查后端服务是否正常运行`;
-            } else {
-              errorMessage = errorText || errorMessage;
-            }
-          }
-        } catch (e) {
-          console.error("解析错误响应失败:", e);
-        }
-
+        const errorMessage = await parseHttpError(response);
         throw new Error(errorMessage);
       }
 
@@ -604,358 +586,6 @@ export function AskAI({
     }
   };
 
-  // 从文件生成报告（旧版，保留兼容）
-  const generateReportFromFile = async (file: File) => {
-    if (isAiWorking) {
-      toast.warning("AI 正在工作中，请稍候");
-      return;
-    }
-
-    setisAiWorking(true);
-    setReportProgress({ stage: 'uploading', progress: 0 });
-    setReportSessionId(null);
-    setHtml(""); // 清空之前的HTML
-
-    const controller = new AbortController();
-    setController(controller);
-
-    try {
-      const formData = new FormData();
-      formData.append("file", file);
-      formData.append("model", model || "DeepSeek-V3");
-      if (prompt.trim()) {
-        formData.append("prompt", prompt);
-      }
-
-      const response = await fetch(
-        `${API_BASE_URL}/api/report/upload_and_generate`,
-        {
-          method: "POST",
-          body: formData,
-          signal: controller.signal,
-        }
-      );
-
-      if (!response.ok) {
-        // 检查响应类型，如果不是 JSON 则读取文本
-        const contentType = response.headers.get("content-type");
-        let errorMessage = `HTTP error! status: ${response.status}`;
-        
-        try {
-          if (contentType && contentType.includes("application/json")) {
-        const errorData = await response.json();
-            errorMessage = errorData.detail || errorData.message || errorMessage;
-          } else {
-            const errorText = await response.text();
-            // 如果是 HTML 错误页面，提取有用信息
-            if (errorText.includes("<!DOCTYPE")) {
-              errorMessage = `服务器返回错误页面 (${response.status})，请检查后端服务是否正常运行`;
-            } else {
-              errorMessage = errorText || errorMessage;
-            }
-          }
-        } catch (e) {
-          console.error("解析错误响应失败:", e);
-        }
-        
-        throw new Error(errorMessage);
-      }
-
-      const reader = response.body?.getReader();
-      if (!reader) {
-        throw new Error("无法获取响应流");
-      }
-
-      const decoder = new TextDecoder("utf-8");
-      let receivedContent = "";  // 累积的 body 内容
-      let extractedTitle = "";   // 提取的标题
-      let titleExtracted = false; // 是否已提取标题
-      let skeletonLoaded = false; // 是否已加载骨架
-      let buffer = "";
-      let hasError = false; // ✅ 添加错误状态标志
-      let errorAlreadyShown = false; // ✅ 标记错误是否已经显示过
-
-      try {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-
-          buffer += decoder.decode(value, { stream: true });
-
-          let newlineIndex;
-          while ((newlineIndex = buffer.indexOf("\n\n")) !== -1) {
-            const message = buffer.substring(0, newlineIndex);
-            buffer = buffer.substring(newlineIndex + 2);
-
-            if (message.startsWith("data: ")) {
-              try {
-                const data = JSON.parse(message.substring(6));
-                
-                // ✅ 改进错误处理：统一错误透传处理（SSE）
-                // 检查是否是错误响应：有 error 字段，或 ok 为 false，或 status 为错误状态码
-                const isError = data?.error !== undefined || 
-                               data?.ok === false || 
-                               (data?.status && data.status >= 400);
-                
-                if (isError) {
-                  hasError = true; // 标记错误状态
-                  
-                  // 提取错误信息，支持多种格式
-                  let errorMsg = data?.message || 
-                                data?.error_message || 
-                                data?.detail ||
-                                (typeof data?.error === 'string' ? data.error : 
-                                (data?.error?.message || data?.error?.detail || null));
-                  
-                  // 如果 errorMsg 仍然为空，尝试从其他字段提取
-                  if (!errorMsg) {
-                    // 检查是否有其他可能的错误信息字段
-                    if (data?.error && typeof data.error === 'object') {
-                      errorMsg = data.error.message || data.error.detail || null;
-                    }
-                    // 如果还是没有，使用默认消息
-                    if (!errorMsg) {
-                      errorMsg = data?.status 
-                        ? `服务器错误 (${data.status})` 
-                        : '报告生成失败';
-                    }
-                  }
-                  
-                  // 如果错误信息包含状态码（如 "500: ..."），提取更友好的错误信息
-                  if (errorMsg && errorMsg.includes(':')) {
-                    const parts = errorMsg.split(':');
-                    if (parts.length > 1 && /^\d+$/.test(parts[0].trim())) {
-                      errorMsg = parts.slice(1).join(':').trim() || errorMsg;
-                    }
-                  }
-                  
-                  // 记录完整的错误数据以便调试
-                  console.error("报告生成错误:", {
-                    data,
-                    errorMsg,
-                    hasErrorFields: {
-                      error: data?.error,
-                      ok: data?.ok,
-                      status: data?.status,
-                      message: data?.message
-                    }
-                  });
-                  
-                  errorAlreadyShown = true; // 标记错误已显示
-                  toast.error(errorMsg || '报告生成失败');
-                  setisAiWorking(false);
-                  setReportProgress({ stage: '', progress: 0 });
-                  
-                  // 清理资源
-                  try { 
-                    await reader.cancel(); 
-                  } catch (e) {
-                    console.error("取消读取器失败:", e);
-                  }
-                  controller.abort();
-                  
-                  // 抛出错误，让外层 catch 处理
-                  const error = new Error(errorMsg || '报告生成失败') as any;
-                  error.errorAlreadyShown = true; // 在错误对象上标记
-                  error.originalData = data; // 保存原始数据以便调试
-                  throw error;
-                }
-                
-                // 处理错误（旧格式兼容）
-                if (data.error && !hasError) {
-                  hasError = true;
-                  const errorMsg = data.message || "报告生成失败";
-                  console.error("报告生成错误（旧格式）:", data);
-                  errorAlreadyShown = true; // 标记错误已显示
-                  toast.error(errorMsg);
-                  setisAiWorking(false);
-                  setReportProgress({ stage: '', progress: 0 });
-                  try { 
-                    await reader.cancel(); 
-                  } catch (e) {
-                    console.error("取消读取器失败:", e);
-                  }
-                  controller.abort();
-                  const error = new Error(errorMsg) as any;
-                  error.errorAlreadyShown = true; // 在错误对象上标记
-                  throw error;
-                }
-                
-                // 处理完成状态
-                if (data.done) {
-                  setReportProgress({ stage: 'done', progress: 100 });
-                  // 从 session_dir 中提取 session_id（路径的最后一部分）
-                  if (data.session_dir) {
-                    const sessionId = data.session_dir.split('/').pop() || data.session_dir;
-                    setReportSessionId(sessionId);
-                  }
-                  setisAiWorking(false);
-                  // ✅ 只有没有错误时才显示成功提示
-                  if (!hasError) {
-                    // 组装完整 HTML（用于导出和编辑）
-                    const finalTitle = extractedTitle || '报告';
-                    const fullHtml = assembleFullHtml(finalTitle, receivedContent);
-                    setHtml(fullHtml);
-                    toast.success("报告生成完成！");
-                    onSuccess(fullHtml, `基于文件 "${file.name}" 生成的报告`);
-                  }
-                  return; // 正常完成，直接返回
-                }
-
-                // 处理重试通知
-                if (data.retry) {
-                  toast.info(data.message || `正在重试（第${data.attempt}次）...`);
-                }
-
-                // 处理生成阶段的流式内容
-                if (data.stage === "generating" && data.content) {
-                  // 首次收到内容时加载骨架 HTML
-                  if (!skeletonLoaded) {
-                    setHtml(SKELETON_HTML);
-                    skeletonLoaded = true;
-                  }
-
-                  receivedContent += data.content;
-
-                  // 检查是否需要提取 TITLE 行
-                  if (!titleExtracted && receivedContent.includes('\n')) {
-                    const firstNewlineIndex = receivedContent.indexOf('\n');
-                    const firstLine = receivedContent.substring(0, firstNewlineIndex).trim();
-
-                    if (firstLine.startsWith('TITLE: ')) {
-                      extractedTitle = firstLine.substring(7).trim();
-                      titleExtracted = true;
-
-                      // 通过 postMessage 设置标题
-                      if (iframeRef?.current?.contentWindow) {
-                        iframeRef.current.contentWindow.postMessage({
-                          type: 'setTitle',
-                          title: extractedTitle
-                        }, '*');
-                      }
-
-                      // 从内容中移除 TITLE 行
-                      const remainingContent = receivedContent.substring(firstNewlineIndex + 1);
-                      receivedContent = remainingContent;
-
-                      // 追加剩余内容
-                      if (remainingContent && iframeRef?.current?.contentWindow) {
-                        iframeRef.current.contentWindow.postMessage({
-                          type: 'appendContent',
-                          content: remainingContent
-                        }, '*');
-                      }
-                    } else {
-                      // 没有 TITLE 行，直接追加
-                      if (iframeRef?.current?.contentWindow) {
-                        iframeRef.current.contentWindow.postMessage({
-                          type: 'appendContent',
-                          content: data.content
-                        }, '*');
-                      }
-                    }
-                  } else if (titleExtracted) {
-                    // 标题已提取，直接追加新内容
-                    if (iframeRef?.current?.contentWindow) {
-                      iframeRef.current.contentWindow.postMessage({
-                        type: 'appendContent',
-                        content: data.content
-                      }, '*');
-                    }
-                  }
-
-                  setReportProgress({ stage: 'generating', progress: 50 });
-                }
-              } catch (e: any) {
-                // 如果是我们主动抛出的错误，继续向上抛出
-                if (e.message && (e.message.includes('报告生成失败') || e.message.includes('失败'))) {
-                  throw e;
-                }
-                // 否则只是 JSON 解析错误，记录日志但不中断流程
-                console.error("JSON解析错误:", e, "消息:", message);
-              }
-            }
-          }
-        }
-
-        // ✅ flush buffer：流结束时处理 buffer 中可能残留的数据
-        if (buffer.length > 0) {
-          const remainingMessage = buffer.trim();
-          if (remainingMessage.startsWith("data: ")) {
-            try {
-              const data = JSON.parse(remainingMessage.substring(6));
-              // 处理残留的生成内容
-              if (data.stage === "generating" && data.content) {
-                receivedContent += data.content;
-                if (iframeRef?.current?.contentWindow) {
-                  iframeRef.current.contentWindow.postMessage({
-                    type: 'appendContent',
-                    content: data.content
-                  }, '*');
-                }
-              }
-              // 处理残留的完成标记
-              if (data.done && !hasError) {
-                setReportProgress({ stage: 'done', progress: 100 });
-                if (data.session_dir) {
-                  const sessionId = data.session_dir.split('/').pop() || data.session_dir;
-                  setReportSessionId(sessionId);
-                }
-                setisAiWorking(false);
-                toast.success("报告生成完成！");
-                // 组装完整 HTML（用于导出和编辑）
-                const finalTitle = extractedTitle || '报告';
-                const fullHtml = assembleFullHtml(finalTitle, receivedContent);
-                setHtml(fullHtml);
-                onSuccess(fullHtml, `基于文件 "${file.name}" 生成的报告`);
-              }
-            } catch (e) {
-              // 忽略最后的解析错误
-              console.warn("flush buffer 解析错误:", e);
-            }
-          }
-          buffer = ""; // 清空 buffer
-        }
-
-        // 如果流正常结束但没有 done 标记，可能是异常结束
-        if (!hasError && !receivedContent) {
-          throw new Error("流式响应异常结束，未收到完整数据");
-        }
-
-        // ✅ 流结束后，组装完整 HTML（用于导出和编辑）
-        if (receivedContent) {
-          const finalTitle = extractedTitle || '报告';
-          const fullHtml = assembleFullHtml(finalTitle, receivedContent);
-          setHtml(fullHtml);
-        }
-      } catch (streamError: any) {
-        // 流式处理中的错误，确保资源清理
-        try {
-          await reader.cancel();
-        } catch (e) {
-          // 忽略取消时的错误
-        }
-        // 重新抛出错误，让外层 catch 处理
-        throw streamError;
-      }
-    } catch (error: any) {
-      if (controller.signal.aborted) {
-        toast.info("报告生成已取消");
-      } else {
-        // 如果错误已经在流式处理中显示过，这里只记录日志
-        // 否则显示错误提示（比如网络错误、解析错误等）
-        if (!error.errorAlreadyShown) {
-          const errorMessage = error.message || '生成报告失败';
-          toast.error(`生成报告失败: ${errorMessage}`);
-        }
-        console.error("报告生成错误:", error);
-      }
-    } finally {
-      setisAiWorking(false);
-      setController(null);
-    }
-  };
-
   const callAi = async (redesignMarkdown?: string) => {
     if (isAiWorking) return;
 
@@ -1085,11 +715,13 @@ export function AskAI({
             }}
           />
         </div>
-        {/* ✅ 两阶段报告生成任务卡片 */}
+        {/* ✅ 三阶段报告生成任务卡片 */}
         {showTaskCard && (
           <div className="px-4 py-3 border-b border-border">
             <TaskCard
               isVisible={showTaskCard}
+              tasks={reportTasks}
+              isGenerating={isAiWorking}
               onClose={() => !isAiWorking && setShowTaskCard(false)}
               className="w-full"
             />

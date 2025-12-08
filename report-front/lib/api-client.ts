@@ -264,3 +264,34 @@ class APIClient {
 // 导出单例实例
 export const apiClient = new APIClient();
 export default apiClient;
+
+/**
+ * 解析HTTP错误响应，提取错误信息
+ * 支持 JSON 和纯文本错误响应，能识别 HTML 错误页面
+ *
+ * @param response - fetch API 返回的 Response 对象
+ * @returns 解析后的错误信息字符串
+ */
+export async function parseHttpError(response: Response): Promise<string> {
+  const contentType = response.headers.get("content-type");
+  let errorMessage = `HTTP error! status: ${response.status}`;
+
+  try {
+    if (contentType?.includes("application/json")) {
+      const errorData = await response.json();
+      errorMessage = errorData.detail || errorData.message || errorMessage;
+    } else {
+      const errorText = await response.text();
+      // 如果是 HTML 错误页面，提取有用信息
+      if (errorText.includes("<!DOCTYPE")) {
+        errorMessage = `服务器返回错误页面 (${response.status})，请检查后端服务是否正常运行`;
+      } else {
+        errorMessage = errorText || errorMessage;
+      }
+    }
+  } catch (e) {
+    console.error("解析错误响应失败:", e);
+  }
+
+  return errorMessage;
+}
