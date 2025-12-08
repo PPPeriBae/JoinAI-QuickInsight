@@ -6,9 +6,32 @@
 
 ---
 
-## [Unreleased] - 2025-12-07
+## [Unreleased] - 2025-12-08
 
 ### 🏗️ **组件架构优化**
+
+#### **Report 前端 - TaskCard 支持文件上传模式**
+- ✅ **修改 `task-card/types.ts`**
+  - `updateTasksByEvent` 函数：根据 `payload.type` 动态切换第一步显示
+    - `type: "search"` → 显示"搜索资料"（Search 图标）
+    - `type: "file"` → 显示"分析文件"（FileText 图标）
+  - `updateTask` 函数：新增 `options` 参数，支持更新 `title` 和 `icon`
+
+**优化效果：**
+- 文件上传模式下，TaskCard 第一步显示"分析文件"而非"搜索资料"
+- 两种模式（纯 query / 上传文件）都能正确显示进度
+
+### 🐛 **Bug 修复**
+
+#### **Report 后端 - 修复文件上传 "read of closed file" 错误**
+- ✅ **修改 `report_router_v2.py`**
+  - 问题：在 `generate_stream()` 生成器内部读取 `UploadFile`，此时请求上下文可能已关闭
+  - 解决：在返回 `StreamingResponse` 之前先读取文件内容到 `file_content_bytes`
+  - 参考 PPT 助手 `ppt.py` 的正确做法
+
+**修复效果：**
+- 文件上传后能正常解析并生成报告
+- 三阶段流程（分析文件 → 整理内容 → 生成报告）完整可用
 
 #### **Report 前端 - 重构 TaskCard 组件为受控模式**
 - ✅ **重构 `task-card/index.tsx`**（从187行减少到132行）

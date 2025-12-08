@@ -100,49 +100,57 @@ async def generate_report_v2(
             await stats_service.record_ai_call("report_v2")
     except Exception as e:
         logger.warning(f"[REPORT-V2][SID:{session_id}] 统计记录失败: {e}")
-    
+
+    # ✅ 在返回 StreamingResponse 之前先读取文件内容
+    # 避免在生成器内部读取时请求上下文已关闭导致 "read of closed file" 错误
+    file_content_bytes = None
+    file_filename = None
+    if file and file.filename:
+        file_content_bytes = await file.read()
+        file_filename = file.filename
+        logger.info(f"[REPORT-V2][SID:{session_id}] 文件已读取: {file_filename}, {len(file_content_bytes)} bytes")
+
     async def generate_stream():
         """生成 SSE 流式响应"""
         content_material = ""  # 用于生成报告的素材
         outline = None  # 大纲 JSON
-        
+
         try:
             # ========== 阶段1: 搜索/文件解析 ==========
-            
+
             # 1.1 文件解析（如果有文件）
-            if file and file.filename:
+            if file_content_bytes and file_filename:
                 yield _format_sse(SSEEventType.SEARCH_START, {
                     "message": "正在解析文件...",
                     "type": "file"
                 })
-                
+
                 # 验证文件类型
-                if not validate_file_extension(file.filename, SUPPORTED_EXTENSIONS):
+                if not validate_file_extension(file_filename, SUPPORTED_EXTENSIONS):
                     raise HTTPException(status_code=400, detail="不支持的文件类型")
-                
-                # 保存文件
-                file_title = get_file_title(Path(file.filename))
-                file_ext = '.' + file.filename.split('.')[-1].lower()
+
+                # 保存文件（使用已读取的内容）
+                file_title = get_file_title(Path(file_filename))
+                file_ext = '.' + file_filename.split('.')[-1].lower()
                 file_path = session_dir / f"{file_title}{file_ext}"
-                
-                file_content = await file.read()
+
                 with open(file_path, "wb") as f:
-                    f.write(file_content)
-                
+                    f.write(file_content_bytes)
+
                 # 提取文本
                 extracted_text, _ = await extract_text_and_images(file_path, session_dir)
                 content_material = extracted_text
-                
+
                 yield _format_sse(SSEEventType.SEARCH_DONE, {
                     "message": f"文件解析完成，提取 {len(extracted_text)} 字符",
                     "type": "file",
                     "char_count": len(extracted_text)
                 })
-                
+
                 logger.info(f"[REPORT-V2][SID:{session_id}] 文件解析完成: {len(extracted_text)} 字符")
-            
-            # 1.2 博查搜索（如果启用且无文件或需要补充）
-            if use_search and (not file or not file.filename):
+
+            # 1.2 博查搜索（如果启用且无文件）
+            if use_search and not file_content_bytes:
                 yield _format_sse(SSEEventType.SEARCH_START, {
                     "message": "正在搜索相关资料...",
                     "type": "search",

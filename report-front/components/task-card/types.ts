@@ -117,13 +117,23 @@ export function updateTasksByEvent(
   const newTasks = [...tasks];
 
   switch (eventType) {
-    // 阶段1: 搜索资料
-    case 'search_start':
-      updateTask(newTasks, 'search', 'running', payload?.message || '正在搜索...');
+    // 阶段1: 搜索资料 / 分析文件（根据 type 动态切换）
+    case 'search_start': {
+      const isFileMode = payload?.type === 'file';
+      updateTask(newTasks, 'search', 'running', payload?.message || (isFileMode ? '正在分析文件...' : '正在搜索...'), {
+        title: isFileMode ? '分析文件' : '搜索资料',
+        icon: isFileMode ? 'FileText' : 'Search'
+      });
       break;
-    case 'search_done':
-      updateTask(newTasks, 'search', 'completed', payload?.message || '搜索完成');
+    }
+    case 'search_done': {
+      const isFileMode = payload?.type === 'file';
+      updateTask(newTasks, 'search', 'completed', payload?.message || (isFileMode ? '文件分析完成' : '搜索完成'), {
+        title: isFileMode ? '分析文件' : '搜索资料',
+        icon: isFileMode ? 'FileText' : 'Search'
+      });
       break;
+    }
 
     // 阶段2: 整理内容
     case 'summarize_start':
@@ -161,12 +171,15 @@ function updateTask(
   tasks: TaskItem[],
   taskId: string,
   status: TaskStatus,
-  message?: string
+  message?: string,
+  options?: { title?: string; icon?: string }
 ): void {
   const task = tasks.find(t => t.id === taskId);
   if (task) {
     task.status = status;
     if (message) task.message = message;
+    if (options?.title) task.title = options.title;
+    if (options?.icon) task.icon = options.icon;
     if (status === 'running' && !task.startTime) {
       task.startTime = Date.now();
     }
