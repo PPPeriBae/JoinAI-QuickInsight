@@ -72,7 +72,7 @@ result = await service.handle(request)
 
 ## 5. 响应格式
 
-### 5.1 非流式响应
+### 5.1 非流式响应（占位符已替换为真实链接）
 
 ```python
 {
@@ -80,7 +80,7 @@ result = await service.handle(request)
     "search_results": {
         "count": 搜索结果数量
     },
-    "markdown_content": "生成的Markdown内容",
+    "markdown_content": "生成的Markdown内容（IMAGE_PLACEHOLDER_* 已替换为图片真实 URL）",
     "word_count": 实际生成字数,
     "generation_time_ms": 生成耗时(毫秒),
     "finish_reason": "完成原因(stop/timeout)"
@@ -106,12 +106,26 @@ result = await service.handle(request)
    {"stage": "content", "content": "生成的内容片段"}
    ```
 
-4. **完成阶段**：
+4. **图片就绪阶段**（可能出现 1~2 次，最多返回两张图片）：
+   ```json
+   {
+     "stage": "image_ready",
+     "image_count": 返回的图片数量,
+     "images": [
+       {"title": "图片标题", "url": "图片直链"},
+       ...
+     ]
+   }
+   ```
+   - 首次：在检测到占位符后并行图片搜索完成即推送。
+   - 结束补发：流式结束后会用全文占位符再补搜一次，若拿到更多图片会再次推送。
+
+5. **完成阶段**：
    ```json
    {"stage": "done", "word_count": 实际生成字数, "generation_time_ms": 生成耗时, "finish_reason": "完成原因"}
    ```
 
-5. **错误阶段**：
+6. **错误阶段**：
    ```json
    {"stage": "error", "error": true, "message": "错误信息"}
    ```
