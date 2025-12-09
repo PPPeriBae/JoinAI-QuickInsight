@@ -96,7 +96,6 @@ export const Preview = ({
     }
 
     const finalBaseUrl = customBaseUrl || baseUrl;
-    console.log('[Report-Iframe] 初始化流式渲染 iframe, baseUrl:', finalBaseUrl);
 
     // 使用 document.write 写入骨架 HTML
     doc.open();
@@ -117,7 +116,6 @@ export const Preview = ({
     doc.close();
 
     isReportIframeInitializedRef.current = true;
-    console.log('[Report-Iframe] 骨架 HTML 已写入, isReportIframeInitializedRef 设置为 true');
   }, [baseUrl, iframeRef]);
 
   // Report 模式：更新 iframe 内容（使用累积的完整内容，避免不完整 HTML 片段解析问题）
@@ -130,13 +128,10 @@ export const Preview = ({
     const doc = iframeRef.current.contentDocument;
     const container = doc.getElementById('report-content-container');
 
-    console.log('[Report-Iframe] updateIframeContent 调用, container 存在:', !!container, ', 累积内容长度:', accumulatedContent.length);
-
     if (container) {
       // 使用 innerHTML 设置累积的完整内容（而不是 insertAdjacentHTML 追加片段）
       // 这样可以避免不完整 HTML 片段（如 "<div "）被错误解析的问题
       container.innerHTML = accumulatedContent;
-      console.log('[Report-Iframe] 内容已更新, container.innerHTML 长度:', container.innerHTML.length);
 
       // 触发 lucide 图标渲染
       const win = iframeRef.current.contentWindow as any;
@@ -150,7 +145,6 @@ export const Preview = ({
       console.warn('[Report-Iframe] 未找到 report-content-container, 尝试设置到 body');
       if (doc.body) {
         doc.body.innerHTML = accumulatedContent;
-        console.log('[Report-Iframe] 内容已设置到 body');
       }
     }
   }, [iframeRef]);
@@ -187,8 +181,6 @@ export const Preview = ({
       return;
     }
 
-    console.log('[Report-Iframe] 写入完整 HTML, 长度:', fullHtml.length);
-
     // 使用 document.write 写入完整 HTML
     doc.open();
     doc.write(fullHtml);
@@ -203,7 +195,6 @@ export const Preview = ({
     }
 
     isReportIframeInitializedRef.current = true;
-    console.log('[Report-Iframe] 完整 HTML 已写入');
   }, [iframeRef]);
 
   // Report模式：通知父组件 iframe 操作接口已就绪

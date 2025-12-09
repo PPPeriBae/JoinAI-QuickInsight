@@ -73,6 +73,10 @@ class SSEEventType:
     SUMMARIZE_START = "summarize_start" # 开始整理内容
     SUMMARIZE_DONE = "summarize_done"   # 整理完成
 
+    # 阶段2.5: 图片搜索（可选）
+    IMAGE_SEARCH_START = "image_search_start"  # 开始搜索图片
+    IMAGE_SEARCH_DONE = "image_search_done"    # 图片搜索完成
+
     # 阶段3: 生成报告（Markdown → HTML）
     GENERATE_START = "generate_start"   # 开始生成报告
     CONTENT = "content"                 # HTML内容片段（流式）

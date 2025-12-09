@@ -2,16 +2,18 @@
 """
 Report V2 三阶段生成路由
 支持纯搜索模式和文件上传模式
-流程: 搜索资料 → 整理内容(Markdown) → 生成报告(HTML)
+流程: 搜索资料 → 整理内容(Markdown) → 图片搜索 → 生成报告(HTML)
 """
+import re
 import json
 import time
 import logging
 import uuid
 import asyncio
+import tempfile
 from datetime import datetime
 from pathlib import Path
-from typing import Optional, List, Dict, Any
+from typing import Optional, List, Dict, Any, Tuple
 
 from fastapi import APIRouter, HTTPException, File, UploadFile, Form
 from fastapi.responses import StreamingResponse
@@ -27,9 +29,11 @@ from app.services.bocha_search import (
     BochaSearchError,
     BochaSearchType,
 )
+from app.services.bocha_image_search import BochaImageSearcher
 from app.services.stats_service import StatsService
 from app.services.prompt import SEARCH_SUMMARIZE_SYSTEM_PROMPT, SEARCH_SUMMARIZE_USER_PROMPT_TEMPLATE
 from app.utils.logger import log_llm_request, log_llm_response
+from app.config import settings
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -66,8 +70,10 @@ async def generate_report_v2(
     file: Optional[UploadFile] = File(default=None),
 ):
     """
-    两阶段报告生成 API
-    
+    三阶段报告生成 API
+
+    流程: 搜索资料/分析文件 → 整理内容(Markdown) → 生成报告(HTML)
+
     Args:
         query: 用户查询或报告主题
         model: 使用的模型名称
@@ -75,23 +81,16 @@ async def generate_report_v2(
         use_search: 是否使用博查搜索
         search_type: 搜索类型 (ai/web)
         file: 上传的文件（可选）
-    
+
     Returns:
         StreamingResponse: SSE 流式响应
     """
     session_id = str(uuid.uuid4())
     request_id = f"report_v2_{session_id}"
-    
+
     logger.info(f"[REPORT-V2][SID:{session_id}] 开始处理: query='{query}', model='{model}', "
                 f"use_search={use_search}, has_file={file is not None}")
-    
-    # 创建会话目录
-    current_file = Path(__file__)
-    output_base_dir = current_file.parent / "report" / "test" / "output"
-    output_base_dir.mkdir(parents=True, exist_ok=True)
-    session_dir = output_base_dir / session_id
-    session_dir.mkdir(exist_ok=True)
-    
+
     # 记录 API 调用统计
     try:
         db = get_database()
@@ -129,17 +128,22 @@ async def generate_report_v2(
                 if not validate_file_extension(file_filename, SUPPORTED_EXTENSIONS):
                     raise HTTPException(status_code=400, detail="不支持的文件类型")
 
-                # 保存文件（使用已读取的内容）
-                file_title = get_file_title(Path(file_filename))
-                file_ext = '.' + file_filename.split('.')[-1].lower()
-                file_path = session_dir / f"{file_title}{file_ext}"
+                # 使用临时目录处理文件（处理完自动清理）
+                with tempfile.TemporaryDirectory(prefix=f"report_{session_id}_") as temp_dir:
+                    temp_path = Path(temp_dir)
 
-                with open(file_path, "wb") as f:
-                    f.write(file_content_bytes)
+                    # 保存文件到临时目录
+                    file_title = get_file_title(Path(file_filename))
+                    file_ext = '.' + file_filename.split('.')[-1].lower()
+                    file_path = temp_path / f"{file_title}{file_ext}"
 
-                # 提取文本
-                extracted_text, _ = await extract_text_and_images(file_path, session_dir)
-                content_material = extracted_text
+                    with open(file_path, "wb") as f:
+                        f.write(file_content_bytes)
+
+                    # 提取文本（图片也在临时目录，处理完自动清理）
+                    extracted_text, _ = await extract_text_and_images(file_path, temp_path)
+                    content_material = extracted_text
+                # 临时目录在这里自动删除
 
                 yield _format_sse(SSEEventType.SEARCH_DONE, {
                     "message": f"文件解析完成，提取 {len(extracted_text)} 字符",
@@ -233,6 +237,27 @@ async def generate_report_v2(
 
             logger.info(f"[REPORT-V2][SID:{session_id}] 内容整理完成: {len(markdown_content)} 字符")
 
+            # ========== 阶段2.5: 图片搜索（如果有占位符）==========
+            # 兼容 LLM 拼写错误：PLACEHOLDER / PACEHOLDER / PLACEHODLER 等
+            if re.search(r"IMAGE_PLA?CE?HOLDER_\d+", markdown_content, re.IGNORECASE):
+                yield _format_sse(SSEEventType.IMAGE_SEARCH_START, {
+                    "message": "正在搜索配图..."
+                })
+
+                markdown_content, image_count = await _process_image_placeholders(
+                    markdown_content=markdown_content,
+                    session_id=session_id,
+                    request_id=request_id,
+                    timeout=3.0
+                )
+
+                yield _format_sse(SSEEventType.IMAGE_SEARCH_DONE, {
+                    "message": f"配图搜索完成",
+                    "image_count": image_count
+                })
+
+                logger.info(f"[REPORT-V2][SID:{session_id}] 图片处理完成: 替换 {image_count} 张图片")
+
             # ========== 阶段3: 生成报告（Markdown → HTML）==========
             yield _format_sse(SSEEventType.GENERATE_START, {
                 "message": "正在生成报告..."
@@ -253,7 +278,7 @@ async def generate_report_v2(
             # ========== 完成 ==========
             yield _format_sse(SSEEventType.DONE, {
                 "message": "报告生成完成",
-                "session_dir": str(session_dir)
+                "session_id": session_id
             })
 
             logger.info(f"[REPORT-V2][SID:{session_id}] 报告生成完成")
@@ -430,3 +455,176 @@ async def _generate_html_stream(
         logger.error(f"[REPORT-V2][SID:{session_id}] HTML 生成失败: {e}", exc_info=True)
         yield f"<html><body><h1>生成失败</h1><p>{str(e)}</p></body></html>"
 
+
+# ========== 图片搜索相关函数 ==========
+
+def _get_image_searcher() -> BochaImageSearcher:
+    """获取图片搜索器实例"""
+    image_search_url = getattr(settings, "bocha_web_search_url", "") or "https://api.bocha.cn/v1/web-search"
+    image_search_url = image_search_url.replace("web_search", "web-search")
+    return BochaImageSearcher(api_key=settings.bocha_api_key, url=image_search_url)
+
+
+def _extract_image_titles(content: str, max_titles: int = 2) -> List[str]:
+    """
+    从 Markdown 中提取图片占位符的标题，用作图片搜索关键词
+    例如: ![AI医疗应用](IMAGE_PLACEHOLDER_1) → "AI医疗应用"
+
+    兼容 LLM 拼写错误：PLACEHOLDER / PACEHOLDER / PLACEHODLER 等
+    """
+    if not content:
+        return []
+    # 宽松正则：IMAGE_P[L]A[C]EHOLDER_数字，兼容常见拼写错误
+    pattern = re.compile(r"!\[(.*?)\]\(IMAGE_P[LA]*CE?H?O?L?DER_\d+\)", re.IGNORECASE)
+    titles = []
+    for match in pattern.finditer(content):
+        title = (match.group(1) or "").strip()
+        if not title:
+            continue
+        titles.append(title[:40])  # 限制长度
+        if len(titles) >= max_titles:
+            break
+    return titles
+
+
+def _replace_image_placeholders(content: str, images: List[Dict[str, str]], max_replace: int = 2) -> str:
+    """
+    按顺序替换 IMAGE_PLACEHOLDER_X 为真实图片 URL
+    images: [{"title": "...", "url": "..."}]
+
+    兼容 LLM 拼写错误：PLACEHOLDER / PACEHOLDER 等
+    """
+    if not content or not images:
+        return content
+
+    # 宽松正则，兼容常见拼写错误
+    pattern = re.compile(r"IMAGE_P[LA]*CE?H?O?L?DER_\d+", re.IGNORECASE)
+    placeholders = pattern.findall(content)
+    if not placeholders:
+        return content
+
+    result = content
+    for placeholder, img in zip(placeholders[:max_replace], images[:max_replace]):
+        if not img or not img.get("url"):
+            continue
+        result = result.replace(placeholder, img["url"], 1)
+    return result
+
+
+async def _check_image_url_valid(url: str, timeout: float = 2.0) -> bool:
+    """
+    校验图片 URL 是否有效（HTTP 200 且 Content-Type 包含 image）
+    """
+    if not url:
+        return False
+    try:
+        import httpx
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            resp = await client.head(url, follow_redirects=True)
+            if resp.status_code != 200:
+                return False
+            content_type = resp.headers.get("content-type", "")
+            # 允许 image/* 或没有明确 content-type 的情况
+            if content_type and "image" not in content_type.lower() and "octet-stream" not in content_type.lower():
+                return False
+            return True
+    except Exception:
+        return False
+
+
+async def _search_single_image(
+    searcher: BochaImageSearcher,
+    title: str,
+    timeout: float = 5.0
+) -> Optional[Dict[str, str]]:
+    """
+    搜索单张图片（带超时保护 + 有效性校验）
+    返回: {"title": "...", "url": "..."} 或 None
+
+    博查图片搜索返回格式:
+    [{"title": "...", "url": "图片URL", "thumbnail_url": "...", ...}, ...]
+    """
+    try:
+        raw_results = await asyncio.wait_for(
+            asyncio.to_thread(searcher.search, title, "all", 10),  # 多搜几个备选
+            timeout=timeout
+        )
+        if raw_results and len(raw_results) > 0:
+            # 遍历结果，找到第一个有效的图片 URL
+            for item in raw_results:
+                if isinstance(item, dict):
+                    # 优先使用 url 字段
+                    url = item.get("url") or item.get("thumbnail_url")
+                    if url:
+                        # 校验图片 URL 有效性
+                        if await _check_image_url_valid(url):
+                            logger.info(f"[IMAGE-SEARCH] 找到有效图片: {title} -> {url[:60]}...")
+                            return {"title": title, "url": url}
+                        else:
+                            logger.debug(f"[IMAGE-SEARCH] 图片无效，跳过: {url[:60]}...")
+            logger.warning(f"[IMAGE-SEARCH] 所有图片都无效: {title}")
+        return None
+    except asyncio.TimeoutError:
+        logger.warning(f"[IMAGE-SEARCH] 搜索超时: {title}")
+        return None
+    except Exception as e:
+        logger.warning(f"[IMAGE-SEARCH] 搜索失败: {title}, error={e}")
+        return None
+
+
+async def _process_image_placeholders(
+    markdown_content: str,
+    session_id: str,
+    request_id: str,
+    timeout: float = 3.0
+) -> Tuple[str, int]:
+    """
+    处理 Markdown 中的图片占位符（并行搜索）
+
+    Args:
+        markdown_content: 包含占位符的 Markdown 内容
+        session_id: 会话 ID
+        request_id: 请求 ID
+        timeout: 单次搜索超时时间（秒）
+
+    Returns:
+        (处理后的内容, 替换的图片数量)
+    """
+    # 提取占位符中的标题
+    titles = _extract_image_titles(markdown_content, max_titles=2)
+    if not titles:
+        logger.info(f"[REPORT-V2][SID:{session_id}] 未发现图片占位符，跳过图片搜索")
+        return markdown_content, 0
+
+    logger.info(f"[REPORT-V2][SID:{session_id}] 开始并行搜索 {len(titles)} 张图片: {titles}")
+
+    start_time = time.time()
+    searcher = _get_image_searcher()
+
+    # 并行搜索所有图片
+    tasks = [_search_single_image(searcher, title, timeout) for title in titles]
+    results = await asyncio.gather(*tasks, return_exceptions=True)
+
+    # 过滤有效结果
+    images = []
+    for result in results:
+        if isinstance(result, dict) and result.get("url"):
+            images.append(result)
+
+    duration_ms = (time.time() - start_time) * 1000
+    logger.info(f"[REPORT-V2][SID:{session_id}] 图片搜索完成，耗时: {duration_ms:.0f}ms, 找到: {len(images)}/{len(titles)}")
+
+    if not images:
+        # 没找到图片，清理占位符（兼容拼写错误）
+        cleaned_content = re.sub(
+            r"!\[.*?\]\(IMAGE_P[LA]*CE?H?O?L?DER_\d+\)\s*",
+            "",
+            markdown_content,
+            flags=re.IGNORECASE
+        )
+        return cleaned_content, 0
+
+    # 替换占位符为真实 URL
+    processed_content = _replace_image_placeholders(markdown_content, images, max_replace=2)
+
+    return processed_content, len(images)

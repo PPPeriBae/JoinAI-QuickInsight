@@ -6,7 +6,97 @@
 
 ---
 
-## [Unreleased] - 2025-12-08
+## [Unreleased] - 2025-12-09
+
+### ✨ **新功能**
+
+#### **Report 后端 - 集成图片搜索功能**
+- ✅ **修改 `report/models.py`**
+  - 新增 SSE 事件类型：`IMAGE_SEARCH_START`、`IMAGE_SEARCH_DONE`
+- ✅ **修改 `report_router_v2.py`**
+  - 新增图片搜索相关函数：
+    - `_get_image_searcher()` - 获取博查图片搜索器
+    - `_extract_image_titles()` - 从 Markdown 提取图片占位符标题
+    - `_replace_image_placeholders()` - 替换占位符为真实图片 URL
+    - `_search_single_image()` - 单张图片搜索（带超时保护）
+    - `_process_image_placeholders()` - 并行处理图片占位符
+  - 在阶段2和阶段3之间新增"阶段2.5"图片处理流程
+
+**实现方式：**
+- 阶段2 生成的 Markdown 中可包含图片占位符：`![标题](IMAGE_PLACEHOLDER_1)`
+- 系统自动提取占位符中的标题作为搜索关键词
+- 并行调用博查图片搜索 API（最多2张，超时3秒）
+- 将占位符替换为真实图片 URL 后再进入阶段3
+
+**性能影响：**
+- 并行搜索，仅增加 0.5-2 秒（占总时长约 5-10%）
+- 超时保护：单次搜索超过3秒自动跳过
+- 失败处理：搜索失败时清理占位符，不影响报告生成
+
+### 🐛 **Bug 修复**
+
+#### **修复 PR #85 引入的图片丢失问题**
+- ✅ **修改 `services/prompt.py`**
+  - 原因：PR #85 修改了图片规范，加入逃逸条件"若无图片资源可跳过"
+  - 问题：博查搜索结果无直接图片 URL → LLM 跳过图片插入 → 报告无图片
+  - 修复：去掉逃逸条件，改为"**必须**插入1-2个图片占位符"
+
+#### **修复图片搜索结果解析问题**
+- ✅ **修改 `report_router_v2.py` 中的 `_search_single_image` 函数**
+  - 原因：博查图片搜索返回的字段是 `url` 而非 `imageUrl`
+  - 问题：代码查找 `imageUrl` 字段，导致无法提取图片 URL
+  - 修复：改为查找 `url` 或 `thumbnail_url` 字段
+
+#### **修复图片 403 防盗链问题**
+- ✅ **修改 `services/bocha_image_search.py` 中的图片源白名单**
+  - 原因：`zcool.com.cn`（站酷）和 `huaban.com`（花瓣网）有防盗链机制
+  - 问题：前端加载图片时返回 403 Forbidden
+  - 修复：移除有防盗链的网站，保留 unsplash、pexels、chinadaily 等无防盗链的图片源
+
+#### **修复图片 404 失效问题**
+- ✅ **新增 `_check_image_url_valid` 函数校验图片有效性**
+  - 原因：博查搜索返回的部分图片 URL 已过期/失效（404）
+  - 问题：第一张图显示不出来，因为链接已失效
+  - 修复：在替换占位符前用 HEAD 请求校验图片 URL，跳过无效的，自动尝试下一个
+
+#### **修复 LLM 占位符拼写错误问题**
+- ✅ **修改正则表达式，兼容常见拼写错误**
+  - 原因：LLM 有时会生成 `IMAGE_PACEHOLDER_2`（少了 L）等拼写错误
+  - 问题：正则匹配不到错误拼写，占位符未被替换
+  - 修复：使用宽松正则 `IMAGE_P[LA]*CE?H?O?L?DER_\d+` 兼容多种拼写变体
+
+---
+
+## [Previous] - 2025-12-08
+
+### 🧹 **代码清理**
+
+#### **Report 前端 - 清理调试日志**
+- ✅ **修改 `preview/index.tsx`**（从505行减少到496行）
+  - 删除 7 条 `[Report-Iframe]` 调试日志（`console.log`）
+  - 保留 6 条警告日志（`console.warn`）用于异常情况排查
+
+#### **Report 后端 - 修复注释不一致**
+- ✅ **修改 `report_router_v2.py`**
+  - 函数注释从"两阶段"改为"三阶段"
+  - 补充流程说明：搜索资料/分析文件 → 整理内容 → 生成报告
+
+#### **Report 后端 - 优化临时目录管理 & 删除旧版 API**
+- ✅ **修改 `report_router_v2.py`**
+  - 博查搜索模式：不再创建临时目录（完全内存操作）
+  - 文件上传模式：使用 `tempfile.TemporaryDirectory()` 自动清理
+  - 删除硬编码的 `report/test/output` 路径
+- ✅ **修改 `main.py`**
+  - 移除旧版 `report_router` 路由注册
+- ✅ **删除文件**
+  - `report_router.py`（旧版 API，已废弃）
+  - `report/html_validator.py`（仅旧版 API 使用）
+  - `report/test/` 目录（约 80 个测试会话数据）
+
+**优化效果：**
+- 博查搜索模式：零磁盘写入
+- 文件上传模式：临时文件自动清理，不留痕迹
+- 代码精简：删除约 400 行废弃代码
 
 ### 🏗️ **组件架构优化**
 

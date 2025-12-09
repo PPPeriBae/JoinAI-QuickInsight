@@ -14,23 +14,27 @@ class BochaImageSearcher:
         self.url = url
         
         # 预置的高质量图片源（域名白名单）
+        # 注意：移除了有防盗链的网站（zcool.com.cn, huaban.com）
         self.site_groups = {
-            # 高清无版权/素材站
+            # 高清无版权/素材站（推荐，无防盗链）
             "stock": [
-                "unsplash.com", "pexels.com", "pixabay.com", "500px.com", "vcg.com"
+                "unsplash.com", "pexels.com", "pixabay.com", "500px.com"
             ],
             # 新闻/权威媒体
             "news": [
                 "gettyimages.com", "reuters.com", "bbc.com", "chinadaily.com.cn", "xinhuanet.com"
             ],
-            # 设计/艺术
+            # 设计/艺术（移除有防盗链的 huaban.com, zcool.com.cn）
             "design": [
-                "behance.net", "dribbble.com", "artstation.com", "huaban.com", "zcool.com.cn"
+                "behance.net", "dribbble.com", "artstation.com"
             ],
-            "all":[
-                "unsplash.com", "pexels.com", "pixabay.com", "500px.com", "vcg.com",
+            "all": [
+                # 优先无防盗链的素材站
+                "unsplash.com", "pexels.com", "pixabay.com", "500px.com",
+                # 新闻媒体
                 "gettyimages.com", "reuters.com", "bbc.com", "chinadaily.com.cn", "xinhuanet.com",
-                "behance.net", "dribbble.com", "artstation.com", "huaban.com", "zcool.com.cn",
+                # 设计社区（无防盗链）
+                "behance.net", "dribbble.com", "artstation.com",
             ]
         }
 
