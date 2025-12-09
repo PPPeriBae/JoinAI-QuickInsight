@@ -535,34 +535,46 @@ async def _check_image_url_valid(url: str, timeout: float = 2.0) -> bool:
 async def _search_single_image(
     searcher: BochaImageSearcher,
     title: str,
-    timeout: float = 5.0
+    timeout: float = 5.0,
+    exclude_urls: Optional[set] = None
 ) -> Optional[Dict[str, str]]:
     """
-    搜索单张图片（带超时保护 + 有效性校验）
+    搜索单张图片（带超时保护 + 有效性校验 + 去重）
     返回: {"title": "...", "url": "..."} 或 None
+
+    Args:
+        searcher: 图片搜索器
+        title: 搜索关键词
+        timeout: 超时时间
+        exclude_urls: 需要排除的 URL 集合（用于去重）
 
     博查图片搜索返回格式:
     [{"title": "...", "url": "图片URL", "thumbnail_url": "...", ...}, ...]
     """
+    exclude_urls = exclude_urls or set()
     try:
         raw_results = await asyncio.wait_for(
             asyncio.to_thread(searcher.search, title, "all", 10),  # 多搜几个备选
             timeout=timeout
         )
         if raw_results and len(raw_results) > 0:
-            # 遍历结果，找到第一个有效的图片 URL
+            # 遍历结果，找到第一个有效且不重复的图片 URL
             for item in raw_results:
                 if isinstance(item, dict):
                     # 优先使用 url 字段
                     url = item.get("url") or item.get("thumbnail_url")
                     if url:
+                        # 跳过已使用的 URL（去重）
+                        if url in exclude_urls:
+                            logger.debug(f"[IMAGE-SEARCH] 图片重复，跳过: {url[:60]}...")
+                            continue
                         # 校验图片 URL 有效性
                         if await _check_image_url_valid(url):
                             logger.info(f"[IMAGE-SEARCH] 找到有效图片: {title} -> {url[:60]}...")
                             return {"title": title, "url": url}
                         else:
                             logger.debug(f"[IMAGE-SEARCH] 图片无效，跳过: {url[:60]}...")
-            logger.warning(f"[IMAGE-SEARCH] 所有图片都无效: {title}")
+            logger.warning(f"[IMAGE-SEARCH] 所有图片都无效或重复: {title}")
         return None
     except asyncio.TimeoutError:
         logger.warning(f"[IMAGE-SEARCH] 搜索超时: {title}")
@@ -579,7 +591,7 @@ async def _process_image_placeholders(
     timeout: float = 3.0
 ) -> Tuple[str, int]:
     """
-    处理 Markdown 中的图片占位符（并行搜索）
+    处理 Markdown 中的图片占位符（串行搜索，支持去重）
 
     Args:
         markdown_content: 包含占位符的 Markdown 内容
@@ -596,20 +608,19 @@ async def _process_image_placeholders(
         logger.info(f"[REPORT-V2][SID:{session_id}] 未发现图片占位符，跳过图片搜索")
         return markdown_content, 0
 
-    logger.info(f"[REPORT-V2][SID:{session_id}] 开始并行搜索 {len(titles)} 张图片: {titles}")
+    logger.info(f"[REPORT-V2][SID:{session_id}] 开始搜索 {len(titles)} 张图片（带去重）: {titles}")
 
     start_time = time.time()
     searcher = _get_image_searcher()
 
-    # 并行搜索所有图片
-    tasks = [_search_single_image(searcher, title, timeout) for title in titles]
-    results = await asyncio.gather(*tasks, return_exceptions=True)
-
-    # 过滤有效结果
+    # 串行搜索，支持去重（后一张图排除前面已用的 URL）
     images = []
-    for result in results:
-        if isinstance(result, dict) and result.get("url"):
+    used_urls: set = set()
+    for title in titles:
+        result = await _search_single_image(searcher, title, timeout, exclude_urls=used_urls)
+        if result and result.get("url"):
             images.append(result)
+            used_urls.add(result["url"])
 
     duration_ms = (time.time() - start_time) * 1000
     logger.info(f"[REPORT-V2][SID:{session_id}] 图片搜索完成，耗时: {duration_ms:.0f}ms, 找到: {len(images)}/{len(titles)}")
