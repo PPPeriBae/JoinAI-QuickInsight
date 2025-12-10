@@ -90,21 +90,53 @@ class BochaImageSearcher:
 
     def _process_results(self, data):
         results = []
+        data_block = data.get("data") or {}
 
-        # 1) 提取图片结果（优先使用 images.value 的 contentUrl）
-        images_block = (data.get("data") or {}).get("images") or {}
+        # 1) 构建 hostPageUrl → webPage 标题的映射
+        # 博查的 images 没有 name，但 webPages 有，需要关联
+        webpages_block = data_block.get("webPages") or {}
+        webpage_values = webpages_block.get("value") or []
+
+        # 映射：页面URL → 页面标题
+        url_to_title = {}
+        for wp in webpage_values:
+            page_url = wp.get("url") or ""
+            page_name = wp.get("name") or ""
+            if page_url and page_name:
+                url_to_title[page_url] = page_name
+                # 同时用 displayUrl 做映射（有时候 hostPageUrl 匹配的是 displayUrl）
+                display_url = wp.get("displayUrl") or ""
+                if display_url:
+                    url_to_title[display_url] = page_name
+
+        # 2) 提取图片结果，关联 webPages 标题
+        images_block = data_block.get("images") or {}
         image_values = images_block.get("value") or []
+
         for item in image_values:
             content_url = item.get("contentUrl") or item.get("thumbnailUrl")
             if not content_url:
                 continue
+
+            host_page_url = item.get("hostPageUrl") or ""
+
+            # 尝试从 webPages 映射中获取标题
+            title = item.get("name") or ""
+            if not title and host_page_url:
+                title = url_to_title.get(host_page_url, "")
+            if not title:
+                # 尝试用 hostPageDisplayUrl
+                display_url = item.get("hostPageDisplayUrl") or ""
+                title = url_to_title.get(display_url, "")
+
             results.append({
-                "title": item.get("name") or "图片",
+                "title": title or "图片",
                 "url": content_url,
                 "snippet": item.get("thumbnailUrl") or "",
-                "host_page_url": item.get("hostPageUrl"),
+                "host_page_url": host_page_url,
                 "thumbnail_url": item.get("thumbnailUrl"),
             })
+
         # 3) 错误提示
         if data.get("code") not in (None, 200) and data.get("msg"):
             print(f"API 返回错误: {data.get('msg')}")
