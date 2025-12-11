@@ -885,8 +885,9 @@ IMAGE_DOMAIN_BLACKLIST = [
     "zcool.cn",      # 站酷，有防盗链（匹配 zcool.cn 和 zcool.com.cn）
 ]
 
-# 最小图片文件大小（字节），过滤太小的图片
-MIN_IMAGE_SIZE = 10 * 1024  # 10KB
+# 图片文件大小限制（字节）
+MIN_IMAGE_SIZE = 10 * 1024  # 10KB，过滤小图标/二维码
+MAX_IMAGE_SIZE = 500 * 1024  # 500KB，手机端友好（桌面端可设为1MB）
 
 # URL 评分：负面关键词（不相关领域，降权）
 IMAGE_URL_NEGATIVE_KEYWORDS = [
@@ -1112,7 +1113,13 @@ async def _check_image_url_valid(url: str, timeout: float = 2.0) -> bool:
             if content_type and "image" not in content_type.lower() and "octet-stream" not in content_type.lower():
                 return False
 
-            # 3. 检查 Content-Length（过滤小图片）
+            # 3. 检查 Content-Disposition（过滤强制下载的图片）
+            content_disp = resp.headers.get("content-disposition", "")
+            if "attachment" in content_disp.lower():
+                logger.debug(f"[IMAGE-FILTER] 图片被设置为强制下载，跳过: {url[:60]}...")
+                return False
+
+            # 4. 检查 Content-Length（过滤过小或过大的图片）
             content_length = resp.headers.get("content-length", "")
             if content_length:
                 try:
@@ -1120,10 +1127,13 @@ async def _check_image_url_valid(url: str, timeout: float = 2.0) -> bool:
                     if size < MIN_IMAGE_SIZE:
                         logger.debug(f"[IMAGE-FILTER] 图片太小 ({size} bytes < {MIN_IMAGE_SIZE}): {url[:60]}...")
                         return False
+                    if size > MAX_IMAGE_SIZE:
+                        logger.debug(f"[IMAGE-FILTER] 图片太大 ({size} bytes > {MAX_IMAGE_SIZE}): {url[:60]}...")
+                        return False
                 except ValueError:
                     pass  # 无法解析大小，不过滤
             else:
-                # 4. 如果没有 Content-Length，发起 GET 请求读取部分数据检查实际大小
+                # 5. 如果没有 Content-Length，发起 GET 请求读取部分数据检查实际大小
                 logger.debug(f"[IMAGE-FILTER] 没有 Content-Length，发起 GET 请求检查: {url[:60]}...")
                 try:
                     get_resp = await client.get(url, follow_redirects=True)
@@ -1134,6 +1144,9 @@ async def _check_image_url_valid(url: str, timeout: float = 2.0) -> bool:
                     actual_size = len(get_resp.content)
                     if actual_size < MIN_IMAGE_SIZE:
                         logger.debug(f"[IMAGE-FILTER] 实际图片太小 ({actual_size} bytes < {MIN_IMAGE_SIZE}): {url[:60]}...")
+                        return False
+                    if actual_size > MAX_IMAGE_SIZE:
+                        logger.debug(f"[IMAGE-FILTER] 实际图片太大 ({actual_size} bytes > {MAX_IMAGE_SIZE}): {url[:60]}...")
                         return False
                 except Exception as e:
                     logger.debug(f"[IMAGE-FILTER] GET 请求失败: {url[:60]}... - {e}")

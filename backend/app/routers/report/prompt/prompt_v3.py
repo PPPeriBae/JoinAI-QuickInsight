@@ -34,7 +34,7 @@ REPORT_GENERATE_SYSTEM_PROMPT = """你是一名专业的内容研究员和网页
 TITLE: 【15字以内的标题】
 
 <div class="title-group">
-  <span class="title-tag">AI 生成 · 基于搜索结果</span>
+  <span class="title-tag">聚智速览 · 基于AI搜索生成</span>
   <h1 class="title-group-main">【与TITLE相同】</h1>
   <hr class="title-hr">
 </div>
@@ -108,7 +108,10 @@ TITLE: 【15字以内的标题】
 
 **图片规范**：
 - 每篇文章插入 1-2 张图片
-- alt 格式：`描述词1 描述词2|领域`，例如 `乔布斯 iPhone|科技`
+- alt 格式：`核心主体 具体特征|领域`，例如：
+  * 人物/地点：包含全名或地理位置，如 `故宫太和殿 北京|建筑`、`乔布斯 苹果发布会|科技`
+  * 产品/事物：包含品牌或类别，如 `特斯拉Model3 电动车|汽车`、`iPhone15 手机|科技`
+  * 避免过于宽泛的词汇（如"红墙黄瓦"、"现代化"），优先使用专有名词
 - 描述必须包含文章主题的核心词
 - 两张图片的描述必须完全不同
 

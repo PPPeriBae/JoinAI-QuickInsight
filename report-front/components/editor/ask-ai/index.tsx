@@ -101,17 +101,25 @@ function assembleFullHtml(title: string, bodyContent: string): string {
   // 等待 DOM 和图片加载完成
   function initImageContainers() {
     document.querySelectorAll('body img').forEach(function(img) {
-      // 跳过已处理的图片
+      // 跳过已处理的图片（通过父容器或标记属性判断）
       if (img.parentElement && img.parentElement.classList.contains('image-container')) return;
+      if (img.getAttribute('data-zoom-processed') === 'true') return;
 
       // 图片加载完成后检测是否需要放大功能
       function checkAndWrap() {
+        // 再次检查，避免在异步加载期间被重复处理
+        if (img.parentElement && img.parentElement.classList.contains('image-container')) return;
+        if (img.getAttribute('data-zoom-processed') === 'true') return;
+
         // 判断图片是否被压缩（原始尺寸 > 显示尺寸）
         var isCompressed = img.naturalWidth > img.clientWidth + 10 || img.naturalHeight > img.clientHeight + 10;
         // 或者是长图（高度 > 500px 或 高宽比 > 1.5）
         var isLongImage = img.naturalHeight > 500 || (img.naturalHeight / img.naturalWidth) > 1.5;
 
         if (isCompressed || isLongImage) {
+          // 标记为已处理
+          img.setAttribute('data-zoom-processed', 'true');
+
           // 创建容器
           var container = document.createElement('div');
           container.className = 'image-container';
@@ -122,6 +130,9 @@ function assembleFullHtml(title: string, bodyContent: string): string {
           container.addEventListener('click', function() {
             this.classList.toggle('expanded');
           });
+        } else {
+          // 即使不需要容器，也标记为已处理
+          img.setAttribute('data-zoom-processed', 'true');
         }
       }
 
