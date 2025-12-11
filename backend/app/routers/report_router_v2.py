@@ -224,6 +224,7 @@ async def generate_report_v2(
             sliding_buffer = ""  # 滑动缓冲区（最近300字符，用于检测跨chunk的占位符）
             detected_placeholder_ids = set()  # 已检测到的占位符ID（避免重复搜索）
             pending_search_tasks = []  # 进行中的异步搜索任务
+            sent_image_ids = set()  # 记录已发送的图片ID，避免重复发送
 
             # 获取图片搜索器（在流式开始前获取，供所有搜索任务共用）
             searcher = _get_image_searcher()
@@ -294,6 +295,18 @@ async def generate_report_v2(
                         task = asyncio.create_task(_search_single_image_task(p))
                         pending_search_tasks.append(task)
 
+                # ========== 实时检查并发送已完成的图片URL ==========
+                for task in pending_search_tasks[:]:  # 使用切片避免在迭代时修改列表
+                    if task.done() and task not in sent_image_ids:
+                        try:
+                            result = task.result()
+                            if result and result['placeholder_id'] not in sent_image_ids:
+                                yield _format_sse(SSEEventType.IMAGE_READY, result)
+                                sent_image_ids.add(result['placeholder_id'])
+                                logger.info(f"[REPORT-V3][SID:{session_id}] 图片实时发送: id={result['placeholder_id']}, url={result['url'][:50]}...")
+                        except Exception as e:
+                            logger.warning(f"[REPORT-V3][SID:{session_id}] 图片搜索任务异常: {e}")
+
             logger.info(f"[REPORT-V3][SID:{session_id}] HTML生成完成，流式过程中已启动 {len(pending_search_tasks)} 个搜索任务")
 
             # 流式完成后，从完整HTML中补充检测遗漏的占位符
@@ -305,16 +318,17 @@ async def generate_report_v2(
                     task = asyncio.create_task(_search_single_image_task(p))
                     pending_search_tasks.append(task)
 
-            logger.info(f"[REPORT-V3][SID:{session_id}] 共 {len(pending_search_tasks)} 个图片搜索任务，等待完成...")
+            logger.info(f"[REPORT-V3][SID:{session_id}] 共 {len(pending_search_tasks)} 个图片搜索任务，已发送 {len(sent_image_ids)} 个，等待剩余完成...")
 
-            # ========== 等待所有图片搜索完成，逐个返回结果 ==========
+            # ========== 等待剩余未完成的图片搜索任务，逐个返回结果 ==========
             if pending_search_tasks:
                 for task in asyncio.as_completed(pending_search_tasks):
                     try:
                         result = await task
-                        if result:
+                        if result and result['placeholder_id'] not in sent_image_ids:
                             yield _format_sse(SSEEventType.IMAGE_READY, result)
-                            logger.info(f"[REPORT-V3][SID:{session_id}] 图片就绪: id={result['placeholder_id']}, url={result['url'][:50]}...")
+                            sent_image_ids.add(result['placeholder_id'])
+                            logger.info(f"[REPORT-V3][SID:{session_id}] 图片补发: id={result['placeholder_id']}, url={result['url'][:50]}...")
                     except Exception as e:
                         logger.warning(f"[REPORT-V3][SID:{session_id}] 图片搜索任务异常: {e}")
 
@@ -344,159 +358,7 @@ async def generate_report_v2(
     )
 
 
-async def _generate_markdown_summary(
-    content: str,
-    query: str,
-    model: str,
-    session_id: str,
-    request_id: str
-) -> Optional[str]:
-    """
-    整理内容，生成 Markdown 格式的文档
-    使用 search_and_summarize 中的 prompt 模板
-    """
-    try:
-        actual_model = _get_actual_model(model)
 
-        # 构建 summarize prompt（参考 search_and_summarize.py）
-        current_date = datetime.now().strftime("%Y年%m月%d日")
-        target_words = 2500  # 默认目标字数
-
-        user_prompt = SEARCH_SUMMARIZE_USER_PROMPT_TEMPLATE.format(
-            query=query,
-            search_context=content,
-            target_words=target_words,
-            current_date=current_date,
-            source_count=1,  # 简化，默认1个来源
-        )
-
-        messages = [
-            {"role": "system", "content": SEARCH_SUMMARIZE_SYSTEM_PROMPT},
-            {"role": "user", "content": user_prompt}
-        ]
-
-        # 记录请求
-        asyncio.create_task(log_llm_request(
-            model=actual_model,
-            messages=messages,
-            session_id=session_id,
-            request_id=f"{request_id}_summarize",
-            temperature=0.6,
-            max_tokens=8192,
-            stream=False
-        ))
-
-        llm_start = time.time()
-        client = create_openai_client(actual_model)
-
-        logger.info(f"[REPORT-V2][SID:{session_id}] 调用 LLM 整理内容，模型: {actual_model}")
-
-        # 非流式调用
-        response = await client.chat.completions.create(
-            model=actual_model,
-            messages=messages,
-            temperature=0.6,
-            max_tokens=8192,
-            stream=False,
-        )
-
-        markdown_content = response.choices[0].message.content or ""
-        finish_reason = response.choices[0].finish_reason or "stop"
-        llm_duration = (time.time() - llm_start) * 1000
-
-        # 记录响应
-        asyncio.create_task(log_llm_response(
-            response=markdown_content,
-            duration_ms=llm_duration,
-            session_id=session_id,
-            request_id=f"{request_id}_summarize",
-            finish_reason=finish_reason,
-            is_stream=False
-        ))
-
-        logger.info(f"[REPORT-V2][SID:{session_id}] 内容整理完成，耗时: {llm_duration:.0f}ms, 字数: {len(markdown_content)}")
-
-        return markdown_content if markdown_content.strip() else None
-
-    except Exception as e:
-        logger.error(f"[REPORT-V2][SID:{session_id}] 内容整理失败: {e}", exc_info=True)
-        return None
-
-
-async def _generate_html_stream(
-    markdown_content: str,
-    extra_prompt: str,
-    model: str,
-    session_id: str,
-    request_id: str
-):
-    """
-    流式生成 HTML 报告
-    使用 prompt.py 的 Markdown → HTML 转换
-    """
-    try:
-        actual_model = _get_actual_model(model)
-
-        # 获取完整的 HTML 生成提示词
-        html_prompt = get_report_prompt(markdown_content, extra_prompt)
-
-        messages = [
-            {"role": "system", "content": "你是一个专业的网页开发助手。请直接输出完整的HTML代码，不要添加任何说明文字。"},
-            {"role": "user", "content": html_prompt}
-        ]
-
-        # 记录请求
-        asyncio.create_task(log_llm_request(
-            model=actual_model,
-            messages=messages,
-            session_id=session_id,
-            request_id=f"{request_id}_html",
-            temperature=0.3,
-            max_tokens=16384,
-            stream=True
-        ))
-
-        llm_start = time.time()
-        client = create_openai_client(actual_model)
-
-        logger.info(f"[REPORT-V2][SID:{session_id}] 调用 LLM 生成 HTML，模型: {actual_model}")
-
-        # 流式调用
-        response = await client.chat.completions.create(
-            model=actual_model,
-            messages=messages,
-            temperature=0.3,
-            max_tokens=16384,
-            stream=True,
-        )
-
-        full_content = ""
-        finish_reason = "stop"
-
-        async for chunk in response:
-            finish_reason = chunk.choices[0].finish_reason or finish_reason
-            delta = chunk.choices[0].delta.content or ""
-            if delta:
-                full_content += delta
-                yield delta
-
-        llm_duration = (time.time() - llm_start) * 1000
-
-        # 记录响应
-        asyncio.create_task(log_llm_response(
-            response=full_content,
-            duration_ms=llm_duration,
-            session_id=session_id,
-            request_id=f"{request_id}_html",
-            finish_reason=finish_reason,
-            is_stream=True
-        ))
-
-        logger.info(f"[REPORT-V2][SID:{session_id}] HTML 生成完成，耗时: {llm_duration:.0f}ms, 字符数: {len(full_content)}")
-
-    except Exception as e:
-        logger.error(f"[REPORT-V2][SID:{session_id}] HTML 生成失败: {e}", exc_info=True)
-        yield f"<html><body><h1>生成失败</h1><p>{str(e)}</p></body></html>"
 
 
 # ========== V3 新增函数：一步式HTML生成 + 异步图片 ==========
@@ -631,88 +493,6 @@ def _extract_image_placeholders_from_html(html_chunk: str) -> List[Dict[str, Any
         logger.debug(f"[IMAGE-EXTRACT] 发现占位符: id={placeholder_id}, alt={alt_text[:30] if alt_text else '(无)'}")
 
     return placeholders
-
-
-async def _search_images_parallel(
-    placeholders: List[Dict[str, Any]],
-    user_query: str,
-    session_id: str,
-    timeout: float = 5.0
-):
-    """
-    并行搜索多张图片，使用异步生成器逐个返回结果
-
-    Args:
-        placeholders: 占位符信息列表 [{"id": 1, "alt": "...", "domain": "..."}, ...]
-        user_query: 用户原始查询
-        session_id: 会话ID
-        timeout: 单次搜索超时时间
-
-    Yields:
-        {"placeholder_id": 1, "url": "...", "alt": "..."}
-    """
-    if not placeholders:
-        return
-
-    searcher = _get_image_searcher()
-    used_urls: set = set()  # 用于去重
-
-    # 创建所有搜索任务
-    async def search_single_placeholder(placeholder: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-        """搜索单个占位符对应的图片"""
-        placeholder_id = placeholder["id"]
-        alt_text = placeholder["alt"]
-        domain = placeholder["domain"]
-
-        # 解析搜索词
-        parsed = _parse_image_title(f"{alt_text}|{domain}" if domain else alt_text)
-        search_words = parsed["search_words"]
-        all_words = parsed["all_words"]
-
-        if not search_words:
-            logger.warning(f"[REPORT-V3][SID:{session_id}] 占位符{placeholder_id}没有有效搜索词")
-            return None
-
-        # 搜索图片
-        result = await _search_with_multiple_words(
-            searcher=searcher,
-            search_words=search_words,
-            all_words=all_words,
-            domain=domain,
-            user_query=user_query,
-            timeout=timeout,
-            exclude_urls=used_urls
-        )
-
-        if result and result.get("url"):
-            used_urls.add(result["url"])
-            return {
-                "placeholder_id": placeholder_id,
-                "url": result["url"],
-                "alt": result.get("title", alt_text)
-            }
-        return None
-
-    # 并行执行所有搜索任务
-    logger.info(f"[REPORT-V3][SID:{session_id}] 开始执行 {len(placeholders)} 个图片搜索任务...")
-    tasks = [search_single_placeholder(p) for p in placeholders]
-    results = await asyncio.gather(*tasks, return_exceptions=True)
-    logger.info(f"[REPORT-V3][SID:{session_id}] 图片搜索任务执行完成，结果数: {len(results)}")
-
-    # 逐个返回成功的结果
-    success_count = 0
-    for i, result in enumerate(results):
-        if isinstance(result, Exception):
-            logger.warning(f"[REPORT-V3][SID:{session_id}] 图片搜索任务{i+1}异常: {result}")
-            continue
-        if result:
-            success_count += 1
-            logger.info(f"[REPORT-V3][SID:{session_id}] 准备发送 image_ready 事件: {result}")
-            yield result
-        else:
-            logger.warning(f"[REPORT-V3][SID:{session_id}] 图片搜索任务{i+1}返回空结果")
-
-    logger.info(f"[REPORT-V3][SID:{session_id}] 图片搜索完成，成功: {success_count}/{len(placeholders)}")
 
 
 # ========== 图片搜索相关函数 ==========
@@ -887,7 +667,7 @@ IMAGE_DOMAIN_BLACKLIST = [
 
 # 图片文件大小限制（字节）
 MIN_IMAGE_SIZE = 10 * 1024  # 10KB，过滤小图标/二维码
-MAX_IMAGE_SIZE = 500 * 1024  # 500KB，手机端友好（桌面端可设为1MB）
+# MAX_IMAGE_SIZE 已移除，改为打分机制（大图降分但不过滤）
 
 # URL 评分：负面关键词（不相关领域，降权）
 IMAGE_URL_NEGATIVE_KEYWORDS = [
@@ -975,27 +755,62 @@ def _score_image_time(url: str) -> int:
         return 0
 
 
+def _score_image_size(size_bytes: int) -> int:
+    """
+    图片大小评分
+
+    评分规则：
+    - 50-300KB（最佳）：+5分 - 清晰度好，加载快
+    - 300-500KB（良好）：+3分 - 清晰度好，加载稍慢
+    - 30-50KB（可接受）：+1分 - 清晰度一般
+    - 500KB-1MB（较大）：0分 - 不加分不减分
+    - 1-2MB（很大）：-3分 - 加载慢
+    - >2MB（超大）：-5分 - 加载很慢
+    - 未知大小：0分
+    """
+    if size_bytes <= 0:
+        return 0  # 未知大小，不打分
+
+    size_kb = size_bytes / 1024
+
+    if 50 <= size_kb <= 300:
+        return 5  # 最佳大小
+    elif 300 < size_kb <= 500:
+        return 3  # 良好
+    elif 30 <= size_kb < 50:
+        return 1  # 可接受
+    elif 500 < size_kb <= 1024:
+        return 0  # 较大，不加分不减分
+    elif 1024 < size_kb <= 2048:
+        return -3  # 很大，降分
+    else:  # > 2MB
+        return -5  # 超大，大幅降分
+
+
 def _score_image(
     image_title: str,
     image_url: str,
     search_query: str,
-    user_query: str = ""
+    user_query: str = "",
+    size_bytes: int = 0
 ) -> int:
     """
-    综合评分 = Query 相关性 + 内容匹配分 + 时间新鲜度 + 域名分
+    综合评分 = Query 相关性 + 内容匹配分 + 图片大小 + 时间新鲜度 + 域名分
 
     评分规则：
     1. Query 相关性：+15分/词（最高优先）- 图片标题包含用户原始 Query 关键词
     2. 内容匹配：+10分/词（核心）- 图片标题包含搜索词
-    3. 时间新鲜度：+5/+2分 - ≥2024年+5，2022-2023年+2
-    4. 权威域名：+2分
-    5. 负面词：-5分
+    3. 图片大小：-5 ~ +5分 - 50-300KB最佳(+5)，>2MB降分(-5)
+    4. 时间新鲜度：+5/+2分 - ≥2024年+5，2022-2023年+2
+    5. 权威域名：+2分
+    6. 负面词：-5分
 
     Args:
         image_title: 图片标题（博查 API 返回的 name 字段）
         image_url: 图片 URL
         search_query: 搜索关键词（图片标题中的词）
         user_query: 用户原始查询（如"介绍一下苹果公司"）
+        size_bytes: 图片大小（字节），0表示未知
 
     Returns:
         综合评分，分数越高越优先选择
@@ -1045,19 +860,26 @@ def _score_image(
             score += 10  # 每命中一个关键词 +10
             logger.debug(f"[IMAGE-SCORE] 内容匹配: '{word}' in '{image_title}' → +10")
 
-    # ========== C. 时间新鲜度（URL 中提取年份）==========
+    # ========== C. 图片大小评分（新增）==========
+    size_score = _score_image_size(size_bytes)
+    if size_score != 0:
+        score += size_score
+        size_kb = size_bytes / 1024
+        logger.debug(f"[IMAGE-SCORE] 图片大小: {size_kb:.0f}KB → {size_score:+d}")
+
+    # ========== D. 时间新鲜度（URL 中提取年份）==========
     time_score = _score_image_time(image_url)
     if time_score > 0:
         score += time_score
         year = _extract_year_from_url(image_url)
         logger.debug(f"[IMAGE-SCORE] 时间新鲜度: {year}年 → +{time_score}")
 
-    # ========== D. 域名评分（权威域名小加分）==========
+    # ========== E. 域名评分（权威域名小加分）==========
     if _is_trusted_domain(url_lower):
         score += 2
         logger.debug(f"[IMAGE-SCORE] 权威域名 → +2")
 
-    # ========== E. 通用负面词过滤 ==========
+    # ========== F. 通用负面词过滤 ==========
     for kw in IMAGE_URL_NEGATIVE_KEYWORDS:
         if kw in url_lower:
             score -= 5
@@ -1086,75 +908,83 @@ def _is_url_blacklisted(url: str) -> bool:
     return False
 
 
-async def _check_image_url_valid(url: str, timeout: float = 2.0) -> bool:
+async def _check_image_url_valid(url: str, timeout: float = 2.0) -> tuple[bool, int]:
     """
-    校验图片 URL 是否有效
+    校验图片 URL 是否有效，并返回图片大小
     - HTTP 200
     - Content-Type 包含 image
     - Content-Length >= 10KB（过滤小图标/二维码）
     - URL 不包含黑名单关键词
+
+    Returns:
+        (是否有效, 图片大小字节数)，大小为0表示未知
     """
     if not url:
-        return False
+        logger.warning(f"[IMAGE-FILTER] URL为空")
+        return False, 0
 
     # 1. 先检查 URL 黑名单（无需网络请求）
     if _is_url_blacklisted(url):
-        return False
+        logger.warning(f"[IMAGE-FILTER] URL在黑名单中: {url[:80]}...")
+        return False, 0
 
     try:
         import httpx
         async with httpx.AsyncClient(timeout=timeout) as client:
             resp = await client.head(url, follow_redirects=True)
             if resp.status_code != 200:
-                return False
+                logger.warning(f"[IMAGE-FILTER] HTTP状态码 {resp.status_code}: {url[:80]}...")
+                return False, 0
 
             # 2. 检查 Content-Type
             content_type = resp.headers.get("content-type", "")
             if content_type and "image" not in content_type.lower() and "octet-stream" not in content_type.lower():
-                return False
+                logger.warning(f"[IMAGE-FILTER] Content-Type不是图片 ({content_type}): {url[:80]}...")
+                return False, 0
 
             # 3. 检查 Content-Disposition（过滤强制下载的图片）
             content_disp = resp.headers.get("content-disposition", "")
             if "attachment" in content_disp.lower():
-                logger.debug(f"[IMAGE-FILTER] 图片被设置为强制下载，跳过: {url[:60]}...")
-                return False
+                logger.warning(f"[IMAGE-FILTER] 图片被设置为强制下载: {url[:80]}...")
+                return False, 0
 
-            # 4. 检查 Content-Length（过滤过小或过大的图片）
+            # 4. 检查 Content-Length（只过滤太小的图片，大图不过滤）
             content_length = resp.headers.get("content-length", "")
+            size = 0
             if content_length:
                 try:
                     size = int(content_length)
                     if size < MIN_IMAGE_SIZE:
-                        logger.debug(f"[IMAGE-FILTER] 图片太小 ({size} bytes < {MIN_IMAGE_SIZE}): {url[:60]}...")
-                        return False
-                    if size > MAX_IMAGE_SIZE:
-                        logger.debug(f"[IMAGE-FILTER] 图片太大 ({size} bytes > {MAX_IMAGE_SIZE}): {url[:60]}...")
-                        return False
+                        logger.warning(f"[IMAGE-FILTER] 图片太小 ({size} bytes < {MIN_IMAGE_SIZE}): {url[:80]}...")
+                        return False, 0
+                    # 大图不再过滤，改为在打分时降分
                 except ValueError:
                     pass  # 无法解析大小，不过滤
             else:
                 # 5. 如果没有 Content-Length，发起 GET 请求读取部分数据检查实际大小
-                logger.debug(f"[IMAGE-FILTER] 没有 Content-Length，发起 GET 请求检查: {url[:60]}...")
+                logger.info(f"[IMAGE-FILTER] 没有 Content-Length，发起 GET 请求检查: {url[:80]}...")
                 try:
                     get_resp = await client.get(url, follow_redirects=True)
                     if get_resp.status_code != 200:
-                        return False
+                        logger.warning(f"[IMAGE-FILTER] GET请求失败，状态码 {get_resp.status_code}: {url[:80]}...")
+                        return False, 0
 
                     # 读取实际内容大小
-                    actual_size = len(get_resp.content)
-                    if actual_size < MIN_IMAGE_SIZE:
-                        logger.debug(f"[IMAGE-FILTER] 实际图片太小 ({actual_size} bytes < {MIN_IMAGE_SIZE}): {url[:60]}...")
-                        return False
-                    if actual_size > MAX_IMAGE_SIZE:
-                        logger.debug(f"[IMAGE-FILTER] 实际图片太大 ({actual_size} bytes > {MAX_IMAGE_SIZE}): {url[:60]}...")
-                        return False
+                    size = len(get_resp.content)
+                    if size < MIN_IMAGE_SIZE:
+                        logger.warning(f"[IMAGE-FILTER] 实际图片太小 ({size} bytes < {MIN_IMAGE_SIZE}): {url[:80]}...")
+                        return False, 0
+                    # 大图不再过滤，改为在打分时降分
                 except Exception as e:
-                    logger.debug(f"[IMAGE-FILTER] GET 请求失败: {url[:60]}... - {e}")
-                    return False
+                    logger.warning(f"[IMAGE-FILTER] GET 请求异常: {url[:80]}... - {e}")
+                    return False, 0
 
-            return True
-    except Exception:
-        return False
+            size_kb = size / 1024 if size > 0 else 0
+            logger.info(f"[IMAGE-FILTER] ✅ 图片验证通过: {size_kb:.0f}KB, {url[:80]}...")
+            return True, size
+    except Exception as e:
+        logger.warning(f"[IMAGE-FILTER] 验证异常: {url[:80]}... - {e}")
+        return False, 0
 
 
 def _simplify_search_title(title: str) -> str:
@@ -1302,31 +1132,48 @@ async def _search_with_multiple_words(
         logger.warning(f"[IMAGE-SEARCH] 所有搜索词都没有返回有效候选图片: {search_words}")
         return None
 
-    # 3. 用所有词进行统一打分（包含 Query 相关性）
+    # 3. 先验证有效性并获取大小，然后用所有词进行统一打分（包含 Query 相关性 + 图片大小）
     scoring_query = " ".join(all_words)
-    for candidate in all_candidates:
-        score = _score_image(candidate["image_title"], candidate["url"], scoring_query, user_query)
-        candidate["score"] = score
 
-    # 4. 按分数排序（高分优先）
-    all_candidates.sort(key=lambda x: x["score"], reverse=True)
-
-    logger.info(f"[IMAGE-SEARCH] 合并候选图片 {len(all_candidates)} 张，打分词: {all_words}, Query: '{user_query[:20]}...'")
-    for i, c in enumerate(all_candidates[:5]):
-        logger.info(f"  [{i+1}] 分数:{c['score']:+3d} | 来源:'{c['source_word']}' | 标题:'{c['image_title'][:25]}' | URL:{c['url'][:40]}...")
-
-    # 5. 依次校验有效性，返回第一个有效的（显示标题用来源词）
+    # 3.1 验证图片并获取大小
+    valid_candidates = []
     for candidate in all_candidates:
         url = candidate["url"]
-        if await _check_image_url_valid(url):
-            display_title = candidate["source_word"]  # 显示标题用来源词
-            logger.info(f"[IMAGE-SEARCH] 选中图片(分数:{candidate['score']:+d}, 来源:{display_title}): {url[:60]}...")
-            return {"title": display_title, "url": url}
+        is_valid, size_bytes = await _check_image_url_valid(url)
+        if is_valid:
+            candidate["size_bytes"] = size_bytes
+            valid_candidates.append(candidate)
         else:
             logger.debug(f"[IMAGE-SEARCH] 图片无效，跳过: {url[:60]}...")
 
-    logger.warning(f"[IMAGE-SEARCH] 所有候选图片都无效: {search_words}")
-    return None
+    if not valid_candidates:
+        logger.warning(f"[IMAGE-SEARCH] 所有候选图片都无效: {search_words}")
+        return None
+
+    # 3.2 对有效图片打分（包含大小评分）
+    for candidate in valid_candidates:
+        score = _score_image(
+            candidate["image_title"],
+            candidate["url"],
+            scoring_query,
+            user_query,
+            candidate.get("size_bytes", 0)
+        )
+        candidate["score"] = score
+
+    # 4. 按分数排序（高分优先）
+    valid_candidates.sort(key=lambda x: x["score"], reverse=True)
+
+    logger.info(f"[IMAGE-SEARCH] 有效候选图片 {len(valid_candidates)} 张，打分词: {all_words}, Query: '{user_query[:20]}...'")
+    for i, c in enumerate(valid_candidates[:5]):
+        size_kb = c.get("size_bytes", 0) / 1024
+        logger.info(f"  [{i+1}] 分数:{c['score']:+3d} | 大小:{size_kb:.0f}KB | 来源:'{c['source_word']}' | 标题:'{c['image_title'][:25]}' | URL:{c['url'][:40]}...")
+
+    # 5. 返回最高分的图片（显示标题用来源词）
+    best_candidate = valid_candidates[0]
+    display_title = best_candidate["source_word"]
+    logger.info(f"[IMAGE-SEARCH] 选中图片(分数:{best_candidate['score']:+d}, 来源:{display_title}): {best_candidate['url'][:60]}...")
+    return {"title": display_title, "url": best_candidate["url"]}
 
 
 async def _process_image_placeholders(
