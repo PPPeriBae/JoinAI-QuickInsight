@@ -47,6 +47,50 @@ function getReportBaseUrl(): string {
   return `${window.location.origin}${basePath}/`;
 }
 
+// V3 图片占位图：骨架屏效果（灰色背景 + 图片图标 + 微光动画）
+// 注意：使用 encodeURIComponent 而不是 btoa，因为 btoa 不支持中文字符
+const IMAGE_LOADING_PLACEHOLDER = "data:image/svg+xml," + encodeURIComponent(`
+<svg width="400" height="200" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="shimmer" x1="-100%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" style="stop-color:#f5f5f5">
+        <animate attributeName="offset" values="-1;2" dur="2s" repeatCount="indefinite"/>
+      </stop>
+      <stop offset="50%" style="stop-color:#e8e8e8">
+        <animate attributeName="offset" values="-0.5;2.5" dur="2s" repeatCount="indefinite"/>
+      </stop>
+      <stop offset="100%" style="stop-color:#f5f5f5">
+        <animate attributeName="offset" values="0;3" dur="2s" repeatCount="indefinite"/>
+      </stop>
+    </linearGradient>
+  </defs>
+  <rect fill="#f5f5f5" width="100%" height="100%" rx="8"/>
+  <rect fill="url(#shimmer)" width="100%" height="100%" rx="8" opacity="0.6"/>
+  <g transform="translate(170, 70)">
+    <rect x="0" y="0" width="60" height="45" rx="4" fill="#e0e0e0"/>
+    <circle cx="15" cy="12" r="6" fill="#d0d0d0"/>
+    <path d="M5 35 L15 25 L25 32 L40 18 L55 35 Z" fill="#d0d0d0"/>
+  </g>
+  <text x="200" y="145" text-anchor="middle" fill="#999" font-size="12" font-family="system-ui, sans-serif">Loading...</text>
+</svg>
+`.trim());
+
+// 将 IMAGE_PLACEHOLDER_X 替换为 loading 占位图，并添加 data-placeholder-id 属性
+function replaceImagePlaceholdersWithLoading(html: string): string {
+  // 注意：使用非贪婪匹配 [^>]*? 确保正确匹配 img 标签内的 src 属性
+  return html.replace(
+    /<img(\s+[^>]*?)src=["']IMAGE_P[LA]*CE?H?O?L?DER_(\d+)["']([^>]*?)>/gi,
+    (match, before, id, after) => {
+      // 检查是否已有 data-placeholder-id
+      if (before.includes('data-placeholder-id') || after.includes('data-placeholder-id')) {
+        // 只替换 src，不重复添加 data-placeholder-id
+        return `<img${before}src="${IMAGE_LOADING_PLACEHOLDER}"${after}>`;
+      }
+      return `<img${before}src="${IMAGE_LOADING_PLACEHOLDER}" data-placeholder-id="${id}"${after}>`;
+    }
+  );
+}
+
 // 组装完整 HTML 的辅助函数（用于导出和编辑）
 function assembleFullHtml(title: string, bodyContent: string): string {
   const baseUrl = getReportBaseUrl();
@@ -464,7 +508,7 @@ export function AskAI({
           // 更新任务状态
           setReportTasks(prev => updateTasksByEvent(prev, eventType, eventData));
 
-          // 处理不同事件类型（三阶段流程）
+          // 处理不同事件类型（两阶段流程 V3）
           switch (eventType) {
             // 阶段1: 搜索资料
             case 'search_start':
@@ -475,25 +519,16 @@ export function AskAI({
               setReportProgress({ stage: 'searching', progress: 30 });
               break;
 
-            // 阶段2: 整理内容
-            case 'summarize_start':
-              setReportProgress({ stage: 'summarizing', progress: 35 });
-              break;
-
-            case 'summarize_done':
-              setReportProgress({ stage: 'summarizing', progress: 50 });
-              break;
-
-            // 阶段3: 生成报告（流式 HTML 片段）
+            // 阶段2: 生成报告（V3：直接生成HTML）
             case 'generate_start':
-              // 使用直接 DOM 操作初始化 iframe（灵光方案）
+              // 使用直接 DOM 操作初始化 iframe
               pendingChunksRef.current = [];
               setHtml(SKELETON_HTML);
 
               if (reportIframeHandle) {
                 reportIframeHandle.initializeReportIframe();
               }
-              setReportProgress({ stage: 'generating', progress: 55 });
+              setReportProgress({ stage: 'generating', progress: 35 });
               break;
 
             case 'content':
@@ -519,22 +554,51 @@ export function AskAI({
                     receivedContent = remainingContent;
 
                     if (remainingContent && iframeReady) {
-                      reportIframeHandle!.updateIframeContent(remainingContent);
+                      // V3: 预处理占位符为 loading 图
+                      const displayContent = replaceImagePlaceholdersWithLoading(remainingContent);
+                      reportIframeHandle!.updateIframeContent(displayContent);
                     }
                   } else {
                     if (iframeReady) {
-                      reportIframeHandle!.updateIframeContent(receivedContent);
+                      // V3: 预处理占位符为 loading 图
+                      const displayContent = replaceImagePlaceholdersWithLoading(receivedContent);
+                      reportIframeHandle!.updateIframeContent(displayContent);
                     }
                   }
                 } else if (titleExtracted) {
                   if (iframeReady) {
-                    reportIframeHandle!.updateIframeContent(receivedContent);
+                    // V3: 预处理占位符为 loading 图
+                    const displayContent = replaceImagePlaceholdersWithLoading(receivedContent);
+                    reportIframeHandle!.updateIframeContent(displayContent);
                   }
                 }
 
                 setHtml(assembleFullHtml(extractedTitle || '报告生成中...', receivedContent));
                 onScrollToBottom();
-                setReportProgress({ stage: 'generating', progress: Math.min(95, 55 + Math.random() * 35) });
+                setReportProgress({ stage: 'generating', progress: Math.min(95, 35 + Math.random() * 55) });
+              }
+              break;
+
+            // V3 新增：图片异步加载完成，替换 iframe 中的占位图片
+            case 'image_ready':
+              if (eventData.placeholder_id && eventData.url) {
+                const placeholderId = eventData.placeholder_id;
+                const realUrl = eventData.url;
+                const alt = eventData.alt || '';
+
+                // 替换 iframe 中的占位图片
+                if (reportIframeHandle) {
+                  reportIframeHandle.replaceImagePlaceholder(placeholderId, realUrl, alt);
+                }
+
+                // 同时更新 receivedContent 中的占位符（用于最终导出）
+                const placeholderPattern = new RegExp(
+                  `src=["']IMAGE_P[LA]*CE?H?O?L?DER_${placeholderId}["']`,
+                  'gi'
+                );
+                receivedContent = receivedContent.replace(placeholderPattern, `src="${realUrl}"`);
+
+                console.log(`[V3] 图片${placeholderId}加载完成: ${realUrl.substring(0, 50)}...`);
               }
               break;
 

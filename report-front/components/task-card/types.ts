@@ -1,18 +1,24 @@
 /**
  * 任务卡片类型定义
- * 用于展示三阶段报告生成的进度
+ * 用于展示两阶段报告生成的进度（V3优化版）
+ *
+ * V3 变更：
+ * - 删除整理内容阶段（summarize），直接生成HTML
+ * - 新增 image_ready 事件，支持异步图片加载
  */
 
 // SSE 事件类型（与后端 models.py 保持一致）
 export type SSEEventType =
   | 'search_start'
   | 'search_done'
-  | 'summarize_start'
-  | 'summarize_done'
   | 'generate_start'
   | 'content'
+  | 'image_ready'    // V3 新增：图片异步加载完成
   | 'done'
-  | 'error';
+  | 'error'
+  // 已废弃（保留类型兼容）
+  | 'summarize_start'
+  | 'summarize_done';
 
 // 任务状态
 export type TaskStatus = 'pending' | 'running' | 'completed' | 'error';
@@ -57,28 +63,33 @@ export interface SSEPayload {
   // 通用字段
   message?: string;
   type?: string;
-  
+
   // 搜索相关
   query?: string;
   result_count?: number;
   char_count?: number;
-  
+
   // 大纲相关
   outline?: ReportOutline;
-  
+
   // 骨架相关
   html?: string;
-  
+
   // 内容相关
   section_id?: string;
   content?: string;
-  
+
   // 完成/错误
   session_dir?: string;
   stage?: string;
+
+  // V3 新增：图片异步加载
+  placeholder_id?: number;  // 图片占位符ID
+  url?: string;             // 图片真实URL
+  alt?: string;             // 图片alt文本
 }
 
-// 任务卡片状态（三阶段流程）
+// 任务卡片状态（两阶段流程 V3）
 export interface TaskCardState {
   tasks: TaskItem[];
   isGenerating: boolean;
@@ -86,19 +97,13 @@ export interface TaskCardState {
   error: string | null;
 }
 
-// 默认任务列表（三阶段）
+// 默认任务列表（两阶段 V3）
 export const DEFAULT_TASKS: TaskItem[] = [
   {
     id: 'search',
     title: '搜索资料',
     status: 'pending',
     icon: 'Search',
-  },
-  {
-    id: 'summarize',
-    title: '整理内容',
-    status: 'pending',
-    icon: 'FileSearch',
   },
   {
     id: 'generate',
@@ -108,7 +113,7 @@ export const DEFAULT_TASKS: TaskItem[] = [
   },
 ];
 
-// 根据 SSE 事件更新任务状态（三阶段流程）
+// 根据 SSE 事件更新任务状态（两阶段流程 V3）
 export function updateTasksByEvent(
   tasks: TaskItem[],
   eventType: SSEEventType,
@@ -135,15 +140,7 @@ export function updateTasksByEvent(
       break;
     }
 
-    // 阶段2: 整理内容
-    case 'summarize_start':
-      updateTask(newTasks, 'summarize', 'running', payload?.message || '正在整理内容...');
-      break;
-    case 'summarize_done':
-      updateTask(newTasks, 'summarize', 'completed', payload?.message || '内容整理完成');
-      break;
-
-    // 阶段3: 生成报告
+    // 阶段2: 生成报告（V3：直接生成HTML）
     case 'generate_start':
       updateTask(newTasks, 'generate', 'running', payload?.message || '正在生成报告...');
       break;
@@ -151,8 +148,17 @@ export function updateTasksByEvent(
       // 流式内容，保持 running 状态
       updateTask(newTasks, 'generate', 'running', '正在生成报告...');
       break;
+    case 'image_ready':
+      // 图片加载完成，保持 running 状态（不更新消息）
+      break;
     case 'done':
       updateTask(newTasks, 'generate', 'completed', '报告生成完成');
+      break;
+
+    // 已废弃事件（保留兼容性，直接跳过）
+    case 'summarize_start':
+    case 'summarize_done':
+      // V3 不再有这些事件，忽略
       break;
 
     // 错误处理

@@ -32,6 +32,7 @@ export interface ReportIframeHandle {
   setIframeTitle: (title: string) => void;
   isIframeReady: () => boolean;
   writeFullHtmlToIframe: (html: string) => void; // 写入完整 HTML（用于加载历史报告或生成完成后）
+  replaceImagePlaceholder: (placeholderId: number, realUrl: string, alt?: string) => void; // V3 新增：替换图片占位符
 }
 
 export const Preview = ({
@@ -197,6 +198,54 @@ export const Preview = ({
     isReportIframeInitializedRef.current = true;
   }, [iframeRef]);
 
+  // V3 新增：替换 iframe 中的图片占位符
+  const replaceImagePlaceholder = useCallback((placeholderId: number, realUrl: string, alt?: string) => {
+    if (!iframeRef?.current?.contentDocument) {
+      console.warn('[Report-Iframe] replaceImagePlaceholder: iframe 不可用');
+      return;
+    }
+
+    const doc = iframeRef.current.contentDocument;
+    let replaced = false;
+
+    // 方式1: 优先通过 data-placeholder-id 查找（V3新增的loading占位图）
+    const imgByDataId = doc.querySelector(`img[data-placeholder-id="${placeholderId}"]`);
+    if (imgByDataId) {
+      imgByDataId.setAttribute('src', realUrl);
+      if (alt) {
+        imgByDataId.setAttribute('alt', alt);
+      }
+      // 移除 data-placeholder-id 属性（已替换完成）
+      imgByDataId.removeAttribute('data-placeholder-id');
+      imgByDataId.classList.remove('img-loading', 'img-placeholder');
+      replaced = true;
+      console.log(`[Report-Iframe] 图片${placeholderId}已替换(data-id): ${realUrl.substring(0, 50)}...`);
+    }
+
+    // 方式2: 兼容旧方式，通过 src 中的占位符字符串查找
+    if (!replaced) {
+      const images = doc.querySelectorAll('img');
+      images.forEach((img) => {
+        const src = img.getAttribute('src') || '';
+        // 匹配 IMAGE_PLACEHOLDER_X 或各种拼写变体
+        const pattern = new RegExp(`IMAGE_P[LA]*CE?H?O?L?DER_${placeholderId}`, 'i');
+        if (pattern.test(src)) {
+          img.setAttribute('src', realUrl);
+          if (alt) {
+            img.setAttribute('alt', alt);
+          }
+          img.classList.remove('img-loading', 'img-placeholder');
+          replaced = true;
+          console.log(`[Report-Iframe] 图片${placeholderId}已替换(src): ${realUrl.substring(0, 50)}...`);
+        }
+      });
+    }
+
+    if (!replaced) {
+      console.warn(`[Report-Iframe] 未找到占位符图片 ${placeholderId}`);
+    }
+  }, [iframeRef]);
+
   // Report模式：通知父组件 iframe 操作接口已就绪
   useEffect(() => {
     if (isMounted && onReportIframeReady) {
@@ -206,9 +255,10 @@ export const Preview = ({
         setIframeTitle,
         isIframeReady,
         writeFullHtmlToIframe,
+        replaceImagePlaceholder,
       });
     }
-  }, [isMounted, onReportIframeReady, initializeReportIframe, updateIframeContent, setIframeTitle, isIframeReady, writeFullHtmlToIframe]);
+  }, [isMounted, onReportIframeReady, initializeReportIframe, updateIframeContent, setIframeTitle, isIframeReady, writeFullHtmlToIframe, replaceImagePlaceholder]);
 
   const scrollToBottom = () => {
     if (!iframeRef?.current) return;

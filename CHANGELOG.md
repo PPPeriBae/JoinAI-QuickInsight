@@ -6,7 +6,65 @@
 
 ---
 
-## [Unreleased] - 2025-12-10
+## [Unreleased] - 2025-12-11
+
+### ⚡ **性能优化**
+
+#### **Report 助手 - 两步合一优化（V3）**
+
+**重构背景**：
+- 原流程：搜索 → LLM生成Markdown（非流式）→ 图片搜索 → LLM转HTML（流式）
+- 总时间：20-43秒（两次LLM调用）
+- 用户体验：需要等待较长时间才能看到内容
+
+**核心改进**：
+
+1. **合并两次LLM调用为一次**
+   - 删除中间的Markdown生成步骤
+   - 直接从搜索结果生成HTML
+   - 新提示词：`prompt_v3.py`（合并内容整合+格式转换）
+
+2. **提前并行图片搜索（滑动缓冲区检测）**
+   - 使用滑动缓冲区（300字符）在流式输出过程中实时检测占位符
+   - 一旦检测到完整的占位符，立即启动异步搜索任务（不阻塞流式输出）
+   - 流式完成后补充检测遗漏的占位符
+   - 每张图片搜索完成后立即发送 `image_ready` SSE事件
+   - 图片搜索可提前5-15秒开始
+
+3. **占位图优化（骨架屏效果）**
+   - 前端预处理：将 `IMAGE_PLACEHOLDER_X` 替换为 base64 骨架屏占位图
+   - 骨架屏效果：灰色背景 + 图片图标 + 微光动画
+   - 避免404错误和裂图显示
+   - 通过 `data-placeholder-id` 属性精确替换
+
+4. **任务卡片简化**
+   - 从三步改为两步：搜索资料 → 生成报告
+   - 删除"整理内容"步骤
+
+**新增/修改文件**：
+
+| 文件 | 变更 |
+|------|------|
+| `backend/app/routers/report/prompt/prompt_v3.py` | 新增：合并提示词 |
+| `backend/app/routers/report/models.py` | 新增：`IMAGE_READY` SSE事件类型 |
+| `backend/app/routers/report_router_v2.py` | 重构：滑动缓冲区检测 + 异步图片搜索 |
+| `report-front/components/task-card/types.ts` | 修改：两步任务 + `image_ready`事件 |
+| `report-front/components/editor/ask-ai/index.tsx` | 修改：占位图预处理 + `image_ready`处理 |
+| `report-front/components/editor/preview/index.tsx` | 修改：支持 `data-placeholder-id` 替换 |
+
+**备份文件**：
+- `backend/app/routers/report/prompt/backup/prompt_step1_backup.py` - 原Markdown生成提示词
+- `backend/app/routers/report/prompt/backup/prompt_step2_backup.py` - 原HTML转换提示词
+
+**预期效果**：
+- 总时间：13-23秒（节省约30-40%）
+- 全程流式输出，用户更早看到内容
+- 图片异步加载，且可在HTML生成过程中提前搜索
+- 占位图美观，无裂图显示
+
+---
+
+## [Previous] - 2025-12-10
 
 ### ✨ **新功能**
 

@@ -64,26 +64,27 @@ class SSEEvent(BaseModel):
 
 # SSE事件类型常量
 class SSEEventType:
-    """SSE事件类型定义 - 三阶段流程"""
+    """SSE事件类型定义 - 两阶段流程（V3优化版）"""
     # 阶段1: 搜索资料
     SEARCH_START = "search_start"       # 开始搜索
     SEARCH_DONE = "search_done"         # 搜索完成
 
-    # 阶段2: 整理内容（生成 Markdown）
-    SUMMARIZE_START = "summarize_start" # 开始整理内容
-    SUMMARIZE_DONE = "summarize_done"   # 整理完成
-
-    # 阶段2.5: 图片搜索（可选）
-    IMAGE_SEARCH_START = "image_search_start"  # 开始搜索图片
-    IMAGE_SEARCH_DONE = "image_search_done"    # 图片搜索完成
-
-    # 阶段3: 生成报告（Markdown → HTML）
+    # 阶段2: 生成报告（直接生成HTML）
     GENERATE_START = "generate_start"   # 开始生成报告
     CONTENT = "content"                 # HTML内容片段（流式）
+
+    # 图片异步加载（流式输出后并行搜索）
+    IMAGE_READY = "image_ready"         # 单张图片搜索完成，前端可替换
 
     # 完成/错误
     DONE = "done"                       # 全部完成
     ERROR = "error"                     # 错误
+
+    # ========== 已废弃（保留兼容性）==========
+    SUMMARIZE_START = "summarize_start" # [废弃] 开始整理内容
+    SUMMARIZE_DONE = "summarize_done"   # [废弃] 整理完成
+    IMAGE_SEARCH_START = "image_search_start"  # [废弃] 开始搜索图片
+    IMAGE_SEARCH_DONE = "image_search_done"    # [废弃] 图片搜索完成
 
 
 # 允许 OutlineSection 自引用

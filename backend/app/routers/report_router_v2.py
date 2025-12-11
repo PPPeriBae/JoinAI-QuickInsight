@@ -1,8 +1,13 @@
 # -*- coding: utf-8 -*-
 """
-Report V2 三阶段生成路由
+Report V3 两阶段生成路由（优化版）
 支持纯搜索模式和文件上传模式
-流程: 搜索资料 → 整理内容(Markdown) → 图片搜索 → 生成报告(HTML)
+流程: 搜索资料 → 直接生成HTML报告 → 异步图片替换
+
+V3 优化：
+- 合并两次LLM调用为一次，直接从搜索结果生成HTML
+- 图片采用异步加载：流式输出时记录占位符，完成后并行搜索，通过 image_ready 事件通知前端替换
+- 预计性能提升 30-40%
 """
 import re
 import json
@@ -21,7 +26,7 @@ from fastapi.responses import StreamingResponse
 from .juzhi_llm_api import create_openai_client
 from .report.file_utils import extract_text_and_images, get_file_title, validate_file_extension
 from .report.models import SSEEventType
-from .report.prompt_utils import get_report_prompt
+from .report.prompt.prompt_v3 import get_report_prompt as get_report_prompt_v3
 
 from app.database import get_database
 from app.services.bocha_search import (
@@ -31,7 +36,6 @@ from app.services.bocha_search import (
 )
 from app.services.bocha_image_search import BochaImageSearcher
 from app.services.stats_service import StatsService
-from app.services.prompt import SEARCH_SUMMARIZE_SYSTEM_PROMPT, SEARCH_SUMMARIZE_USER_PROMPT_TEMPLATE
 from app.utils.logger import log_llm_request, log_llm_response
 from app.config import settings
 
@@ -210,64 +214,65 @@ async def generate_report_v2(
                 })
                 return
 
-            # ========== 阶段2: 整理内容（生成 Markdown）==========
-            yield _format_sse(SSEEventType.SUMMARIZE_START, {
-                "message": "正在整理内容..."
-            })
-
-            markdown_content = await _generate_markdown_summary(
-                content=content_material,
-                query=query,
-                model=model,
-                session_id=session_id,
-                request_id=request_id
-            )
-
-            if not markdown_content:
-                yield _format_sse(SSEEventType.ERROR, {
-                    "message": "内容整理失败",
-                    "stage": "summarize"
-                })
-                return
-
-            yield _format_sse(SSEEventType.SUMMARIZE_DONE, {
-                "message": "内容整理完成",
-                "word_count": len(markdown_content)
-            })
-
-            logger.info(f"[REPORT-V2][SID:{session_id}] 内容整理完成: {len(markdown_content)} 字符")
-
-            # ========== 阶段2.5: 图片搜索（如果有占位符）==========
-            # 兼容 LLM 拼写错误：PLACEHOLDER / PACEHOLDER / PLACEHODLER 等
-            if re.search(r"IMAGE_PLA?CE?HOLDER_\d+", markdown_content, re.IGNORECASE):
-                yield _format_sse(SSEEventType.IMAGE_SEARCH_START, {
-                    "message": "正在搜索配图..."
-                })
-
-                markdown_content, image_count = await _process_image_placeholders(
-                    markdown_content=markdown_content,
-                    session_id=session_id,
-                    request_id=request_id,
-                    user_query=query,  # 传入用户原始 Query，用于图片相关性评分
-                    timeout=3.0
-                )
-
-                yield _format_sse(SSEEventType.IMAGE_SEARCH_DONE, {
-                    "message": f"配图搜索完成",
-                    "image_count": image_count
-                })
-
-                logger.info(f"[REPORT-V2][SID:{session_id}] 图片处理完成: 替换 {image_count} 张图片")
-
-            # ========== 阶段3: 生成报告（Markdown → HTML）==========
+            # ========== 阶段2: 直接生成HTML报告（V3优化：一步式生成 + 提前搜图）==========
             yield _format_sse(SSEEventType.GENERATE_START, {
                 "message": "正在生成报告..."
             })
 
-            # 流式生成 HTML
-            async for chunk in _generate_html_stream(
-                markdown_content=markdown_content,
-                extra_prompt=prompt or "",
+            # 流式生成 HTML，使用滑动缓冲区实时检测占位符并提前启动图片搜索
+            full_html_content = ""
+            sliding_buffer = ""  # 滑动缓冲区（最近300字符，用于检测跨chunk的占位符）
+            detected_placeholder_ids = set()  # 已检测到的占位符ID（避免重复搜索）
+            pending_search_tasks = []  # 进行中的异步搜索任务
+
+            # 获取图片搜索器（在流式开始前获取，供所有搜索任务共用）
+            searcher = _get_image_searcher()
+            used_urls: set = set()  # 用于去重
+
+            async def _search_single_image_task(placeholder: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+                """单个图片搜索任务（供异步调用）"""
+                nonlocal used_urls
+                try:
+                    placeholder_id = placeholder["id"]
+                    alt_text = placeholder["alt"]
+                    domain = placeholder["domain"]
+
+                    # 解析搜索词
+                    parsed = _parse_image_title(f"{alt_text}|{domain}" if domain else alt_text)
+                    search_words = parsed["search_words"]
+                    all_words = parsed["all_words"]
+
+                    if not search_words:
+                        logger.warning(f"[REPORT-V3][SID:{session_id}] 占位符{placeholder_id}没有有效搜索词")
+                        return None
+
+                    # 搜索图片
+                    result = await _search_with_multiple_words(
+                        searcher=searcher,
+                        search_words=search_words,
+                        all_words=all_words,
+                        domain=domain,
+                        user_query=query,
+                        timeout=5.0,
+                        exclude_urls=used_urls
+                    )
+
+                    if result:
+                        url = result.get("url")
+                        if url:
+                            used_urls.add(url)  # 添加到已使用集合，避免重复
+                            return {
+                                "placeholder_id": placeholder_id,
+                                "url": url,
+                                "alt": alt_text
+                            }
+                except Exception as e:
+                    logger.warning(f"[REPORT-V3][SID:{session_id}] 图片{placeholder['id']}搜索失败: {e}")
+                return None
+
+            async for chunk in _generate_html_stream_v3(
+                search_context=content_material,
+                query=query,
                 model=model,
                 session_id=session_id,
                 request_id=request_id
@@ -275,6 +280,43 @@ async def generate_report_v2(
                 yield _format_sse(SSEEventType.CONTENT, {
                     "content": chunk
                 })
+                full_html_content += chunk
+
+                # 滑动缓冲区检测：保留最近300字符，检测完整的img标签
+                sliding_buffer = (sliding_buffer + chunk)[-300:]
+                new_placeholders = _extract_image_placeholders_from_html(sliding_buffer)
+
+                for p in new_placeholders:
+                    if p["id"] not in detected_placeholder_ids:
+                        detected_placeholder_ids.add(p["id"])
+                        logger.info(f"[REPORT-V3][SID:{session_id}] 检测到占位符{p['id']}，立即启动搜索: alt='{p['alt'][:20]}...'")
+                        # 立即启动异步搜索任务（不阻塞流式输出）
+                        task = asyncio.create_task(_search_single_image_task(p))
+                        pending_search_tasks.append(task)
+
+            logger.info(f"[REPORT-V3][SID:{session_id}] HTML生成完成，流式过程中已启动 {len(pending_search_tasks)} 个搜索任务")
+
+            # 流式完成后，从完整HTML中补充检测遗漏的占位符
+            final_placeholders = _extract_image_placeholders_from_html(full_html_content)
+            for p in final_placeholders:
+                if p["id"] not in detected_placeholder_ids:
+                    detected_placeholder_ids.add(p["id"])
+                    logger.info(f"[REPORT-V3][SID:{session_id}] 补充检测到占位符{p['id']}，启动搜索")
+                    task = asyncio.create_task(_search_single_image_task(p))
+                    pending_search_tasks.append(task)
+
+            logger.info(f"[REPORT-V3][SID:{session_id}] 共 {len(pending_search_tasks)} 个图片搜索任务，等待完成...")
+
+            # ========== 等待所有图片搜索完成，逐个返回结果 ==========
+            if pending_search_tasks:
+                for task in asyncio.as_completed(pending_search_tasks):
+                    try:
+                        result = await task
+                        if result:
+                            yield _format_sse(SSEEventType.IMAGE_READY, result)
+                            logger.info(f"[REPORT-V3][SID:{session_id}] 图片就绪: id={result['placeholder_id']}, url={result['url'][:50]}...")
+                    except Exception as e:
+                        logger.warning(f"[REPORT-V3][SID:{session_id}] 图片搜索任务异常: {e}")
 
             # ========== 完成 ==========
             yield _format_sse(SSEEventType.DONE, {
@@ -282,7 +324,7 @@ async def generate_report_v2(
                 "session_id": session_id
             })
 
-            logger.info(f"[REPORT-V2][SID:{session_id}] 报告生成完成")
+            logger.info(f"[REPORT-V3][SID:{session_id}] 报告生成完成")
             
         except Exception as e:
             logger.error(f"[REPORT-V2][SID:{session_id}] 生成失败: {e}", exc_info=True)
@@ -455,6 +497,222 @@ async def _generate_html_stream(
     except Exception as e:
         logger.error(f"[REPORT-V2][SID:{session_id}] HTML 生成失败: {e}", exc_info=True)
         yield f"<html><body><h1>生成失败</h1><p>{str(e)}</p></body></html>"
+
+
+# ========== V3 新增函数：一步式HTML生成 + 异步图片 ==========
+
+async def _generate_html_stream_v3(
+    search_context: str,
+    query: str,
+    model: str,
+    session_id: str,
+    request_id: str
+):
+    """
+    V3 一步式流式生成 HTML 报告
+    直接从搜索结果生成HTML，不再经过Markdown中间步骤
+    """
+    try:
+        actual_model = _get_actual_model(model)
+
+        # 使用新的 V3 提示词（搜索结果 → HTML）
+        system_prompt, user_prompt = get_report_prompt_v3(query, search_context)
+
+        messages = [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt}
+        ]
+
+        # 记录请求
+        asyncio.create_task(log_llm_request(
+            model=actual_model,
+            messages=messages,
+            session_id=session_id,
+            request_id=f"{request_id}_html_v3",
+            temperature=0.5,
+            max_tokens=16384,
+            stream=True
+        ))
+
+        llm_start = time.time()
+        client = create_openai_client(actual_model)
+
+        logger.info(f"[REPORT-V3][SID:{session_id}] 调用 LLM 直接生成 HTML，模型: {actual_model}")
+
+        # 流式调用
+        response = await client.chat.completions.create(
+            model=actual_model,
+            messages=messages,
+            temperature=0.5,
+            max_tokens=16384,
+            stream=True,
+        )
+
+        full_content = ""
+        finish_reason = "stop"
+
+        async for chunk in response:
+            finish_reason = chunk.choices[0].finish_reason or finish_reason
+            delta = chunk.choices[0].delta.content or ""
+            if delta:
+                full_content += delta
+                yield delta
+
+        llm_duration = (time.time() - llm_start) * 1000
+
+        # 记录响应
+        asyncio.create_task(log_llm_response(
+            response=full_content,
+            duration_ms=llm_duration,
+            session_id=session_id,
+            request_id=f"{request_id}_html_v3",
+            finish_reason=finish_reason,
+            is_stream=True
+        ))
+
+        logger.info(f"[REPORT-V3][SID:{session_id}] HTML 生成完成，耗时: {llm_duration:.0f}ms, 字符数: {len(full_content)}")
+
+    except Exception as e:
+        logger.error(f"[REPORT-V3][SID:{session_id}] HTML 生成失败: {e}", exc_info=True)
+        yield f"<html><body><h1>生成失败</h1><p>{str(e)}</p></body></html>"
+
+
+def _extract_image_placeholders_from_html(html_chunk: str) -> List[Dict[str, Any]]:
+    """
+    从 HTML 片段中提取图片占位符信息
+
+    支持格式：
+    - <img src="IMAGE_PLACEHOLDER_1" alt="描述词|领域">
+    - <img src="IMAGE_PLACEHOLDER_1" class="..." alt="描述词">
+    - <img src="IMAGE_PLACEHOLDER_1">  （没有alt也能匹配）
+
+    兼容 LLM 拼写错误：PLACEHOLDER / PACEHOLDER / PLACEHODLER 等
+
+    返回: [{"id": 1, "alt": "描述词", "domain": "领域"}, ...]
+    """
+    if not html_chunk:
+        return []
+
+    placeholders = []
+
+    # Step 1: 找到所有包含占位符的 img 标签
+    # 匹配整个 img 标签
+    img_pattern = re.compile(
+        r'<img\s+[^>]*src=["\']IMAGE_P[LA]*CE?H?O?L?DER_(\d+)["\'][^>]*>',
+        re.IGNORECASE
+    )
+
+    for img_match in img_pattern.finditer(html_chunk):
+        placeholder_id = int(img_match.group(1))
+        img_tag = img_match.group(0)
+
+        # Step 2: 从 img 标签中提取 alt 属性（可选）
+        alt_text = ""
+        alt_pattern = re.compile(r'alt=["\']([^"\']*)["\']', re.IGNORECASE)
+        alt_match = alt_pattern.search(img_tag)
+        if alt_match:
+            alt_text = alt_match.group(1) or ""
+
+        # 解析 alt 中的领域标签
+        domain = ""
+        description = alt_text
+        if "|" in alt_text:
+            parts = alt_text.split("|", 1)
+            description = parts[0].strip()
+            domain = parts[1].strip() if len(parts) > 1 else ""
+
+        placeholders.append({
+            "id": placeholder_id,
+            "alt": description,
+            "domain": domain,
+            "raw_alt": alt_text
+        })
+
+        logger.debug(f"[IMAGE-EXTRACT] 发现占位符: id={placeholder_id}, alt={alt_text[:30] if alt_text else '(无)'}")
+
+    return placeholders
+
+
+async def _search_images_parallel(
+    placeholders: List[Dict[str, Any]],
+    user_query: str,
+    session_id: str,
+    timeout: float = 5.0
+):
+    """
+    并行搜索多张图片，使用异步生成器逐个返回结果
+
+    Args:
+        placeholders: 占位符信息列表 [{"id": 1, "alt": "...", "domain": "..."}, ...]
+        user_query: 用户原始查询
+        session_id: 会话ID
+        timeout: 单次搜索超时时间
+
+    Yields:
+        {"placeholder_id": 1, "url": "...", "alt": "..."}
+    """
+    if not placeholders:
+        return
+
+    searcher = _get_image_searcher()
+    used_urls: set = set()  # 用于去重
+
+    # 创建所有搜索任务
+    async def search_single_placeholder(placeholder: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        """搜索单个占位符对应的图片"""
+        placeholder_id = placeholder["id"]
+        alt_text = placeholder["alt"]
+        domain = placeholder["domain"]
+
+        # 解析搜索词
+        parsed = _parse_image_title(f"{alt_text}|{domain}" if domain else alt_text)
+        search_words = parsed["search_words"]
+        all_words = parsed["all_words"]
+
+        if not search_words:
+            logger.warning(f"[REPORT-V3][SID:{session_id}] 占位符{placeholder_id}没有有效搜索词")
+            return None
+
+        # 搜索图片
+        result = await _search_with_multiple_words(
+            searcher=searcher,
+            search_words=search_words,
+            all_words=all_words,
+            domain=domain,
+            user_query=user_query,
+            timeout=timeout,
+            exclude_urls=used_urls
+        )
+
+        if result and result.get("url"):
+            used_urls.add(result["url"])
+            return {
+                "placeholder_id": placeholder_id,
+                "url": result["url"],
+                "alt": result.get("title", alt_text)
+            }
+        return None
+
+    # 并行执行所有搜索任务
+    logger.info(f"[REPORT-V3][SID:{session_id}] 开始执行 {len(placeholders)} 个图片搜索任务...")
+    tasks = [search_single_placeholder(p) for p in placeholders]
+    results = await asyncio.gather(*tasks, return_exceptions=True)
+    logger.info(f"[REPORT-V3][SID:{session_id}] 图片搜索任务执行完成，结果数: {len(results)}")
+
+    # 逐个返回成功的结果
+    success_count = 0
+    for i, result in enumerate(results):
+        if isinstance(result, Exception):
+            logger.warning(f"[REPORT-V3][SID:{session_id}] 图片搜索任务{i+1}异常: {result}")
+            continue
+        if result:
+            success_count += 1
+            logger.info(f"[REPORT-V3][SID:{session_id}] 准备发送 image_ready 事件: {result}")
+            yield result
+        else:
+            logger.warning(f"[REPORT-V3][SID:{session_id}] 图片搜索任务{i+1}返回空结果")
+
+    logger.info(f"[REPORT-V3][SID:{session_id}] 图片搜索完成，成功: {success_count}/{len(placeholders)}")
 
 
 # ========== 图片搜索相关函数 ==========
