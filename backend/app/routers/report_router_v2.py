@@ -615,6 +615,9 @@ IMAGE_URL_BLACKLIST_KEYWORDS = [
     "logo", "icon", "avatar", "badge",     # 小图标
     "favicon", "thumb",                    # 缩略图/图标
     "erweima",                             # 二维码拼音
+    "_11n", "_22n", "_33n",               # 新华网缩略图格式（_11n = 小图）
+    "_thumb", "_small", "_mini", "_s.",   # 通用缩略图标识
+    "_120x120", "_150x150", "_200x200",   # 固定尺寸小图
 ]
 
 # 图片域名黑名单（有防盗链或连接问题的域名）
@@ -861,6 +864,22 @@ async def _check_image_url_valid(url: str, timeout: float = 2.0) -> bool:
                         return False
                 except ValueError:
                     pass  # 无法解析大小，不过滤
+            else:
+                # 4. 如果没有 Content-Length，发起 GET 请求读取部分数据检查实际大小
+                logger.debug(f"[IMAGE-FILTER] 没有 Content-Length，发起 GET 请求检查: {url[:60]}...")
+                try:
+                    get_resp = await client.get(url, follow_redirects=True)
+                    if get_resp.status_code != 200:
+                        return False
+
+                    # 读取实际内容大小
+                    actual_size = len(get_resp.content)
+                    if actual_size < MIN_IMAGE_SIZE:
+                        logger.debug(f"[IMAGE-FILTER] 实际图片太小 ({actual_size} bytes < {MIN_IMAGE_SIZE}): {url[:60]}...")
+                        return False
+                except Exception as e:
+                    logger.debug(f"[IMAGE-FILTER] GET 请求失败: {url[:60]}... - {e}")
+                    return False
 
             return True
     except Exception:
