@@ -1,0 +1,3819 @@
+event: search_start
+data: {"message": "正在搜索相关资料...", "type": "search", "query": "什么是人工智能"}
+
+event: search_done
+data: {"message": "搜索完成，找到 8 条结果", "type": "search", "result_count": 8}
+
+event: generate_start
+data: {"message": "正在生成报告..."}
+
+event: content
+data: {"content": "T"}
+
+event: content
+data: {"content": "ITLE"}
+
+event: content
+data: {"content": ":"}
+
+event: content
+data: {"content": " "}
+
+event: content
+data: {"content": "人工智能"}
+
+event: content
+data: {"content": "："}
+
+event: content
+data: {"content": "定义"}
+
+event: content
+data: {"content": "与"}
+
+event: content
+data: {"content": "本质"}
+
+event: content
+data: {"content": "解析"}
+
+event: content
+data: {"content": "\n\n"}
+
+event: content
+data: {"content": "<div"}
+
+event: content
+data: {"content": " class"}
+
+event: content
+data: {"content": "=\""}
+
+event: content
+data: {"content": "title"}
+
+event: content
+data: {"content": "-group"}
+
+event: content
+data: {"content": "\">\n"}
+
+event: content
+data: {"content": " "}
+
+event: content
+data: {"content": " <"}
+
+event: content
+data: {"content": "span"}
+
+event: content
+data: {"content": " class"}
+
+event: content
+data: {"content": "=\""}
+
+event: content
+data: {"content": "title"}
+
+event: content
+data: {"content": "-t"}
+
+event: content
+data: {"content": "ag"}
+
+event: content
+data: {"content": "\">"}
+
+event: content
+data: {"content": "聚"}
+
+event: content
+data: {"content": "智"}
+
+event: content
+data: {"content": "速"}
+
+event: content
+data: {"content": "览"}
+
+event: content
+data: {"content": " ·"}
+
+event: content
+data: {"content": " "}
+
+event: content
+data: {"content": "基于"}
+
+event: content
+data: {"content": "AI"}
+
+event: content
+data: {"content": "搜索"}
+
+event: content
+data: {"content": "生成"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "span"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": " "}
+
+event: content
+data: {"content": " <"}
+
+event: content
+data: {"content": "h"}
+
+event: content
+data: {"content": "1"}
+
+event: content
+data: {"content": " class"}
+
+event: content
+data: {"content": "=\""}
+
+event: content
+data: {"content": "title"}
+
+event: content
+data: {"content": "-group"}
+
+event: content
+data: {"content": "-main"}
+
+event: content
+data: {"content": "\">"}
+
+event: content
+data: {"content": "人工智能"}
+
+event: content
+data: {"content": "："}
+
+event: content
+data: {"content": "定义"}
+
+event: content
+data: {"content": "与"}
+
+event: content
+data: {"content": "本质"}
+
+event: content
+data: {"content": "解析"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "h"}
+
+event: content
+data: {"content": "1"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": " "}
+
+event: content
+data: {"content": " <"}
+
+event: content
+data: {"content": "hr"}
+
+event: content
+data: {"content": " class"}
+
+event: content
+data: {"content": "=\""}
+
+event: content
+data: {"content": "title"}
+
+event: content
+data: {"content": "-h"}
+
+event: content
+data: {"content": "r"}
+
+event: content
+data: {"content": "\">\n"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "div"}
+
+event: content
+data: {"content": ">\n\n"}
+
+event: content
+data: {"content": "<h"}
+
+event: content
+data: {"content": "2"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "人工智能"}
+
+event: content
+data: {"content": "的基本"}
+
+event: content
+data: {"content": "概念"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "h"}
+
+event: content
+data: {"content": "2"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": "<p"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "人工智能"}
+
+event: content
+data: {"content": "（"}
+
+event: content
+data: {"content": "Artificial"}
+
+event: content
+data: {"content": " Intelligence"}
+
+event: content
+data: {"content": "，"}
+
+event: content
+data: {"content": "简称"}
+
+event: content
+data: {"content": "AI"}
+
+event: content
+data: {"content": "）"}
+
+event: content
+data: {"content": "作为"}
+
+event: content
+data: {"content": "计算机"}
+
+event: content
+data: {"content": "科学"}
+
+event: content
+data: {"content": "的一个重要"}
+
+event: content
+data: {"content": "分支"}
+
+event: content
+data: {"content": "，"}
+
+event: content
+data: {"content": "其"}
+
+event: content
+data: {"content": "核心"}
+
+event: content
+data: {"content": "目标是"}
+
+event: content
+data: {"content": "<"}
+
+event: content
+data: {"content": "strong"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "开发"}
+
+event: content
+data: {"content": "能够"}
+
+event: content
+data: {"content": "模拟"}
+
+event: content
+data: {"content": "、"}
+
+event: content
+data: {"content": "延伸"}
+
+event: content
+data: {"content": "或"}
+
+event: content
+data: {"content": "扩展"}
+
+event: content
+data: {"content": "人类"}
+
+event: content
+data: {"content": "智能"}
+
+event: content
+data: {"content": "的系统"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "strong"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "。"}
+
+event: content
+data: {"content": "根据"}
+
+event: content
+data: {"content": "搜索结果"}
+
+event: content
+data: {"content": "，"}
+
+event: content
+data: {"content": "人工智能"}
+
+event: content
+data: {"content": "并非"}
+
+event: content
+data: {"content": "单一"}
+
+event: content
+data: {"content": "技术"}
+
+event: content
+data: {"content": "，"}
+
+event: content
+data: {"content": "而是"}
+
+event: content
+data: {"content": "融合"}
+
+event: content
+data: {"content": "了"}
+
+event: content
+data: {"content": "计算机"}
+
+event: content
+data: {"content": "科学"}
+
+event: content
+data: {"content": "、"}
+
+event: content
+data: {"content": "数学"}
+
+event: content
+data: {"content": "、"}
+
+event: content
+data: {"content": "神经"}
+
+event: content
+data: {"content": "科学"}
+
+event: content
+data: {"content": "、"}
+
+event: content
+data: {"content": "心理学"}
+
+event: content
+data: {"content": "等多"}
+
+event: content
+data: {"content": "学科的"}
+
+event: content
+data: {"content": "交叉"}
+
+event: content
+data: {"content": "领域"}
+
+event: content
+data: {"content": "。</"}
+
+event: content
+data: {"content": "p"}
+
+event: content
+data: {"content": ">\n\n"}
+
+event: content
+data: {"content": "<p"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "从"}
+
+event: content
+data: {"content": "历史"}
+
+event: content
+data: {"content": "维度"}
+
+event: content
+data: {"content": "看"}
+
+event: content
+data: {"content": "，"}
+
+event: content
+data: {"content": "人工智能"}
+
+event: content
+data: {"content": "的概念"}
+
+event: content
+data: {"content": "最早"}
+
+event: content
+data: {"content": "于"}
+
+event: content
+data: {"content": "<"}
+
+event: content
+data: {"content": "strong"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "195"}
+
+event: content
+data: {"content": "6"}
+
+event: content
+data: {"content": "年"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "strong"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "由"}
+
+event: content
+data: {"content": "约翰"}
+
+event: content
+data: {"content": "·"}
+
+event: content
+data: {"content": "麦"}
+
+event: content
+data: {"content": "卡"}
+
+event: content
+data: {"content": "锡"}
+
+event: content
+data: {"content": "等"}
+
+event: content
+data: {"content": "科学家"}
+
+event: content
+data: {"content": "在"}
+
+event: content
+data: {"content": "达"}
+
+event: content
+data: {"content": "特"}
+
+event: content
+data: {"content": "茅"}
+
+event: content
+data: {"content": "斯"}
+
+event: content
+data: {"content": "会议上"}
+
+event: content
+data: {"content": "正式"}
+
+event: content
+data: {"content": "提出"}
+
+event: content
+data: {"content": "，"}
+
+event: content
+data: {"content": "开启了"}
+
+event: content
+data: {"content": "真正"}
+
+event: content
+data: {"content": "意义上"}
+
+event: content
+data: {"content": "的人工"}
+
+event: content
+data: {"content": "智能"}
+
+event: content
+data: {"content": "研究"}
+
+event: content
+data: {"content": "。"}
+
+event: content
+data: {"content": "徐"}
+
+event: content
+data: {"content": "扬"}
+
+event: content
+data: {"content": "生"}
+
+event: content
+data: {"content": "院士"}
+
+event: content
+data: {"content": "指出"}
+
+event: content
+data: {"content": "，"}
+
+event: content
+data: {"content": "人工智能"}
+
+event: content
+data: {"content": "的本质"}
+
+event: content
+data: {"content": "包含"}
+
+event: content
+data: {"content": "三个"}
+
+event: content
+data: {"content": "核心"}
+
+event: content
+data: {"content": "方面"}
+
+event: content
+data: {"content": "："}
+
+event: content
+data: {"content": "认知"}
+
+event: content
+data: {"content": "、"}
+
+event: content
+data: {"content": "感知"}
+
+event: content
+data: {"content": "和"}
+
+event: content
+data: {"content": "行动"}
+
+event: content
+data: {"content": "。</"}
+
+event: content
+data: {"content": "p"}
+
+event: content
+data: {"content": ">\n\n"}
+
+event: content
+data: {"content": "<div"}
+
+event: content
+data: {"content": " class"}
+
+event: content
+data: {"content": "=\""}
+
+event: content
+data: {"content": "simple"}
+
+event: content
+data: {"content": "-block"}
+
+event: content
+data: {"content": "\">\n"}
+
+event: content
+data: {"content": " "}
+
+event: content
+data: {"content": " <"}
+
+event: content
+data: {"content": "p"}
+
+event: content
+data: {"content": "><"}
+
+event: content
+data: {"content": "strong"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "人工智能"}
+
+event: content
+data: {"content": "三大"}
+
+event: content
+data: {"content": "本质"}
+
+event: content
+data: {"content": "特征"}
+
+event: content
+data: {"content": "："}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "strong"}
+
+event: content
+data: {"content": "></"}
+
+event: content
+data: {"content": "p"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": " "}
+
+event: content
+data: {"content": " <"}
+
+event: content
+data: {"content": "ul"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": "   "}
+
+event: content
+data: {"content": " <"}
+
+event: content
+data: {"content": "li"}
+
+event: content
+data: {"content": "><"}
+
+event: content
+data: {"content": "strong"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "认知"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "strong"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "："}
+
+event: content
+data: {"content": "如何进行"}
+
+event: content
+data: {"content": "判断"}
+
+event: content
+data: {"content": "、"}
+
+event: content
+data: {"content": "推理"}
+
+event: content
+data: {"content": "和"}
+
+event: content
+data: {"content": "决策"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "li"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": "   "}
+
+event: content
+data: {"content": " <"}
+
+event: content
+data: {"content": "li"}
+
+event: content
+data: {"content": "><"}
+
+event: content
+data: {"content": "strong"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "感知"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "strong"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "："}
+
+event: content
+data: {"content": "感受"}
+
+event: content
+data: {"content": "环境"}
+
+event: content
+data: {"content": "反馈"}
+
+event: content
+data: {"content": "的"}
+
+event: content
+data: {"content": "视觉"}
+
+event: content
+data: {"content": "、"}
+
+event: content
+data: {"content": "听觉"}
+
+event: content
+data: {"content": "等信息"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "li"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": "   "}
+
+event: content
+data: {"content": " <"}
+
+event: content
+data: {"content": "li"}
+
+event: content
+data: {"content": "><"}
+
+event: content
+data: {"content": "strong"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "行动"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "strong"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "："}
+
+event: content
+data: {"content": "有意"}
+
+event: content
+data: {"content": "愿"}
+
+event: content
+data: {"content": "参与"}
+
+event: content
+data: {"content": "并"}
+
+event: content
+data: {"content": "付诸"}
+
+event: content
+data: {"content": "实践"}
+
+event: content
+data: {"content": "的能力"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "li"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": " "}
+
+event: content
+data: {"content": " </"}
+
+event: content
+data: {"content": "ul"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "div"}
+
+event: content
+data: {"content": ">\n\n"}
+
+event: content
+data: {"content": "<img"}
+
+event: content
+data: {"content": " src"}
+
+event: content
+data: {"content": "=\""}
+
+event: content
+data: {"content": "IMAGE"}
+
+event: content
+data: {"content": "_P"}
+
+event: content
+data: {"content": "L"}
+
+event: content
+data: {"content": "ACE"}
+
+event: content
+data: {"content": "H"}
+
+event: content
+data: {"content": "OLDER"}
+
+event: content
+data: {"content": "_"}
+
+event: content
+data: {"content": "1"}
+
+event: content
+data: {"content": "\""}
+
+event: content
+data: {"content": " alt"}
+
+event: content
+data: {"content": "=\""}
+
+event: content
+data: {"content": "人工智能"}
+
+event: content
+data: {"content": "神经网络"}
+
+event: content
+data: {"content": "|"}
+
+event: content
+data: {"content": "科技"}
+
+event: content
+data: {"content": "\">\n"}
+
+event: content
+data: {"content": "<p"}
+
+event: content
+data: {"content": " class"}
+
+event: content
+data: {"content": "=\""}
+
+event: content
+data: {"content": "img"}
+
+event: content
+data: {"content": "-c"}
+
+event: content
+data: {"content": "aption"}
+
+event: content
+data: {"content": "\">"}
+
+event: content
+data: {"content": "人工智能"}
+
+event: content
+data: {"content": "神经网络"}
+
+event: content
+data: {"content": "示意图"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "p"}
+
+event: content
+data: {"content": ">\n\n"}
+
+event: content
+data: {"content": "<h"}
+
+event: content
+data: {"content": "2"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "人工智能"}
+
+event: content
+data: {"content": "的技术"}
+
+event: content
+data: {"content": "内涵"}
+
+event: content
+data: {"content": "与发展"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "h"}
+
+event: content
+data: {"content": "2"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": "<p"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "人工智能"}
+
+event: content
+data: {"content": "是一"}
+
+event: content
+data: {"content": "组"}
+
+event: content
+data: {"content": "使"}
+
+event: content
+data: {"content": "计算机"}
+
+event: content
+data: {"content": "能够"}
+
+event: content
+data: {"content": "执行"}
+
+event: content
+data: {"content": "各种"}
+
+event: content
+data: {"content": "高级"}
+
+event: content
+data: {"content": "功能"}
+
+event: content
+data: {"content": "的技术"}
+
+event: content
+data: {"content": "，"}
+
+event: content
+data: {"content": "包括"}
+
+event: content
+data: {"content": "查看"}
+
+event: content
+data: {"content": "、"}
+
+event: content
+data: {"content": "理解和"}
+
+event: content
+data: {"content": "翻译"}
+
+event: content
+data: {"content": "口语"}
+
+event: content
+data: {"content": "和"}
+
+event: content
+data: {"content": "书面"}
+
+event: content
+data: {"content": "语言"}
+
+event: content
+data: {"content": "、"}
+
+event: content
+data: {"content": "分析"}
+
+event: content
+data: {"content": "数据"}
+
+event: content
+data: {"content": "、"}
+
+event: content
+data: {"content": "提出"}
+
+event: content
+data: {"content": "建议"}
+
+event: content
+data: {"content": "等多种"}
+
+event: content
+data: {"content": "能力"}
+
+event: content
+data: {"content": "。"}
+
+event: content
+data: {"content": "在"}
+
+event: content
+data: {"content": "业务"}
+
+event: content
+data: {"content": "应用"}
+
+event: content
+data: {"content": "层面"}
+
+event: content
+data: {"content": "，"}
+
+event: content
+data: {"content": "人工智能"}
+
+event: content
+data: {"content": "主要"}
+
+event: content
+data: {"content": "基于"}
+
+event: content
+data: {"content": "<"}
+
+event: content
+data: {"content": "strong"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "机器"}
+
+event: content
+data: {"content": "学习和"}
+
+event: content
+data: {"content": "深度学习"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "strong"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "技术"}
+
+event: content
+data: {"content": "，"}
+
+event: content
+data: {"content": "用于"}
+
+event: content
+data: {"content": "数据分析"}
+
+event: content
+data: {"content": "、"}
+
+event: content
+data: {"content": "预测"}
+
+event: content
+data: {"content": "、"}
+
+event: content
+data: {"content": "对象"}
+
+event: content
+data: {"content": "分类"}
+
+event: content
+data: {"content": "、"}
+
+event: content
+data: {"content": "自然"}
+
+event: content
+data: {"content": "语言"}
+
+event: content
+data: {"content": "处理"}
+
+event: content
+data: {"content": "等"}
+
+event: content
+data: {"content": "。</"}
+
+event: content
+data: {"content": "p"}
+
+event: content
+data: {"content": ">\n\n"}
+
+event: content
+data: {"content": "<"}
+
+event: content
+data: {"content": "block"}
+
+event: content
+data: {"content": "quote"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": " "}
+
+event: content
+data: {"content": " <"}
+
+event: content
+data: {"content": "p"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "人工智能"}
+
+event: content
+data: {"content": "就是要"}
+
+event: content
+data: {"content": "让"}
+
+event: content
+data: {"content": "机器的"}
+
+event: content
+data: {"content": "行为"}
+
+event: content
+data: {"content": "看起来"}
+
+event: content
+data: {"content": "就像是"}
+
+event: content
+data: {"content": "人所"}
+
+event: content
+data: {"content": "表现"}
+
+event: content
+data: {"content": "出的"}
+
+event: content
+data: {"content": "智能"}
+
+event: content
+data: {"content": "行为"}
+
+event: content
+data: {"content": "一样"}
+
+event: content
+data: {"content": " ——"}
+
+event: content
+data: {"content": " "}
+
+event: content
+data: {"content": "约翰"}
+
+event: content
+data: {"content": "·"}
+
+event: content
+data: {"content": "麦"}
+
+event: content
+data: {"content": "卡"}
+
+event: content
+data: {"content": "锡"}
+
+event: content
+data: {"content": "，"}
+
+event: content
+data: {"content": "195"}
+
+event: content
+data: {"content": "6"}
+
+event: content
+data: {"content": "年"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "p"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "block"}
+
+event: content
+data: {"content": "quote"}
+
+event: content
+data: {"content": ">\n\n"}
+
+event: content
+data: {"content": "<p"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "人工智能"}
+
+event: content
+data: {"content": "的定义"}
+
+event: content
+data: {"content": "可以分为"}
+
+event: content
+data: {"content": "“"}
+
+event: content
+data: {"content": "人工"}
+
+event: content
+data: {"content": "”"}
+
+event: content
+data: {"content": "和"}
+
+event: content
+data: {"content": "“"}
+
+event: content
+data: {"content": "智能"}
+
+event: content
+data: {"content": "”"}
+
+event: content
+data: {"content": "两部分"}
+
+event: content
+data: {"content": "。“"}
+
+event: content
+data: {"content": "人工"}
+
+event: content
+data: {"content": "”"}
+
+event: content
+data: {"content": "相对"}
+
+event: content
+data: {"content": "容易"}
+
+event: content
+data: {"content": "理解"}
+
+event: content
+data: {"content": "，"}
+
+event: content
+data: {"content": "指"}
+
+event: content
+data: {"content": "由"}
+
+event: content
+data: {"content": "人"}
+
+event: content
+data: {"content": "制造"}
+
+event: content
+data: {"content": "出来的"}
+
+event: content
+data: {"content": "机器"}
+
+event: content
+data: {"content": "所"}
+
+event: content
+data: {"content": "表现出来的"}
+
+event: content
+data: {"content": "智能"}
+
+event: content
+data: {"content": "；"}
+
+event: content
+data: {"content": "而"}
+
+event: content
+data: {"content": "“"}
+
+event: content
+data: {"content": "智能"}
+
+event: content
+data: {"content": "”"}
+
+event: content
+data: {"content": "则"}
+
+event: content
+data: {"content": "涉及"}
+
+event: content
+data: {"content": "意识"}
+
+event: content
+data: {"content": "、"}
+
+event: content
+data: {"content": "自我"}
+
+event: content
+data: {"content": "、"}
+
+event: content
+data: {"content": "思维"}
+
+event: content
+data: {"content": "等"}
+
+event: content
+data: {"content": "更深"}
+
+event: content
+data: {"content": "层次的"}
+
+event: content
+data: {"content": "哲学"}
+
+event: content
+data: {"content": "问题"}
+
+event: content
+data: {"content": "。</"}
+
+event: content
+data: {"content": "p"}
+
+event: content
+data: {"content": ">\n\n"}
+
+event: content
+data: {"content": "<h"}
+
+event: content
+data: {"content": "3"}
+
+event: content
+data: {"content": "><"}
+
+event: content
+data: {"content": "i"}
+
+event: content
+data: {"content": " class"}
+
+event: content
+data: {"content": "=\""}
+
+event: content
+data: {"content": "mini"}
+
+event: content
+data: {"content": "-icon"}
+
+event: content
+data: {"content": "\""}
+
+event: content
+data: {"content": " data"}
+
+event: content
+data: {"content": "-l"}
+
+event: content
+data: {"content": "uc"}
+
+event: content
+data: {"content": "ide"}
+
+event: content
+data: {"content": "=\""}
+
+event: content
+data: {"content": "cpu"}
+
+event: content
+data: {"content": "\"></"}
+
+event: content
+data: {"content": "i"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "人工智能"}
+
+event: content
+data: {"content": "的技术"}
+
+event: content
+data: {"content": "分类"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "h"}
+
+event: content
+data: {"content": "3"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": "<p"}
+
+event: content
+data: {"content": ">"}
+
+event: image_ready
+data: {"placeholder_id": 1, "url": "https://cdn.pixabay.com/photo/2024/04/14/06/44/artificial-8694842_1280.jpg", "alt": "人工智能神经网络"}
+
+event: content
+data: {"content": "根据"}
+
+event: content
+data: {"content": "应用"}
+
+event: content
+data: {"content": "范围"}
+
+event: content
+data: {"content": "和能力"}
+
+event: content
+data: {"content": "水平"}
+
+event: content
+data: {"content": "，"}
+
+event: content
+data: {"content": "人工智能"}
+
+event: content
+data: {"content": "可分为"}
+
+event: content
+data: {"content": "不同类型"}
+
+event: content
+data: {"content": "："}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "p"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": "<ul"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": " "}
+
+event: content
+data: {"content": " <"}
+
+event: content
+data: {"content": "li"}
+
+event: content
+data: {"content": "><"}
+
+event: content
+data: {"content": "strong"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "弱"}
+
+event: content
+data: {"content": "人工智能"}
+
+event: content
+data: {"content": "（"}
+
+event: content
+data: {"content": "N"}
+
+event: content
+data: {"content": "arrow"}
+
+event: content
+data: {"content": " AI"}
+
+event: content
+data: {"content": "）"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "strong"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "："}
+
+event: content
+data: {"content": "专注于"}
+
+event: content
+data: {"content": "特定"}
+
+event: content
+data: {"content": "任务"}
+
+event: content
+data: {"content": "，"}
+
+event: content
+data: {"content": "如"}
+
+event: content
+data: {"content": "语音"}
+
+event: content
+data: {"content": "助手"}
+
+event: content
+data: {"content": "、"}
+
+event: content
+data: {"content": "图像"}
+
+event: content
+data: {"content": "识别"}
+
+event: content
+data: {"content": "等"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "li"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": " "}
+
+event: content
+data: {"content": " <"}
+
+event: content
+data: {"content": "li"}
+
+event: content
+data: {"content": "><"}
+
+event: content
+data: {"content": "strong"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "强"}
+
+event: content
+data: {"content": "人工智能"}
+
+event: content
+data: {"content": "（"}
+
+event: content
+data: {"content": "Artificial"}
+
+event: content
+data: {"content": " General"}
+
+event: content
+data: {"content": " Intelligence"}
+
+event: content
+data: {"content": "）"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "strong"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "："}
+
+event: content
+data: {"content": "具备"}
+
+event: content
+data: {"content": "人类"}
+
+event: content
+data: {"content": "级别的"}
+
+event: content
+data: {"content": "综合"}
+
+event: content
+data: {"content": "智能"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "li"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": " "}
+
+event: content
+data: {"content": " <"}
+
+event: content
+data: {"content": "li"}
+
+event: content
+data: {"content": "><"}
+
+event: content
+data: {"content": "strong"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "超"}
+
+event: content
+data: {"content": "人工智能"}
+
+event: content
+data: {"content": "（"}
+
+event: content
+data: {"content": "Artificial"}
+
+event: content
+data: {"content": " Super"}
+
+event: content
+data: {"content": "int"}
+
+event: content
+data: {"content": "elligence"}
+
+event: content
+data: {"content": "）"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "strong"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "："}
+
+event: content
+data: {"content": "在"}
+
+event: content
+data: {"content": "几乎所有"}
+
+event: content
+data: {"content": "领域"}
+
+event: content
+data: {"content": "都"}
+
+event: content
+data: {"content": "超越"}
+
+event: content
+data: {"content": "人类"}
+
+event: content
+data: {"content": "智能"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "li"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "ul"}
+
+event: content
+data: {"content": ">\n\n"}
+
+event: content
+data: {"content": "<table"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": " "}
+
+event: content
+data: {"content": " <"}
+
+event: content
+data: {"content": "thead"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": "   "}
+
+event: content
+data: {"content": " <"}
+
+event: content
+data: {"content": "tr"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": "     "}
+
+event: content
+data: {"content": " <"}
+
+event: content
+data: {"content": "th"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "技术"}
+
+event: content
+data: {"content": "领域"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "th"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": "     "}
+
+event: content
+data: {"content": " <"}
+
+event: content
+data: {"content": "th"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "主要"}
+
+event: content
+data: {"content": "应用"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "th"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": "     "}
+
+event: content
+data: {"content": " <"}
+
+event: content
+data: {"content": "th"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "典型"}
+
+event: content
+data: {"content": "代表"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "th"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": "   "}
+
+event: content
+data: {"content": " </"}
+
+event: content
+data: {"content": "tr"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": " "}
+
+event: content
+data: {"content": " </"}
+
+event: content
+data: {"content": "thead"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": " "}
+
+event: content
+data: {"content": " <"}
+
+event: content
+data: {"content": "tbody"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": "   "}
+
+event: content
+data: {"content": " <"}
+
+event: content
+data: {"content": "tr"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": "     "}
+
+event: content
+data: {"content": " <"}
+
+event: content
+data: {"content": "td"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "机器学习"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "td"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": "     "}
+
+event: content
+data: {"content": " <"}
+
+event: content
+data: {"content": "td"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "数据分析"}
+
+event: content
+data: {"content": "、"}
+
+event: content
+data: {"content": "预测"}
+
+event: content
+data: {"content": "模型"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "td"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": "     "}
+
+event: content
+data: {"content": " <"}
+
+event: content
+data: {"content": "td"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "推荐"}
+
+event: content
+data: {"content": "算法"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "td"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": "   "}
+
+event: content
+data: {"content": " </"}
+
+event: content
+data: {"content": "tr"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": "   "}
+
+event: content
+data: {"content": " <"}
+
+event: content
+data: {"content": "tr"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": "     "}
+
+event: content
+data: {"content": " <"}
+
+event: content
+data: {"content": "td"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "自然"}
+
+event: content
+data: {"content": "语言"}
+
+event: content
+data: {"content": "处理"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "td"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": "     "}
+
+event: content
+data: {"content": " <"}
+
+event: content
+data: {"content": "td"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "语音"}
+
+event: content
+data: {"content": "识别"}
+
+event: content
+data: {"content": "、"}
+
+event: content
+data: {"content": "文本"}
+
+event: content
+data: {"content": "分析"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "td"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": "     "}
+
+event: content
+data: {"content": " <"}
+
+event: content
+data: {"content": "td"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "智能"}
+
+event: content
+data: {"content": "客服"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "td"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": "   "}
+
+event: content
+data: {"content": " </"}
+
+event: content
+data: {"content": "tr"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": "   "}
+
+event: content
+data: {"content": " <"}
+
+event: content
+data: {"content": "tr"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": "     "}
+
+event: content
+data: {"content": " <"}
+
+event: content
+data: {"content": "td"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "计算机"}
+
+event: content
+data: {"content": "视觉"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "td"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": "     "}
+
+event: content
+data: {"content": " <"}
+
+event: content
+data: {"content": "td"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "图像"}
+
+event: content
+data: {"content": "识别"}
+
+event: content
+data: {"content": "、"}
+
+event: content
+data: {"content": "人脸"}
+
+event: content
+data: {"content": "识别"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "td"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": "     "}
+
+event: content
+data: {"content": " <"}
+
+event: content
+data: {"content": "td"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "安"}
+
+event: content
+data: {"content": "防"}
+
+event: content
+data: {"content": "监控"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "td"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": "   "}
+
+event: content
+data: {"content": " </"}
+
+event: content
+data: {"content": "tr"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": " "}
+
+event: content
+data: {"content": " </"}
+
+event: content
+data: {"content": "tbody"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "table"}
+
+event: content
+data: {"content": ">\n\n"}
+
+event: content
+data: {"content": "<h"}
+
+event: content
+data: {"content": "2"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "人工智能"}
+
+event: content
+data: {"content": "的应用"}
+
+event: content
+data: {"content": "场景"}
+
+event: content
+data: {"content": "与"}
+
+event: content
+data: {"content": "影响"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "h"}
+
+event: content
+data: {"content": "2"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": "<p"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "在"}
+
+event: content
+data: {"content": "数字化"}
+
+event: content
+data: {"content": "浪潮"}
+
+event: content
+data: {"content": "席卷"}
+
+event: content
+data: {"content": "全球"}
+
+event: content
+data: {"content": "的"}
+
+event: content
+data: {"content": "今天"}
+
+event: content
+data: {"content": "，"}
+
+event: content
+data: {"content": "人工智能"}
+
+event: content
+data: {"content": "已"}
+
+event: content
+data: {"content": "从"}
+
+event: content
+data: {"content": "科幻"}
+
+event: content
+data: {"content": "概念"}
+
+event: content
+data: {"content": "走进"}
+
+event: content
+data: {"content": "现实"}
+
+event: content
+data: {"content": "生活"}
+
+event: content
+data: {"content": "，"}
+
+event: content
+data: {"content": "成为"}
+
+event: content
+data: {"content": "推动"}
+
+event: content
+data: {"content": "社会"}
+
+event: content
+data: {"content": "进步"}
+
+event: content
+data: {"content": "的核心"}
+
+event: content
+data: {"content": "驱"}
+
+event: content
+data: {"content": "动力"}
+
+event: content
+data: {"content": "。"}
+
+event: content
+data: {"content": "从"}
+
+event: content
+data: {"content": "智能"}
+
+event: content
+data: {"content": "家居"}
+
+event: content
+data: {"content": "到"}
+
+event: content
+data: {"content": "自动驾驶"}
+
+event: content
+data: {"content": "，"}
+
+event: content
+data: {"content": "从"}
+
+event: content
+data: {"content": "医疗"}
+
+event: content
+data: {"content": "诊断"}
+
+event: content
+data: {"content": "到"}
+
+event: content
+data: {"content": "金融"}
+
+event: content
+data: {"content": "风"}
+
+event: content
+data: {"content": "控"}
+
+event: content
+data: {"content": "，"}
+
+event: content
+data: {"content": "AI"}
+
+event: content
+data: {"content": "正"}
+
+event: content
+data: {"content": "以"}
+
+event: content
+data: {"content": "惊人的"}
+
+event: content
+data: {"content": "速度"}
+
+event: content
+data: {"content": "重塑"}
+
+event: content
+data: {"content": "人类"}
+
+event: content
+data: {"content": "的生产"}
+
+event: content
+data: {"content": "生活方式"}
+
+event: content
+data: {"content": "。</"}
+
+event: content
+data: {"content": "p"}
+
+event: content
+data: {"content": ">\n\n"}
+
+event: content
+data: {"content": "<div"}
+
+event: content
+data: {"content": " class"}
+
+event: content
+data: {"content": "=\""}
+
+event: content
+data: {"content": "simple"}
+
+event: content
+data: {"content": "-block"}
+
+event: content
+data: {"content": "\">\n"}
+
+event: content
+data: {"content": " "}
+
+event: content
+data: {"content": " <"}
+
+event: content
+data: {"content": "p"}
+
+event: content
+data: {"content": "><"}
+
+event: content
+data: {"content": "strong"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "人工智能"}
+
+event: content
+data: {"content": "的主要"}
+
+event: content
+data: {"content": "应用"}
+
+event: content
+data: {"content": "领域"}
+
+event: content
+data: {"content": "："}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "strong"}
+
+event: content
+data: {"content": "></"}
+
+event: content
+data: {"content": "p"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": " "}
+
+event: content
+data: {"content": " <"}
+
+event: content
+data: {"content": "ol"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": "   "}
+
+event: content
+data: {"content": " <"}
+
+event: content
+data: {"content": "li"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "智能"}
+
+event: content
+data: {"content": "语音"}
+
+event: content
+data: {"content": "助手"}
+
+event: content
+data: {"content": "（"}
+
+event: content
+data: {"content": "如"}
+
+event: content
+data: {"content": "S"}
+
+event: content
+data: {"content": "iri"}
+
+event: content
+data: {"content": "、"}
+
+event: content
+data: {"content": "小"}
+
+event: content
+data: {"content": "爱"}
+
+event: content
+data: {"content": "同学"}
+
+event: content
+data: {"content": "）"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "li"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": "   "}
+
+event: content
+data: {"content": " <"}
+
+event: content
+data: {"content": "li"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "推荐"}
+
+event: content
+data: {"content": "系统"}
+
+event: content
+data: {"content": "（"}
+
+event: content
+data: {"content": "如"}
+
+event: content
+data: {"content": "Net"}
+
+event: content
+data: {"content": "flix"}
+
+event: content
+data: {"content": "、"}
+
+event: content
+data: {"content": "淘宝"}
+
+event: content
+data: {"content": "推荐"}
+
+event: content
+data: {"content": "）"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "li"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": "   "}
+
+event: content
+data: {"content": " <"}
+
+event: content
+data: {"content": "li"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "自动驾驶"}
+
+event: content
+data: {"content": "技术"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "li"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": "   "}
+
+event: content
+data: {"content": " <"}
+
+event: content
+data: {"content": "li"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "医疗"}
+
+event: content
+data: {"content": "影像"}
+
+event: content
+data: {"content": "诊断"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "li"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": "   "}
+
+event: content
+data: {"content": " <"}
+
+event: content
+data: {"content": "li"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "金融"}
+
+event: content
+data: {"content": "风险"}
+
+event: content
+data: {"content": "控制"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "li"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": " "}
+
+event: content
+data: {"content": " </"}
+
+event: content
+data: {"content": "ol"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "div"}
+
+event: content
+data: {"content": ">\n\n"}
+
+event: content
+data: {"content": "<img"}
+
+event: content
+data: {"content": " src"}
+
+event: content
+data: {"content": "=\""}
+
+event: content
+data: {"content": "IMAGE"}
+
+event: content
+data: {"content": "_P"}
+
+event: content
+data: {"content": "L"}
+
+event: content
+data: {"content": "ACE"}
+
+event: content
+data: {"content": "H"}
+
+event: content
+data: {"content": "OLDER"}
+
+event: content
+data: {"content": "_"}
+
+event: content
+data: {"content": "2"}
+
+event: content
+data: {"content": "\""}
+
+event: content
+data: {"content": " alt"}
+
+event: content
+data: {"content": "=\""}
+
+event: content
+data: {"content": "人工智能"}
+
+event: content
+data: {"content": "医疗"}
+
+event: content
+data: {"content": "诊断"}
+
+event: content
+data: {"content": "|"}
+
+event: content
+data: {"content": "科技"}
+
+event: content
+data: {"content": "\">"}
+
+event: content
+data: {"content": "\n"}
+
+event: content
+data: {"content": "<p"}
+
+event: content
+data: {"content": " class"}
+
+event: content
+data: {"content": "=\""}
+
+event: content
+data: {"content": "img"}
+
+event: content
+data: {"content": "-c"}
+
+event: content
+data: {"content": "aption"}
+
+event: content
+data: {"content": "\">"}
+
+event: content
+data: {"content": "AI"}
+
+event: content
+data: {"content": "在"}
+
+event: content
+data: {"content": "医疗"}
+
+event: content
+data: {"content": "诊断"}
+
+event: content
+data: {"content": "中的应用"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "p"}
+
+event: content
+data: {"content": ">\n\n"}
+
+event: content
+data: {"content": "<p"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "人工智能"}
+
+event: content
+data: {"content": "类似于"}
+
+event: content
+data: {"content": "“"}
+
+event: content
+data: {"content": "电"}
+
+event: content
+data: {"content": "”"}
+
+event: content
+data: {"content": "这种"}
+
+event: content
+data: {"content": "基础"}
+
+event: content
+data: {"content": "技术"}
+
+event: content
+data: {"content": "，"}
+
+event: content
+data: {"content": "它"}
+
+event: content
+data: {"content": "本身"}
+
+event: content
+data: {"content": "不是"}
+
+event: content
+data: {"content": "最终"}
+
+event: content
+data: {"content": "产品"}
+
+event: content
+data: {"content": "，"}
+
+event: content
+data: {"content": "而是"}
+
+event: content
+data: {"content": "赋能"}
+
+event: content
+data: {"content": "其他"}
+
+event: content
+data: {"content": "行业"}
+
+event: content
+data: {"content": "转型升级"}
+
+event: content
+data: {"content": "的关键"}
+
+event: content
+data: {"content": "技术"}
+
+event: content
+data: {"content": "。"}
+
+event: image_ready
+data: {"placeholder_id": 2, "url": "http://img3.chinadaily.com.cn/images/201903/18/5c8ef5dea3101056011c7b96.jpeg", "alt": "人工智能医疗诊断"}
+
+event: content
+data: {"content": "随着"}
+
+event: content
+data: {"content": "技术的"}
+
+event: content
+data: {"content": "不断"}
+
+event: content
+data: {"content": "成熟"}
+
+event: content
+data: {"content": "，"}
+
+event: content
+data: {"content": "人工智能"}
+
+event: content
+data: {"content": "将在"}
+
+event: content
+data: {"content": "更多"}
+
+event: content
+data: {"content": "领域"}
+
+event: content
+data: {"content": "发挥"}
+
+event: content
+data: {"content": "重要作用"}
+
+event: content
+data: {"content": "，"}
+
+event: content
+data: {"content": "为"}
+
+event: content
+data: {"content": "人类社会"}
+
+event: content
+data: {"content": "带来"}
+
+event: content
+data: {"content": "深远"}
+
+event: content
+data: {"content": "影响"}
+
+event: content
+data: {"content": "。</"}
+
+event: content
+data: {"content": "p"}
+
+event: content
+data: {"content": ">\n\n"}
+
+event: content
+data: {"content": "<h"}
+
+event: content
+data: {"content": "2"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "人工智能"}
+
+event: content
+data: {"content": "的未来"}
+
+event: content
+data: {"content": "展望"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "h"}
+
+event: content
+data: {"content": "2"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": "<p"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "人工智能"}
+
+event: content
+data: {"content": "作为一个"}
+
+event: content
+data: {"content": "广"}
+
+event: content
+data: {"content": "博"}
+
+event: content
+data: {"content": "的"}
+
+event: content
+data: {"content": "领域"}
+
+event: content
+data: {"content": "，"}
+
+event: content
+data: {"content": "涵盖"}
+
+event: content
+data: {"content": "许多"}
+
+event: content
+data: {"content": "不同的"}
+
+event: content
+data: {"content": "学科"}
+
+event: content
+data: {"content": "，"}
+
+event: content
+data: {"content": "包括"}
+
+event: content
+data: {"content": "计算机"}
+
+event: content
+data: {"content": "科学"}
+
+event: content
+data: {"content": "、"}
+
+event: content
+data: {"content": "数据"}
+
+event: content
+data: {"content": "分析和"}
+
+event: content
+data: {"content": "统计"}
+
+event: content
+data: {"content": "、"}
+
+event: content
+data: {"content": "硬件"}
+
+event: content
+data: {"content": "和"}
+
+event: content
+data: {"content": "软件"}
+
+event: content
+data: {"content": "工程"}
+
+event: content
+data: {"content": "、"}
+
+event: content
+data: {"content": "语言学"}
+
+event: content
+data: {"content": "、"}
+
+event: content
+data: {"content": "神经"}
+
+event: content
+data: {"content": "学"}
+
+event: content
+data: {"content": "，"}
+
+event: content
+data: {"content": "甚至"}
+
+event: content
+data: {"content": "哲学"}
+
+event: content
+data: {"content": "和"}
+
+event: content
+data: {"content": "心理学"}
+
+event: content
+data: {"content": "。"}
+
+event: content
+data: {"content": "这种"}
+
+event: content
+data: {"content": "跨"}
+
+event: content
+data: {"content": "学科"}
+
+event: content
+data: {"content": "特性"}
+
+event: content
+data: {"content": "使得"}
+
+event: content
+data: {"content": "人工智能"}
+
+event: content
+data: {"content": "具有"}
+
+event: content
+data: {"content": "极强的"}
+
+event: content
+data: {"content": "创新"}
+
+event: content
+data: {"content": "潜"}
+
+event: content
+data: {"content": "力和"}
+
+event: content
+data: {"content": "发展"}
+
+event: content
+data: {"content": "空间"}
+
+event: content
+data: {"content": "。</"}
+
+event: content
+data: {"content": "p"}
+
+event: content
+data: {"content": ">\n\n"}
+
+event: content
+data: {"content": "<p"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "未来"}
+
+event: content
+data: {"content": "，"}
+
+event: content
+data: {"content": "人工智能"}
+
+event: content
+data: {"content": "将继续"}
+
+event: content
+data: {"content": "向着"}
+
+event: content
+data: {"content": "更加"}
+
+event: content
+data: {"content": "智能化"}
+
+event: content
+data: {"content": "、"}
+
+event: content
+data: {"content": "人性"}
+
+event: content
+data: {"content": "化的"}
+
+event: content
+data: {"content": "方向发展"}
+
+event: content
+data: {"content": "，"}
+
+event: content
+data: {"content": "不仅在"}
+
+event: content
+data: {"content": "技术"}
+
+event: content
+data: {"content": "层面"}
+
+event: content
+data: {"content": "实现"}
+
+event: content
+data: {"content": "突破"}
+
+event: content
+data: {"content": "，"}
+
+event: content
+data: {"content": "更"}
+
+event: content
+data: {"content": "将在"}
+
+event: content
+data: {"content": "伦理"}
+
+event: content
+data: {"content": "、"}
+
+event: content
+data: {"content": "法律"}
+
+event: content
+data: {"content": "、"}
+
+event: content
+data: {"content": "社会"}
+
+event: content
+data: {"content": "影响"}
+
+event: content
+data: {"content": "等方面"}
+
+event: content
+data: {"content": "引发"}
+
+event: content
+data: {"content": "深入"}
+
+event: content
+data: {"content": "思考"}
+
+event: content
+data: {"content": "。"}
+
+event: content
+data: {"content": "正如"}
+
+event: content
+data: {"content": "徐"}
+
+event: content
+data: {"content": "扬"}
+
+event: content
+data: {"content": "生"}
+
+event: content
+data: {"content": "院士"}
+
+event: content
+data: {"content": "所言"}
+
+event: content
+data: {"content": "，"}
+
+event: content
+data: {"content": "人工智能"}
+
+event: content
+data: {"content": "时代的"}
+
+event: content
+data: {"content": "到来"}
+
+event: content
+data: {"content": "，"}
+
+event: content
+data: {"content": "也对"}
+
+event: content
+data: {"content": "教育改革"}
+
+event: content
+data: {"content": "提出了"}
+
+event: content
+data: {"content": "新的"}
+
+event: content
+data: {"content": "要求和"}
+
+event: content
+data: {"content": "挑战"}
+
+event: content
+data: {"content": "。</"}
+
+event: content
+data: {"content": "p"}
+
+event: content
+data: {"content": ">\n\n"}
+
+event: content
+data: {"content": "<"}
+
+event: content
+data: {"content": "footer"}
+
+event: content
+data: {"content": " class"}
+
+event: content
+data: {"content": "=\""}
+
+event: content
+data: {"content": "footer"}
+
+event: content
+data: {"content": "-in"}
+
+event: content
+data: {"content": "sp"}
+
+event: content
+data: {"content": "iration"}
+
+event: content
+data: {"content": "\">\n"}
+
+event: content
+data: {"content": " "}
+
+event: content
+data: {"content": " <"}
+
+event: content
+data: {"content": "div"}
+
+event: content
+data: {"content": " class"}
+
+event: content
+data: {"content": "=\""}
+
+event: content
+data: {"content": "footer"}
+
+event: content
+data: {"content": "-icon"}
+
+event: content
+data: {"content": "\">\n"}
+
+event: content
+data: {"content": "   "}
+
+event: content
+data: {"content": " <"}
+
+event: content
+data: {"content": "i"}
+
+event: content
+data: {"content": " data"}
+
+event: content
+data: {"content": "-l"}
+
+event: content
+data: {"content": "uc"}
+
+event: content
+data: {"content": "ide"}
+
+event: content
+data: {"content": "=\""}
+
+event: content
+data: {"content": "brain"}
+
+event: content
+data: {"content": "\""}
+
+event: content
+data: {"content": " class"}
+
+event: content
+data: {"content": "=\""}
+
+event: content
+data: {"content": "w"}
+
+event: content
+data: {"content": "-"}
+
+event: content
+data: {"content": "8"}
+
+event: content
+data: {"content": " h"}
+
+event: content
+data: {"content": "-"}
+
+event: content
+data: {"content": "8"}
+
+event: content
+data: {"content": " footer"}
+
+event: content
+data: {"content": "-icon"}
+
+event: content
+data: {"content": "-p"}
+
+event: content
+data: {"content": "ulse"}
+
+event: content
+data: {"content": "\"></"}
+
+event: content
+data: {"content": "i"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": " "}
+
+event: content
+data: {"content": " </"}
+
+event: content
+data: {"content": "div"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": " "}
+
+event: content
+data: {"content": " <"}
+
+event: content
+data: {"content": "div"}
+
+event: content
+data: {"content": " class"}
+
+event: content
+data: {"content": "=\""}
+
+event: content
+data: {"content": "footer"}
+
+event: content
+data: {"content": "-text"}
+
+event: content
+data: {"content": "\">\n"}
+
+event: content
+data: {"content": "   "}
+
+event: content
+data: {"content": " <"}
+
+event: content
+data: {"content": "p"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "智慧"}
+
+event: content
+data: {"content": "之光"}
+
+event: content
+data: {"content": "点亮"}
+
+event: content
+data: {"content": "未来"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "p"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": "   "}
+
+event: content
+data: {"content": " <"}
+
+event: content
+data: {"content": "p"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "机器"}
+
+event: content
+data: {"content": "思维"}
+
+event: content
+data: {"content": "融合"}
+
+event: content
+data: {"content": "人性"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "p"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": "   "}
+
+event: content
+data: {"content": " <"}
+
+event: content
+data: {"content": "p"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "科技"}
+
+event: content
+data: {"content": "赋能"}
+
+event: content
+data: {"content": "美好"}
+
+event: content
+data: {"content": "生活"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "p"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": " "}
+
+event: content
+data: {"content": " </"}
+
+event: content
+data: {"content": "div"}
+
+event: content
+data: {"content": ">\n"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "footer"}
+
+event: content
+data: {"content": ">\n\n"}
+
+event: content
+data: {"content": "<script"}
+
+event: content
+data: {"content": ">"}
+
+event: content
+data: {"content": "l"}
+
+event: content
+data: {"content": "uc"}
+
+event: content
+data: {"content": "ide"}
+
+event: content
+data: {"content": ".create"}
+
+event: content
+data: {"content": "I"}
+
+event: content
+data: {"content": "cons"}
+
+event: content
+data: {"content": "();"}
+
+event: content
+data: {"content": "</"}
+
+event: content
+data: {"content": "script"}
+
+event: content
+data: {"content": ">"}
+
+event: done
+data: {"message": "报告生成完成", "session_id": "1d954b35-646f-42f5-83d3-cfb18f23352b"}
+

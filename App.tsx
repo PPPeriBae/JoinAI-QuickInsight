@@ -1,0 +1,477 @@
+import React, { useState, useRef, useEffect } from 'react';
+import { Message, Role } from './types';
+import { streamGeminiResponse } from './services/geminiService';
+import { searchWeb } from './services/bochaService';
+import { generateReport, ReportEvent } from './services/reportService';
+import { ModelMessage } from './components/Chat/ModelMessage';
+import { UserMessage } from './components/Chat/UserMessage';
+import { InputArea } from './components/Chat/InputArea';
+import { FeatureIntro } from './components/Chat/FeatureIntro';
+import { SuggestionCard } from './components/Chat/SuggestionCard';
+import { SquarePen, Sun, Moon, ChevronDown } from './components/UI/Icons';
+import { Header } from './components/Layout/Header';
+import { verifyTicket } from './services/authService';
+
+const INITIAL_MESSAGE: Message = {
+  id: 'welcome',
+  role: Role.MODEL,
+  content: `# Hello, I'm Lumi.
+
+> **Your Creative Companion**
+> I am designed to help you explore ideas with clarity. I can explain complex topics, draft professional emails, or simply chat.
+
+Try asking me something like:
+*   "Explain Quantum Computing like I'm 5"
+*   "What are the benefits of Mediterranean diet?"
+*   "Design a workout plan for beginners"
+
+I'll format my responses beautifully for you with images, cards, and tables.`,
+  timestamp: Date.now(),
+  meta: { sourceCount: 0 }
+};
+
+const FAKE_HISTORY: Message[] = [
+  { id: 'h1', role: Role.USER, content: 'Hi, can you help me write an email?', timestamp: Date.now() - 100000 },
+  { id: 'h2', role: Role.MODEL, content: 'Of course! I can help you draft a professional email. detailed requirements?', timestamp: Date.now() - 99000 },
+  { id: 'h3', role: Role.USER, content: 'It is for a meeting invitation.', timestamp: Date.now() - 98000 },
+  { id: 'h4', role: Role.MODEL, content: 'Got it. Here is a template for a meeting invitation...', timestamp: Date.now() - 97000 },
+];
+
+const App: React.FC = () => {
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [historyMessages, setHistoryMessages] = useState<Message[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  // Auth & UI State
+  const [isAuthorized, setIsAuthorized] = useState(false);
+  const [isLoadingAuth, setIsLoadingAuth] = useState(true);
+  const [isDarkMode, setIsDarkMode] = useState(false);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
+  const [showScrollBottom, setShowScrollBottom] = useState(false);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
+
+  // Auth Check
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const ticket = params.get('ticket');
+
+    if (!ticket) {
+      setIsLoadingAuth(false);
+      return;
+    }
+
+    verifyTicket(ticket).then((res) => {
+      if (res.success) {
+        setIsAuthorized(true);
+      }
+      setIsLoadingAuth(false);
+    });
+  }, []);
+
+  // Theme Handling
+  useEffect(() => {
+    const savedTheme = localStorage.getItem('theme');
+    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+
+    if (savedTheme === 'dark' || (!savedTheme && prefersDark)) {
+      setIsDarkMode(true);
+      document.documentElement.classList.add('dark');
+    } else {
+      setIsDarkMode(false);
+      document.documentElement.classList.remove('dark');
+    }
+  }, []);
+
+  const toggleTheme = () => {
+    if (isDarkMode) {
+      document.documentElement.classList.remove('dark');
+      localStorage.setItem('theme', 'light');
+      setIsDarkMode(false);
+    } else {
+      document.documentElement.classList.add('dark');
+      localStorage.setItem('theme', 'dark');
+      setIsDarkMode(true);
+    }
+  };
+
+  const handleNewChat = () => {
+    if (isLoading) return; // Prevent resetting while generating
+    setMessages([INITIAL_MESSAGE]);
+    setHistoryMessages([]);
+    setHistoryLoaded(false);
+  };
+
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages]);
+
+  const handleLoadHistory = () => {
+    // Simulate loading delay
+    setTimeout(() => {
+      setHistoryMessages(FAKE_HISTORY);
+      setHistoryLoaded(true);
+      setShowScrollBottom(true); // Show "Back to latest" when history is loaded (simulation)
+    }, 500);
+  };
+
+  const handleStopGeneration = () => {
+    if (isLoading) {
+      setIsLoading(false);
+      // Update the last MODEL message to show stopped status
+      setMessages(prev => {
+        const lastIndex = prev.length - 1;
+        if (lastIndex >= 0 && prev[lastIndex].role === Role.MODEL) {
+          const updated = [...prev];
+          updated[lastIndex] = {
+            ...updated[lastIndex],
+            content: updated[lastIndex].content || '灵犀已停止思考...',
+            isStreaming: false
+          };
+          return updated;
+        }
+        return prev;
+      });
+    }
+  };
+
+  const handleNewTopic = () => {
+    setMessages(prev => [...prev, {
+      id: Date.now().toString(),
+      role: Role.SYSTEM,
+      content: '已开启新问题',
+      timestamp: Date.now()
+    }]);
+  };
+
+  const handleSendMessage = async (text: string, file: File | null = null, attachment?: { mimeType: string; data: string }, useSearch: boolean = false) => {
+    let finalAttachment: Message['attachment'] = attachment;
+    if (file) {
+      const formatSize = (bytes: number) => {
+        if (bytes === 0) return '0 B';
+        const k = 1024;
+        const sizes = ['B', 'KB', 'MB', 'GB'];
+        const i = Math.floor(Math.log(bytes) / Math.log(k));
+        return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+      };
+      finalAttachment = {
+        mimeType: file.type || 'application/octet-stream',
+        data: attachment?.data || '',
+        fileName: file.name,
+        fileSize: formatSize(file.size)
+      };
+    }
+
+    const userMsg: Message = {
+      id: Date.now().toString(),
+      role: Role.USER,
+      content: text,
+      timestamp: Date.now(),
+      attachment: finalAttachment
+    };
+
+    setMessages(prev => [...prev, userMsg]);
+    setIsLoading(true);
+
+    const modelMsgId = (Date.now() + 1).toString();
+    const modelMsgPlaceholder: Message = {
+      id: modelMsgId,
+      role: Role.MODEL,
+      content: '',
+      timestamp: Date.now(),
+      isStreaming: true,
+      meta: {
+        searchResults: [],
+        steps: [
+          { title: '搜索资料', status: 'pending' },
+          { title: '生成内容', status: 'pending' }
+        ],
+        images: {}
+      }
+    };
+
+    setMessages(prev => [...prev, modelMsgPlaceholder]);
+
+    try {
+      // Track start times for each step
+      const stepStartTimes: Record<number, number> = {};
+
+      await generateReport(text, file, { useSearch: true }, (event: ReportEvent) => {
+        setMessages(prev => prev.map(msg => {
+          if (msg.id !== modelMsgId) return msg;
+
+          const newMeta = { ...msg.meta };
+          const newSteps = [...(newMeta.steps || [])];
+          let newContent = msg.content;
+          let newIsStreaming = msg.isStreaming;
+
+          switch (event.event) {
+            case 'search_start':
+              stepStartTimes[0] = Date.now();
+              if (newSteps[0]) newSteps[0] = { ...newSteps[0], status: 'loading', description: '正在搜索相关资料...' };
+              break;
+            case 'search_done':
+              if (newSteps[0]) {
+                const duration = stepStartTimes[0] ? Math.floor((Date.now() - stepStartTimes[0]) / 1000) : 0;
+                const durationText = duration >= 60
+                  ? `${Math.floor(duration / 60)}分${duration % 60}秒`
+                  : `${duration}秒`;
+                newSteps[0] = {
+                  ...newSteps[0],
+                  status: 'done',
+                  description: `已完成资料搜索 (耗时 ${durationText})`,
+                  timestamp: Date.now()
+                };
+              }
+              break;
+            case 'generate_start':
+              stepStartTimes[1] = Date.now();
+              if (newSteps[1]) newSteps[1] = { ...newSteps[1], status: 'loading', description: '正在生成内容...' };
+              break;
+            case 'content':
+              if (event.data.content) {
+                newContent += event.data.content;
+              }
+              break;
+            case 'image_ready':
+              const { placeholder_id, url } = event.data;
+              if (placeholder_id && url) {
+                newMeta.images = { ...newMeta.images, [placeholder_id]: url };
+              }
+              break;
+            case 'done':
+              if (newSteps[1]) {
+                const duration = stepStartTimes[1] ? Math.floor((Date.now() - stepStartTimes[1]) / 1000) : 0;
+                const durationText = duration >= 60
+                  ? `${Math.floor(duration / 60)}分${duration % 60}秒`
+                  : `${duration}秒`;
+                newSteps[1] = {
+                  ...newSteps[1],
+                  status: 'done',
+                  description: `内容生成完成 (耗时 ${durationText})`,
+                  timestamp: Date.now()
+                };
+              }
+              newIsStreaming = false;
+              break;
+            case 'error':
+              newContent += `\n[Error: ${event.data.message}]`;
+              // Update step status to error if it was loading
+              if (newSteps[0] && newSteps[0].status === 'loading') {
+                newSteps[0] = { ...newSteps[0], status: 'error', description: `搜索失败: ${event.data.message}` };
+              }
+              if (newSteps[1] && newSteps[1].status === 'loading') {
+                newSteps[1] = { ...newSteps[1], status: 'error', description: `生成失败: ${event.data.message}` };
+              }
+              newIsStreaming = false;
+              break;
+          }
+
+          return {
+            ...msg,
+            content: newContent,
+            isStreaming: newIsStreaming,
+            meta: { ...newMeta, steps: newSteps }
+          };
+        }));
+      });
+    } catch (error) {
+      setMessages(prev =>
+        prev.map(msg =>
+          msg.id === modelMsgId
+            ? { ...msg, content: "I encountered an error. Please try again.", isStreaming: false }
+            : msg
+        )
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleRegenerate = async (messageId: string) => {
+    if (isLoading) return;
+    const messageIndex = messages.findIndex(m => m.id === messageId);
+    if (messageIndex === -1) return;
+
+    const history = [...historyMessages, ...messages.slice(0, messageIndex)];
+    const originalModelMsg = messages[messageIndex];
+    const existingSearchResults = originalModelMsg.meta?.searchResults || [];
+
+    if (history.length === 0) return;
+
+    setMessages(prev => prev.map(msg =>
+      msg.id === messageId
+        ? { ...msg, content: '', isStreaming: true }
+        : msg
+    ));
+    setIsLoading(true);
+
+    try {
+      let accumulatedText = "";
+      await streamGeminiResponse(history, (chunk) => {
+        accumulatedText += chunk;
+        setMessages(prev =>
+          prev.map(msg =>
+            msg.id === messageId
+              ? { ...msg, content: accumulatedText }
+              : msg
+          )
+        );
+      }, existingSearchResults);
+
+      setMessages(prev =>
+        prev.map(msg =>
+          msg.id === messageId
+            ? { ...msg, isStreaming: false }
+            : msg
+        )
+      );
+    } catch (error) {
+      setMessages(prev =>
+        prev.map(msg =>
+          msg.id === messageId
+            ? { ...msg, content: "Error regenerating response.", isStreaming: false }
+            : msg
+        )
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  if (isLoadingAuth) {
+    return (
+      <div className="h-screen w-full flex items-center justify-center bg-[#f8fafc] dark:bg-slate-950 text-gray-500">
+        <div className="flex flex-col items-center gap-2">
+          <div className="w-6 h-6 border-2 border-[#4A90E5] border-t-transparent rounded-full animate-spin"></div>
+          <span>Verifying access...</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (!isAuthorized) {
+    return (
+      <div className="h-screen w-full flex items-center justify-center bg-[#f8fafc] dark:bg-slate-950 text-gray-500">
+        <div className="flex flex-col items-center gap-4 max-w-sm text-center px-4">
+          <div className="p-4 bg-red-50 dark:bg-red-900/20 rounded-full text-red-500">
+            <span className="text-2xl font-bold">!</span>
+          </div>
+          <h2 className="text-lg font-bold text-gray-900 dark:text-white">Access Denied</h2>
+          <p className="text-sm">Please access this page through the authorized application.</p>
+          {/* Demo backdoor */}
+          <button onClick={() => setIsAuthorized(true)} className="mt-4 text-xs text-blue-500 underline opacity-50 hover:opacity-100">
+            [Demo] Enter Anyway
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className="h-[100dvh] w-full dark:bg-slate-950 text-gray-900 dark:text-gray-100 font-sans flex flex-col transition-colors duration-300 overflow-hidden"
+      style={{ background: !isDarkMode ? 'radial-gradient(ellipse 120% 25% at 50% 0%, #D9E9FF 0%, #E8E7FF 50%, #ffffff 100%)' : undefined }}
+    >
+      {/* Header */}
+      <Header title="聚智快览" onBack={() => window.history.back()} isDarkMode={isDarkMode} onToggleTheme={toggleTheme} />
+
+      {/* Content Wrapper */}
+      <div className="flex-1 flex flex-col pt-[44px] overflow-hidden relative w-full">
+        {/* Feature Intro Bar */}
+        <FeatureIntro onClose={() => { }} />
+
+        {/* Main Chat Area */}
+        <main
+          ref={mainRef}
+          className="flex-1 w-full overflow-y-auto overflow-x-hidden relative scroll-smooth no-scrollbar"
+        >
+          {/* Container for messages with bottom padding to avoid input overlap */}
+          <div className="w-full pb-4 pt-0">
+
+            {!historyLoaded ? (
+              <div
+                onClick={handleLoadHistory}
+                className="w-full flex items-center justify-center py-[10px] cursor-pointer active:opacity-70"
+              >
+                <div className="h-[1px] flex-1 bg-gray-200 dark:bg-slate-800 mx-4"></div>
+                <span className="text-[10px] text-[#a2a2a2] flex items-center gap-1">
+                  下拉查看历史消息
+                </span>
+                <div className="h-[1px] flex-1 bg-gray-200 dark:bg-slate-800 mx-4"></div>
+              </div>
+            ) : (
+              <>
+                {historyMessages.map((msg) => (
+                  msg.role === Role.MODEL ? (
+                    <ModelMessage key={msg.id} id={msg.id} content={msg.content} />
+                  ) : (
+                    <UserMessage key={msg.id} content={msg.content} />
+                  )
+                ))}
+                <div className="w-full flex items-center justify-center py-[10px]">
+                  <div className="h-[1px] flex-1 bg-gray-200 dark:bg-slate-800 mx-4"></div>
+                  <span className="text-[10px] text-[#a2a2a2]">以上是历史消息</span>
+                  <div className="h-[1px] flex-1 bg-gray-200 dark:bg-slate-800 mx-4"></div>
+                </div>
+              </>
+            )}
+
+            {/* Suggestion Card */}
+            <SuggestionCard onSelect={(text) => handleSendMessage(text)} />
+
+            {/* Regular Messages */}
+            {messages.map((msg, index) => {
+              if (msg.role === Role.SYSTEM) {
+                return (
+                  <div key={msg.id} className="w-full flex items-center justify-center py-[10px]">
+                    <div className="h-[1px] flex-1 bg-gray-200 dark:bg-slate-800 mx-4"></div>
+                    <span className="text-[10px] text-[#a2a2a2]">{msg.content}</span>
+                    <div className="h-[1px] flex-1 bg-gray-200 dark:bg-slate-800 mx-4"></div>
+                  </div>
+                );
+              }
+              const lastUserMessageId = [...messages].reverse().find(m => m.role === Role.USER)?.id;
+              return msg.role === Role.MODEL ? (
+                <ModelMessage
+                  key={msg.id}
+                  id={msg.id}
+                  content={msg.content}
+                  isStreaming={msg.isStreaming}
+                  sourceCount={msg.meta?.sourceCount}
+                  searchResults={msg.meta?.searchResults}
+                  steps={msg.meta?.steps}
+                  images={msg.meta?.images}
+                  onRegenerate={() => handleRegenerate(msg.id)}
+                />
+              ) : (
+                <UserMessage
+                  key={msg.id}
+                  content={msg.content}
+                  attachment={msg.attachment}
+                  isLatest={msg.id === lastUserMessageId}
+                />
+              );
+            })}
+            <div ref={messagesEndRef} />
+          </div>
+        </main>
+      </div>
+
+      {/* Input */}
+      <InputArea
+        onSend={handleSendMessage}
+        isLoading={isLoading}
+        onStopGeneration={handleStopGeneration}
+        onNewTopic={handleNewTopic}
+        onScrollToBottom={scrollToBottom}
+        showScrollButton={showScrollBottom}
+      />
+    </div>
+  );
+};
+
+export default App;

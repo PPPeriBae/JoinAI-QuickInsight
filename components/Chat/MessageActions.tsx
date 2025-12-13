@@ -1,0 +1,168 @@
+import React, { useState } from 'react';
+import { Copy, ThumbsUp, ThumbsDown, Check, X, Mail, RefreshCw, Download } from '../UI/Icons';
+
+interface MessageActionsProps {
+  content: string;
+  onRegenerate?: () => void;
+}
+
+export const MessageActions: React.FC<MessageActionsProps> = ({ content, onRegenerate }) => {
+  const [copied, setCopied] = useState(false);
+  const [showShareModal, setShowShareModal] = useState(false);
+  const [feedback, setFeedback] = useState<'up' | 'down' | null>(null);
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(content);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch (err) {
+      console.error('Failed to copy:', err);
+    }
+  };
+
+  const handleDownload = () => {
+    try {
+      // Create HTML content with proper styling
+      const htmlContent = `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>聚智快览 - 导出内容</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      line-height: 1.6;
+      max-width: 800px;
+      margin: 40px auto;
+      padding: 20px;
+      color: #333;
+    }
+    h1, h2, h3 { color: #2c3e50; }
+    code { background: #f4f4f4; padding: 2px 6px; border-radius: 3px; }
+    pre { background: #f4f4f4; padding: 15px; border-radius: 5px; overflow-x: auto; }
+  </style>
+</head>
+<body>
+${content}
+</body>
+</html>`;
+
+      // Create blob and download
+      const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `juzhi-export-${Date.now()}.html`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error('Failed to download:', err);
+    }
+  };
+
+  const copyToClipboardModal = async () => {
+    await navigator.clipboard.writeText(content);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handleThumbsUp = () => {
+    setFeedback(prev => prev === 'up' ? null : 'up');
+  };
+
+  const handleThumbsDown = () => {
+    setFeedback(prev => prev === 'down' ? null : 'down');
+  };
+
+  return (
+    <>
+      <div className="flex items-center gap-1 sm:gap-2 mt-4 pt-3 border-t border-gray-100 dark:border-slate-800">
+        <button
+          onClick={onRegenerate}
+          className="p-2.5 text-gray-400 hover:text-[#4A90E5] dark:hover:text-[#4A90E5] hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-full transition-colors active:scale-95"
+          title="重新生成"
+        >
+          <RefreshCw size={18} />
+        </button>
+        <button
+          onClick={handleCopy}
+          className="p-2.5 text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-full transition-colors relative active:scale-95"
+          title="Copy"
+        >
+          {copied ? <Check size={18} className="text-green-500" /> : <Copy size={18} />}
+        </button>
+        <button
+          onClick={handleDownload}
+          className="p-2.5 text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-full transition-colors active:scale-95"
+          title="下载HTML"
+        >
+          <Download size={18} />
+        </button>
+        <div className="flex-1"></div>
+        <button
+          onClick={handleThumbsUp}
+          className={`p-2.5 rounded-full transition-colors active:scale-95 ${feedback === 'up' ? 'text-green-500 bg-green-50 dark:bg-green-900/30' : 'text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800'}`}
+          title="Helpful"
+        >
+          <ThumbsUp size={18} />
+        </button>
+        <button
+          onClick={handleThumbsDown}
+          className={`p-2.5 rounded-full transition-colors active:scale-95 ${feedback === 'down' ? 'text-red-500 bg-red-50 dark:bg-red-900/30' : 'text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800'}`}
+          title="Not helpful"
+        >
+          <ThumbsDown size={18} />
+        </button>
+      </div>
+
+      {/* Share Modal */}
+      {showShareModal && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/20 backdrop-blur-sm animate-fade-in">
+          <div className="bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl shadow-2xl border-t sm:border border-gray-100 dark:border-slate-800 w-full max-w-sm overflow-hidden pb-safe-bottom">
+            <div className="p-4 border-b border-gray-100 dark:border-slate-800 flex justify-between items-center bg-gray-50/50 dark:bg-slate-900/50">
+              <h3 className="font-serif font-bold text-gray-900 dark:text-gray-100">Share Response</h3>
+              <button
+                onClick={() => setShowShareModal(false)}
+                className="p-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 rounded-full hover:bg-gray-200 dark:hover:bg-slate-800 transition-colors"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-3">
+              <button
+                onClick={copyToClipboardModal}
+                className="w-full flex items-center gap-3 p-4 rounded-xl hover:bg-gray-50 dark:hover:bg-slate-800 transition-colors border border-gray-200 dark:border-slate-700 text-left active:scale-[0.98]"
+              >
+                <div className="p-2.5 bg-brand-50 dark:bg-brand-900/20 text-brand-600 dark:text-brand-400 rounded-lg">
+                  {copied ? <Check size={24} /> : <Copy size={24} />}
+                </div>
+                <div>
+                  <div className="font-medium text-lg text-gray-900 dark:text-gray-100">{copied ? 'Copied!' : 'Copy Text'}</div>
+                  <div className="text-sm text-gray-500 dark:text-gray-400">Copy the response to clipboard</div>
+                </div>
+              </button>
+
+              <a
+                href={`mailto:?subject=LumiChat%20AI%20Response&body=${encodeURIComponent(content)}`}
+                className="w-full flex items-center gap-3 p-4 rounded-xl hover:bg-gray-50 dark:hover:bg-slate-800 transition-colors border border-gray-200 dark:border-slate-700 text-left active:scale-[0.98]"
+              >
+                <div className="p-2.5 bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 rounded-lg">
+                  <Mail size={24} />
+                </div>
+                <div>
+                  <div className="font-medium text-lg text-gray-900 dark:text-gray-100">Email</div>
+                  <div className="text-sm text-gray-500 dark:text-gray-400">Send via email client</div>
+                </div>
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+};

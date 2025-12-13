@@ -1,0 +1,433 @@
+import React, { useState, useRef, useEffect } from 'react';
+import { SendHorizontal, Mic, Plus, Globe, X, Camera, FileText, FileSpreadsheet, File as FileIcon, FileCode, Square, ArrowDown, Sparkles } from '../UI/Icons';
+import { Folder, Image as LucideImage, FileDigit, FileType } from 'lucide-react';
+import { bridgeService } from '../../services/bridgeService';
+import { PermissionDialog } from '../UI/PermissionDialog';
+
+interface InputAreaProps {
+  onSend: (message: string, file?: File | null, attachment?: { mimeType: string; data: string }, useSearch?: boolean) => void;
+  isLoading: boolean;
+  onStopGeneration?: () => void;
+  onNewTopic?: () => void;
+  onScrollToBottom?: () => void;
+  showScrollButton?: boolean;
+}
+
+interface SelectedFile {
+  id: string;
+  file: File;
+  name: string;
+  size: string;
+  type: 'pdf' | 'excel' | 'word' | 'image' | 'other';
+  preview?: string;
+}
+
+export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopGeneration, onNewTopic, onScrollToBottom, showScrollButton }) => {
+  const [input, setInput] = useState('');
+  const [isSearchEnabled, setIsSearchEnabled] = useState(false);
+  const [selectedFiles, setSelectedFiles] = useState<SelectedFile[]>([]);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [permissionDialog, setPermissionDialog] = useState<{ isOpen: boolean; type: 'camera' | 'album' | 'microphone' | null }>({ isOpen: false, type: null });
+
+  // Refs
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null); // For "Album"
+  const docInputRef = useRef<HTMLInputElement>(null);   // For "File"
+  const cameraInputRef = useRef<HTMLInputElement>(null); // For "Camera"
+  const isComposing = useRef(false);
+
+  // Initialize speech recognition floating window
+  useEffect(() => {
+    bridgeService.initSpeechFloating((data) => {
+      console.log('[InputArea] Speech recognition result:', data);
+
+      if (data.operationType === '2' && data.voiceMessage) {
+        // Successfully got speech result
+        if (data.voiceMessage.messageType === '0') {
+          // Text message
+          const text = data.voiceMessage.messageText;
+          if (text) {
+            // Set the text to input or send directly
+            setInput(text);
+          }
+        } else if (data.voiceMessage.messageType === '1') {
+          // Audio message - could handle audio file path if needed
+          console.log('[InputArea] Audio file path:', data.voiceMessage.messageVoiceFilePath);
+        }
+      } else if (data.operationType === '1') {
+        // Speaking time too short
+        console.log('[InputArea] Speaking time too short');
+      } else if (data.operationType === '0') {
+        // Cancelled
+        console.log('[InputArea] Speech recognition cancelled');
+      }
+    });
+
+    // Cleanup on unmount
+    return () => {
+      bridgeService.dismissSpeechFloating();
+    };
+  }, []);
+
+  const formatFileSize = (bytes: number) => {
+    if (bytes === 0) return '0 B';
+    const k = 1024;
+    const sizes = ['B', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+  };
+
+  const getFileIcon = (type: string) => {
+    switch (type) {
+      case 'pdf': return <FileText size={24} className="text-red-500" />;
+      case 'excel': return <FileSpreadsheet size={24} className="text-green-500" />;
+      case 'word': return <FileText size={24} className="text-blue-500" />;
+      case 'image': return <LucideImage size={24} className="text-purple-500" />;
+      default: return <FileIcon size={24} className="text-gray-500" />;
+    }
+  };
+
+  const getFileType = (filename: string, mime: string): SelectedFile['type'] => {
+    const ext = filename.split('.').pop()?.toLowerCase();
+    if (mime.startsWith('image/')) return 'image';
+    if (ext === 'pdf') return 'pdf';
+    if (['xls', 'xlsx', 'csv'].includes(ext || '')) return 'excel';
+    if (['doc', 'docx'].includes(ext || '')) return 'word';
+    return 'other';
+  };
+
+  const handleSend = () => {
+    if ((input.trim() || selectedFiles.length > 0) && !isLoading) {
+
+      let attachmentData = undefined;
+      let fileToSend: File | null = null;
+
+      // Handle file (prefer document/other files as main file, check if image is separate)
+      // Current logic: take the first file.
+      if (selectedFiles.length > 0) {
+        const first = selectedFiles[0];
+        fileToSend = first.file;
+
+        // Legacy support: if it's an image, also provide attachmentData for local preview if needed
+        // But generateReport v2 likely prefers the raw valid 'file'.
+        if (first.type === 'image' && first.preview) {
+          const base64Data = first.preview.split(',')[1];
+          attachmentData = { mimeType: first.file.type, data: base64Data };
+        }
+      }
+
+      const textToSend = input.trim();
+      // Note: Removed the auto-text "Please analyze..." to let backend handle empty text with file if supported, 
+      // or user can just type.
+
+      onSend(textToSend, fileToSend, attachmentData, isSearchEnabled);
+
+      setInput('');
+      setSelectedFiles([]);
+      setIsMenuOpen(false);
+      if (textareaRef.current) textareaRef.current.style.height = 'auto';
+    }
+  };
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>, isImageInput: boolean = false) => {
+    if (e.target.files) {
+      const newFiles: SelectedFile[] = Array.from(e.target.files).map(file => {
+        const type = getFileType(file.name, file.type);
+        let preview = undefined;
+        if (type === 'image') {
+          preview = URL.createObjectURL(file);
+        }
+        return {
+          id: Math.random().toString(36).substr(2, 9),
+          file,
+          name: file.name,
+          size: formatFileSize(file.size),
+          type,
+          preview
+        };
+      });
+
+      // If images, we might want to read them as DataURL for sending immediately (legacy way)
+      // For this demo, let's just add to state.
+      // If it's image input, verify type.
+      if (isImageInput) {
+        const invalid = newFiles.some(f => f.type !== 'image');
+        if (invalid) {
+          alert('Please select valid image files.');
+          return;
+        }
+        // Read first image as data url for legacy attachment support
+        const file = newFiles[0].file;
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const base64String = reader.result as string;
+          // Update the preview with base64 for sending
+          setSelectedFiles(prev => prev.map(f => f.id === newFiles[0].id ? { ...f, preview: base64String } : f));
+        };
+        reader.readAsDataURL(file);
+      }
+
+      setSelectedFiles(prev => [...prev, ...newFiles]);
+      setIsMenuOpen(false);
+    }
+    // Reset input
+    e.target.value = '';
+  };
+
+  const removeFile = (id: string) => {
+    setSelectedFiles(prev => prev.filter(f => f.id !== id));
+  };
+
+  const handleQuickAction = (action: string) => {
+    onSend(`${action} ${selectedFiles.map(f => f.name).join(', ')}`, undefined, undefined, isSearchEnabled);
+    setSelectedFiles([]);
+    setInput('');
+  };
+
+  const handleCameraClick = async () => {
+    const hasPermission = await bridgeService.checkCameraPermission();
+    if (hasPermission) {
+      // Trigger camera input
+      cameraInputRef.current?.click();
+    } else {
+      setPermissionDialog({ isOpen: true, type: 'camera' });
+    }
+  };
+
+  const handleAlbumClick = async () => {
+    const hasPermission = await bridgeService.checkAlbumPermission();
+    if (hasPermission) {
+      imageInputRef.current?.click();
+    } else {
+      setPermissionDialog({ isOpen: true, type: 'album' });
+    }
+  };
+
+  const handleVoiceClick = async () => {
+    const hasPermission = await bridgeService.checkMicrophonePermission();
+    if (hasPermission) {
+      // Show native speech recognition floating window
+      bridgeService.showSpeechFloatWithAnimation();
+    } else {
+      setPermissionDialog({ isOpen: true, type: 'microphone' });
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && !e.shiftKey && !isComposing.current && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      handleSend();
+    }
+  };
+
+  // Auto-resize textarea
+  useEffect(() => {
+    if (textareaRef.current) {
+      if (input === '') {
+        textareaRef.current.style.height = '24px';
+      } else {
+        textareaRef.current.style.height = 'auto';
+        const newHeight = Math.min(textareaRef.current.scrollHeight, 96);
+        textareaRef.current.style.height = `${newHeight}px`;
+      }
+    }
+  }, [input]);
+
+  return (
+    <div
+      className="w-full relative bg-white dark:bg-slate-950 z-50 transition-all duration-300 safe-area-bottom px-3 shadow-[0_-2px_10px_rgba(0,0,0,0.05)] dark:shadow-[0_-2px_10px_rgba(0,0,0,0.2)]"
+      style={{ paddingBottom: isMenuOpen ? '0px' : '33px', paddingTop: '16px' }}
+    >
+      <div className="max-w-3xl mx-auto relative">
+        {/* Floating Function Bar */}
+        <div className="absolute bottom-full left-0 w-full flex justify-center pb-3 z-20 pointer-events-none">
+          <div className="flex items-center gap-3 pointer-events-auto">
+            {!isLoading && !showScrollButton && (
+              <button
+                onClick={onNewTopic}
+                className="h-[38px] px-4 bg-white dark:bg-slate-800 rounded-full shadow-[0_2px_8px_rgba(0,0,0,0.08)] border border-gray-100 dark:border-slate-700 flex items-center gap-2 text-[16px] font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors active:scale-95"
+              >
+                <Sparkles size={18} className="text-[#4A90E5]" />
+                开启新问题
+              </button>
+            )}
+
+            {isLoading && (
+              <button
+                onClick={onStopGeneration}
+                className="h-[38px] px-4 bg-white dark:bg-slate-800 rounded-full shadow-[0_2px_8px_rgba(0,0,0,0.08)] border border-gray-100 dark:border-slate-700 flex items-center gap-2 text-[16px] font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors active:scale-95"
+              >
+                <Square size={18} className="text-red-500 fill-red-500" />
+                停止生成
+              </button>
+            )}
+
+            {showScrollButton && (
+              <button
+                onClick={onScrollToBottom}
+                className="h-[38px] px-4 bg-white dark:bg-slate-800 rounded-full shadow-[0_2px_8px_rgba(0,0,0,0.08)] border border-gray-100 dark:border-slate-700 flex items-center gap-2 text-[16px] font-medium text-[#4A90E5] hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors active:scale-95"
+              >
+                回到最新消息
+                <ArrowDown size={18} />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* File Cards Container */}
+        {selectedFiles.length > 0 && (
+          <div className="w-full pointer-events-auto animate-fade-in pb-2">
+            <div className="flex overflow-x-auto gap-3 px-1 no-scrollbar">
+              {selectedFiles.map(file => (
+                <div key={file.id} className="relative flex-shrink-0 w-[220px] bg-white dark:bg-slate-900 rounded-xl p-3 shadow-lg border border-gray-100 dark:border-slate-800 flex items-start gap-3 group">
+                  <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-gray-50 dark:bg-slate-800 flex items-center justify-center">
+                    {file.type === 'image' && file.preview && !file.preview.startsWith('data') ? (
+                      <img src={file.preview} alt="preview" className="w-full h-full object-cover rounded-lg" />
+                    ) : getFileIcon(file.type)}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-[14px] font-medium text-gray-800 dark:text-gray-200 truncate">{file.name}</p>
+                    <p className="text-[12px] text-gray-400 mt-0.5">{file.size}</p>
+                  </div>
+                  <button
+                    onClick={() => removeFile(file.id)}
+                    className="absolute top-1 right-1 p-1 text-gray-400 hover:text-red-500 rounded-full hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors"
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Main Input Container */}
+        <div className={`
+          bg-white dark:bg-slate-900 rounded-xl shadow-sm border transition-all duration-300 flex items-center gap-1.5 overflow-hidden
+          ${isSearchEnabled ? 'border-blue-300 dark:border-blue-800 ring-2 ring-blue-100 dark:ring-blue-900/30' : 'border-gray-200 dark:border-slate-800'}
+        `}
+          style={{ minHeight: '58px' }}
+        >
+
+          {/* Left Actions */}
+          <div className="flex items-center gap-0.5 pl-2 h-[58px]">
+            {/* Hidden Inputs */}
+            <input
+              type="file"
+              ref={imageInputRef}
+              onChange={(e) => handleFileSelect(e, true)}
+              className="hidden"
+              accept="image/*"
+            />
+            <input
+              type="file"
+              ref={docInputRef}
+              onChange={(e) => handleFileSelect(e, false)}
+              className="hidden"
+              multiple
+            />
+            <input
+              type="file"
+              ref={cameraInputRef}
+              onChange={(e) => handleFileSelect(e, true)}
+              className="hidden"
+              accept="image/*"
+              capture="environment"
+            />
+
+            <button
+              onClick={() => setIsSearchEnabled(!isSearchEnabled)}
+              className={`p-2.5 rounded-full transition-all duration-300 flex-shrink-0 active:scale-95 ${isSearchEnabled ? 'text-blue-500 bg-blue-50 dark:text-blue-400 dark:bg-blue-900/20' : 'text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800'}`}
+              title={isSearchEnabled ? "Web Search Active" : "Enable Web Search"}
+            >
+              <Globe size={20} />
+            </button>
+
+            <button
+              onClick={() => setIsMenuOpen(!isMenuOpen)}
+              className={`p-2.5 rounded-full transition-all duration-300 flex-shrink-0 active:scale-95 ${isMenuOpen ? 'rotate-45 bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300' : 'text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800'}`}
+              title="More Actions"
+            >
+              <Plus size={20} />
+            </button>
+          </div>
+
+          {/* Text Input */}
+          <div className="flex-1 min-w-0 py-[17px]">
+            <textarea
+              ref={textareaRef}
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={handleKeyDown}
+              onClick={() => setIsMenuOpen(false)}
+              onCompositionStart={() => isComposing.current = true}
+              onCompositionEnd={() => isComposing.current = false}
+              placeholder={isSearchEnabled ? "Search..." : "Message..."}
+              className="w-full bg-transparent border-none focus:ring-0 outline-none text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 resize-none overflow-y-auto p-0 text-[16px] leading-[24px]"
+              style={{ maxHeight: '96px' }}
+              rows={1}
+            />
+          </div>
+
+          {/* Right Actions */}
+          <div className="flex items-center pr-1 h-[58px]">
+            <button
+              onClick={handleSend}
+              disabled={isLoading || (!input.trim() && selectedFiles.length === 0)}
+              className={`p-2.5 rounded-full transition-all duration-300 active:scale-95 ${isLoading || (!input.trim() && selectedFiles.length === 0)
+                ? 'bg-gray-200 dark:bg-slate-700 text-gray-400 cursor-not-allowed'
+                : 'bg-[#4A90E5] text-white hover:bg-[#4A90E5]/80 shadow-md'
+                }`}
+            >
+              <SendHorizontal size={20} />
+            </button>
+          </div>
+        </div>
+
+        {/* Action Menu Panel */}
+        <div className={`w-full bg-white dark:bg-slate-950 backdrop-blur-md bg-white/50 overflow-hidden transition-all duration-300 ease-in-out ${isMenuOpen ? 'h-[122px] opacity-100 border-t border-gray-100 dark:border-slate-800' : 'h-0 opacity-0 border-none'}`}>
+          <div className="h-[122px] flex items-center justify-center gap-[46px]">
+            {/* Camera */}
+            <button className="flex flex-col items-center gap-2 group active:scale-95 transition-transform" onClick={handleCameraClick}>
+              <div className="w-[50px] h-[50px] bg-[#E5E5E5] dark:bg-slate-800 rounded-[6px] flex items-center justify-center shadow-sm group-hover:bg-[#C8C8C8] transition-colors">
+                <Camera size={24} className="text-gray-600 dark:text-gray-300" />
+              </div>
+              <span className="text-[14px] text-gray-500 dark:text-gray-400 font-medium whitespace-nowrap">拍摄</span>
+            </button>
+
+            {/* Album (triggers image input) */}
+            <button className="flex flex-col items-center gap-2 group active:scale-95 transition-transform" onClick={handleAlbumClick}>
+              <div className="w-[50px] h-[50px] bg-[#E5E5E5] dark:bg-slate-800 rounded-[6px] flex items-center justify-center shadow-sm group-hover:bg-[#C8C8C8] transition-colors">
+                <LucideImage size={24} className="text-gray-600 dark:text-gray-300" />
+              </div>
+              <span className="text-[14px] text-gray-500 dark:text-gray-400 font-medium whitespace-nowrap">相册</span>
+            </button>
+
+            {/* File (triggers doc input) */}
+            <button className="flex flex-col items-center gap-2 group active:scale-95 transition-transform" onClick={() => docInputRef.current?.click()}>
+              <div className="w-[50px] h-[50px] bg-[#E5E5E5] dark:bg-slate-800 rounded-[6px] flex items-center justify-center shadow-sm group-hover:bg-[#C8C8C8] transition-colors">
+                <Folder size={24} className="text-gray-600 dark:text-gray-300" />
+              </div>
+              <span className="text-[14px] text-gray-500 dark:text-gray-400 font-medium whitespace-nowrap">文件</span>
+            </button>
+
+            {/* Voice */}
+            <button className="flex flex-col items-center gap-2 group active:scale-95 transition-transform" onClick={handleVoiceClick}>
+              <div className="w-[50px] h-[50px] bg-[#E5E5E5] dark:bg-slate-800 rounded-[6px] flex items-center justify-center shadow-sm group-hover:bg-[#C8C8C8] transition-colors">
+                <Mic size={24} className="text-gray-600 dark:text-gray-300" />
+              </div>
+              <span className="text-[14px] text-gray-500 dark:text-gray-400 font-medium whitespace-nowrap">语音输入</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Permission Dialog */}
+      <PermissionDialog
+        isOpen={permissionDialog.isOpen}
+        onClose={() => setPermissionDialog({ isOpen: false, type: null })}
+        permissionType={permissionDialog.type || 'camera'}
+      />
+    </div >
+  );
+};
