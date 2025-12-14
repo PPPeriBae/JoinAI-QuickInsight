@@ -32,7 +32,7 @@ const CodeBlock = ({ className, children, ...props }: any) => {
       {/* Code Header */}
       <div className="flex items-center justify-between px-4 py-2 bg-[#21252b] border-b border-gray-700">
         <span className="text-xs text-gray-400 uppercase font-mono tracking-wider">{language}</span>
-        <button 
+        <button
           onClick={handleCopy}
           className="flex items-center gap-1 text-gray-400 hover:text-white transition-colors"
           title="Copy code"
@@ -41,7 +41,7 @@ const CodeBlock = ({ className, children, ...props }: any) => {
           <span className="text-[10px] uppercase font-medium">{copied ? 'Copied' : 'Copy'}</span>
         </button>
       </div>
-      
+
       {/* Syntax Highlighter */}
       <SyntaxHighlighter
         {...props}
@@ -58,86 +58,102 @@ const CodeBlock = ({ className, children, ...props }: any) => {
 
 // This is the core engine that transforms Gemini's text into the beautiful UI
 export const MarkdownComponents: Components = {
-  // 1. The Big Editorial Title
+  // 1. Title - Deep Blue/Cyan tone, large and bold
   h1: ({ node, ...props }) => (
-    <h1 className="text-3xl font-serif font-bold text-brand-800 dark:text-brand-400 mt-6 mb-4 leading-tight border-b-2 border-brand-100 dark:border-brand-900 pb-4" {...props} />
-  ),
-  
-  // 2. Section Subtitles
-  h2: ({ node, ...props }) => (
-    <h2 className="text-xl font-bold text-brand-900 dark:text-brand-300 mt-8 mb-3 flex items-center gap-2" {...props} />
-  ),
-  
-  // 3. Standard Text
-  p: ({ node, ...props }) => (
-    <p className="text-gray-700 dark:text-gray-300 leading-7 mb-4 text-[16px] tracking-wide" {...props} />
+    <h1 className="text-3xl font-sans font-extrabold text-[#1e293b] dark:text-gray-100 mt-8 mb-6 pb-2 border-b border-gray-200 dark:border-slate-800" {...props} />
   ),
 
-  // 4. The "Summary/Insight Card" (Blockquote)
+  // 2. Subtitle - Decorative left border
+  h2: ({ node, ...props }) => (
+    <h2 className="text-xl font-bold text-[#334155] dark:text-gray-200 mt-8 mb-4 flex items-center before:content-[''] before:block before:w-1 before:h-5 before:bg-[#4A90E5] before:mr-3 before:rounded-full" {...props} />
+  ),
+
+  h3: ({ node, ...props }) => (
+    <h3 className="text-lg font-bold text-[#475569] dark:text-gray-300 mt-6 mb-3" {...props} />
+  ),
+
+  // 3. Standard Text - Better line height and spacing
+  p: ({ node, ...props }) => (
+    <p className="text-[#374151] dark:text-gray-300 leading-8 mb-4 text-[16px] text-justify" {...props} />
+  ),
+
+  // 4. Strong/Bold - Highlight color
+  strong: ({ node, ...props }) => (
+    <strong className="font-bold text-[#1e293b] dark:text-white" {...props} />
+  ),
+
+  // 5. The "Info Card" (Blockquote) - Linguang style
   blockquote: ({ node, children, ...props }) => (
-    <div className="my-8 bg-gradient-to-br from-brand-50 to-white dark:from-slate-900 dark:to-slate-900 rounded-2xl p-6 border border-brand-100 dark:border-slate-800 shadow-[0_2px_15px_-3px_rgba(0,0,0,0.05)] dark:shadow-none relative overflow-hidden group hover:shadow-md transition-shadow duration-300">
-      <div className="absolute top-0 right-0 w-24 h-24 bg-brand-100 dark:bg-brand-900/20 rounded-full blur-3xl opacity-20 -mr-10 -mt-10"></div>
-      <div className="flex gap-4 relative z-10">
-        <div className="flex-shrink-0 mt-1">
-           <div className="w-8 h-8 rounded-full bg-brand-100 dark:bg-slate-800 flex items-center justify-center text-brand-600 dark:text-brand-400">
-             <Info size={18} strokeWidth={2.5} />
-           </div>
+    <div className="my-6 bg-[#F8FAFC] dark:bg-slate-800/60 rounded-xl p-5 border border-[#E2E8F0] dark:border-slate-700 relative overflow-hidden">
+      {/* Decorative Icon Background */}
+      <div className="absolute -right-4 -top-4 text-gray-100 dark:text-slate-700/50 opacity-50 transform rotate-12">
+        <Info size={80} strokeWidth={1.5} />
+      </div>
+
+      <div className="flex gap-3 relative z-10">
+        {/* Left Accent Icon */}
+        <div className="flex-shrink-0 mt-0.5 text-[#4A90E5]">
+          <div className="w-6 h-6 rounded-full bg-[#4A90E5]/10 flex items-center justify-center">
+            <Info size={14} strokeWidth={2.5} />
+          </div>
         </div>
-        <div className="text-brand-900 dark:text-brand-100 italic font-medium leading-relaxed flex-1">
+        <div className="text-gray-600 dark:text-gray-300 text-sm leading-relaxed">
           {children}
         </div>
       </div>
     </div>
   ),
 
-  // 5. Lists
+  // 6. Lists - Polished markers
   ul: ({ node, ...props }) => (
-    <ul className="list-disc list-outside ml-5 space-y-2 mb-6 text-gray-700 dark:text-gray-300 marker:text-brand-500" {...props} />
+    <ul className="list-none ml-2 space-y-2 mb-6" {...props} />
+  ),
+  li: ({ node, ...props }) => (
+    <li className="relative pl-6 text-[#4b5563] dark:text-gray-300 leading-7">
+      <span className="absolute left-0 top-2.5 w-1.5 h-1.5 bg-[#4A90E5] rounded-full"></span>
+      {props.children}
+    </li>
   ),
   ol: ({ node, ...props }) => (
-    <ol className="list-decimal list-outside ml-5 space-y-2 mb-6 text-gray-700 dark:text-gray-300 marker:text-brand-500 font-medium" {...props} />
+    <ol className="list-decimal list-outside ml-6 space-y-2 mb-6 text-[#4b5563] dark:text-gray-300 marker:text-[#4A90E5] marker:font-bold leading-7" {...props} />
   ),
 
-  // 6. Rich Tables
+  // 7. Rich Tables - Modern, cleaner look
   table: ({ node, ...props }) => (
-    <div className="overflow-x-auto my-6 rounded-lg border border-gray-200 dark:border-slate-800 shadow-sm">
-      <table className="min-w-full divide-y divide-gray-200 dark:divide-slate-800" {...props} />
+    <div className="overflow-hidden my-6 rounded-lg border border-gray-200 dark:border-slate-700 shadow-sm">
+      <table className="min-w-full divide-y divide-gray-200 dark:divide-slate-700" {...props} />
     </div>
   ),
   thead: ({ node, ...props }) => (
-    <thead className="bg-gray-50 dark:bg-slate-900" {...props} />
+    <thead className="bg-[#F8FAFC] dark:bg-slate-800" {...props} />
   ),
   th: ({ node, ...props }) => (
-    <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider" {...props} />
+    <th className="px-5 py-3 text-left text-xs font-semibold text-gray-600 dark:text-gray-300 uppercase tracking-wider" {...props} />
   ),
   tr: ({ node, ...props }) => (
-    <tr className="bg-white dark:bg-slate-950 even:bg-gray-50 dark:even:bg-slate-900 hover:bg-brand-50 dark:hover:bg-slate-800 transition-colors" {...props} />
+    <tr className="bg-white dark:bg-slate-900 border-b border-gray-100 dark:border-slate-800 last:border-0 hover:bg-gray-50 dark:hover:bg-slate-800/50 transition-colors" {...props} />
   ),
   td: ({ node, ...props }) => (
-    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600 dark:text-gray-300" {...props} />
+    <td className="px-5 py-3.5 whitespace-nowrap text-sm text-gray-600 dark:text-gray-300" {...props} />
   ),
 
-  // 7. Images with polished styling
+  // 8. Images with polished styling
   img: ({ node, ...props }) => (
-    <div className="my-6 group">
-      <div className="overflow-hidden rounded-2xl shadow-md border border-gray-100 dark:border-slate-800 bg-gray-50 dark:bg-slate-900">
-        <img 
-          className="w-full h-auto object-cover transform group-hover:scale-[1.02] transition-transform duration-700" 
-          {...props} 
-          alt={props.alt || "AI Generated Content"}
+    <div className="my-6">
+      <div className="overflow-hidden rounded-xl border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-900">
+        <img
+          className="w-full h-auto object-cover"
+          {...props}
+          alt={props.alt || "Image"}
         />
       </div>
       {props.alt && (
-        <div className="flex items-center justify-center gap-2 mt-2">
-          <div className="h-px w-8 bg-gray-300 dark:bg-slate-700"></div>
-          <p className="text-center text-[10px] text-gray-400 dark:text-gray-500 font-medium uppercase tracking-widest">{props.alt}</p>
-          <div className="h-px w-8 bg-gray-300 dark:bg-slate-700"></div>
-        </div>
+        <p className="text-center text-xs text-gray-400 mt-2">{props.alt}</p>
       )}
     </div>
   ),
-  
-  // 8. Code Blocks with Syntax Highlighting
+
+  // 9. Code Blocks with Syntax Highlighting
   code: CodeBlock
 };
 
@@ -147,7 +163,7 @@ interface MarkdownRendererProps {
 
 export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content }) => {
   return (
-    <ReactMarkdown 
+    <ReactMarkdown
       remarkPlugins={[remarkGfm]}
       components={MarkdownComponents}
     >

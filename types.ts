@@ -53,3 +53,19 @@ export interface ChatState {
   isLoading: boolean;
   error: string | null;
 }
+
+export interface User {
+  id: string;
+  name: string;
+  avatarUrl?: string;
+  email?: string;
+}
+
+export interface Session {
+  id: string;
+  title: string;
+  updatedAt: number;
+  mode?: 'chat' | 'report' | 'ppt' | 'ui' | 'deepinsight';
+  model?: string;
+  preview?: string;
+}

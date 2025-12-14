@@ -86,4 +86,45 @@ moaBridge.dismissSpeechFloating()
 ### 4.5.27.3 能力支持版本
 文档未标注具体版本号，支持iOS、Android客户端
 
-我可以帮你整理**语音识别相关能力的调用流程清单**，方便你梳理完整的功能调用步骤，需要吗？
+
+# 4.6.28 语音转文字
+## 4.6.28.1 方法
+### 能力说明
+该能力用于语音转文字
+
+### 能力名
+transferAudioToTxt
+
+---
+
+## 4.6.28.2 参数
+| 参数名称       | 数据类型 | 是否必选（Y/N） | 描述                                                                 |
+|----------------|----------|-----------------|----------------------------------------------------------------------|
+| data           | object   | Y               | 参数集合                                                             |
+| ——audioFile    | String   | Y               | 音频文件的base64串                                                   |
+| callBack       | function | Y               | 回调方法                                                             |
+| result         | object   | Y               | 返回值集合                                                           |
+| ——success      | String   | Y               | 是否成功，"1"：成功，"0"：失败                                        |
+| ——text         | String   | Y               | 语音转文字结果，success = "1"时返回结果；success = "0"时为空         |
+| ——errorMsg     | function | N               | 语音转文字失败信息，success = "1"时返回空；success = "0"时为失败信息 |
+
+---
+
+## 4.6.28.3 示例（JavaScript）
+```javascript
+moaBridge.transferAudioToTxt({
+    audioFile: "base64",
+    callBack: function(data) {
+        console.log(data);
+    }
+})
+```
+
+---
+
+## 4.6.28.4 能力支持版本
+| 客户端 | 版本号 |
+|--------|--------|
+| iOS    | 3.2.72 |
+| Android| 3.2.72 |
+

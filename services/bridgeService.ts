@@ -183,6 +183,40 @@ class BridgeService {
     }
 
     /**
+     * Check Album and Camera Permission synchronously using moaBridge
+     */
+    checkAlbumAndCameraPermission(): Promise<boolean> {
+        return new Promise((resolve) => {
+            if (typeof (window as any).moaBridge === 'undefined') {
+                console.log('[Bridge] moaBridge not found, mocking Album&Camera permission: true');
+                resolve(true);
+                return;
+            }
+
+            // Generate a unique callback name
+            const callbackName = `onGotAlbumAndCameraAuthority_${Date.now()}_${Math.floor(Math.random() * 10000)}`;
+
+            // Define global callback
+            (window as any)[callbackName] = (state: any) => {
+                console.log('[Bridge] getAlbumAndCameraAuthority callback:', state);
+                const isGranted = String(state) === 'true' || state === true;
+                resolve(isGranted);
+                // Cleanup
+                delete (window as any)[callbackName];
+            };
+
+            try {
+                (window as any).moaBridge.getAlbumAndCameraAuthority({
+                    callback: callbackName
+                });
+            } catch (e) {
+                console.error('[Bridge] Failed to call getAlbumAndCameraAuthority', e);
+                resolve(false);
+            }
+        });
+    }
+
+    /**
      * Check Microphone Permission using moaBridge
      */
     checkMicrophonePermission(): Promise<boolean> {
@@ -288,6 +322,81 @@ class BridgeService {
         } catch (e) {
             console.error('[Bridge] Failed to dismiss speech floating:', e);
         }
+    }
+
+    /**
+     * Transfer Audio to Text
+     * @param base64Audio Base64 encoded audio string
+     */
+    transferAudioToTxt(base64Audio: string): Promise<string> {
+        return new Promise((resolve, reject) => {
+            if (typeof (window as any).moaBridge === 'undefined') {
+                console.log('[Bridge] moaBridge not found, mocking transferAudioToTxt');
+                // Mock execution delay
+                setTimeout(() => {
+                    resolve("这是一个模拟的语音转文字结果");
+                }, 1000);
+                return;
+            }
+
+            try {
+                (window as any).moaBridge.transferAudioToTxt({
+                    audioFile: base64Audio,
+                    callBack: (data: any) => {
+                        console.log('[Bridge] transferAudioToTxt result:', data);
+                        // Data format: { success: "1", text: "result", errorMsg: "" }
+                        if (data && String(data.success) === "1") {
+                            resolve(data.text || "");
+                        } else {
+                            reject(new Error(data.errorMsg || "Speech to text failed"));
+                        }
+                    }
+                });
+            } catch (e) {
+                console.error('[Bridge] Failed to call transferAudioToTxt', e);
+                reject(e);
+            }
+        });
+    }
+
+    /**
+     * Select Files using Native File Selector
+     */
+    fileSelector(): Promise<Array<{
+        file_size: string;
+        app_uuid: string;
+        file_hash: string;
+        file_path: string;
+    }>> {
+        return new Promise((resolve, reject) => {
+            if (typeof (window as any).moaBridge === 'undefined') {
+                console.log('[Bridge] moaBridge not found, mocking fileSelector');
+                // Mock return
+                setTimeout(() => {
+                    resolve([{
+                        file_size: "1024",
+                        app_uuid: "mock_uuid",
+                        file_hash: "mock_hash",
+                        file_path: "/mock/path/file.txt"
+                    }]);
+                }, 500);
+                return;
+            }
+
+            try {
+                (window as any).moaBridge.fileSelector((data: any) => {
+                    console.log('[Bridge] fileSelector result:', data);
+                    if (data && data.result) {
+                        resolve(data.result);
+                    } else {
+                        reject(new Error("No files selected or invalid response"));
+                    }
+                });
+            } catch (e) {
+                console.error('[Bridge] Failed to call fileSelector', e);
+                reject(e);
+            }
+        });
     }
 }
 

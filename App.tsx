@@ -11,6 +11,8 @@ import { SuggestionCard } from './components/Chat/SuggestionCard';
 import { SquarePen, Sun, Moon, ChevronDown } from './components/UI/Icons';
 import { Header } from './components/Layout/Header';
 import { verifyTicket } from './services/authService';
+import { Sidebar } from './components/Layout/Sidebar/Sidebar';
+import { useChatStore } from './store/useChatStore';
 
 const INITIAL_MESSAGE: Message = {
   id: 'welcome',
@@ -38,15 +40,18 @@ const FAKE_HISTORY: Message[] = [
 ];
 
 const App: React.FC = () => {
-  const [messages, setMessages] = useState<Message[]>([]);
+  const { currentSessionId, toggleSidebar } = useChatStore();
+  const [messages, setMessages] = useState<Message[]>([INITIAL_MESSAGE]);
   const [historyMessages, setHistoryMessages] = useState<Message[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+
   // Auth & UI State
   const [isAuthorized, setIsAuthorized] = useState(false);
   const [isLoadingAuth, setIsLoadingAuth] = useState(true);
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [showScrollBottom, setShowScrollBottom] = useState(false);
+
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLElement>(null);
 
@@ -82,6 +87,14 @@ const App: React.FC = () => {
     }
   }, []);
 
+  // Session Switching Effect
+  useEffect(() => {
+    // When session changes, reset/load messages
+    setMessages([INITIAL_MESSAGE]);
+    setHistoryMessages([]);
+    setHistoryLoaded(false);
+  }, [currentSessionId]);
+
   const toggleTheme = () => {
     if (isDarkMode) {
       document.documentElement.classList.remove('dark');
@@ -95,7 +108,7 @@ const App: React.FC = () => {
   };
 
   const handleNewChat = () => {
-    if (isLoading) return; // Prevent resetting while generating
+    if (isLoading) return;
     setMessages([INITIAL_MESSAGE]);
     setHistoryMessages([]);
     setHistoryLoaded(false);
@@ -106,22 +119,21 @@ const App: React.FC = () => {
   };
 
   useEffect(() => {
+    // Auto scroll when messages change
     scrollToBottom();
   }, [messages]);
 
   const handleLoadHistory = () => {
-    // Simulate loading delay
     setTimeout(() => {
       setHistoryMessages(FAKE_HISTORY);
       setHistoryLoaded(true);
-      setShowScrollBottom(true); // Show "Back to latest" when history is loaded (simulation)
+      setShowScrollBottom(true);
     }, 500);
   };
 
   const handleStopGeneration = () => {
     if (isLoading) {
       setIsLoading(false);
-      // Update the last MODEL message to show stopped status
       setMessages(prev => {
         const lastIndex = prev.length - 1;
         if (lastIndex >= 0 && prev[lastIndex].role === Role.MODEL) {
@@ -147,7 +159,7 @@ const App: React.FC = () => {
     }]);
   };
 
-  const handleSendMessage = async (text: string, file: File | null = null, attachment?: { mimeType: string; data: string }, useSearch: boolean = false) => {
+  const handleSendMessage = async (text: string, file: File | null = null, attachment?: { mimeType: string; data: string }, useSearch: boolean = false, model: string = 'qwen-max') => {
     let finalAttachment: Message['attachment'] = attachment;
     if (file) {
       const formatSize = (bytes: number) => {
@@ -196,10 +208,9 @@ const App: React.FC = () => {
     setMessages(prev => [...prev, modelMsgPlaceholder]);
 
     try {
-      // Track start times for each step
       const stepStartTimes: Record<number, number> = {};
 
-      await generateReport(text, file, { useSearch: true }, (event: ReportEvent) => {
+      await generateReport(text, file, { useSearch, model }, (event: ReportEvent) => {
         setMessages(prev => prev.map(msg => {
           if (msg.id !== modelMsgId) return msg;
 
@@ -259,7 +270,6 @@ const App: React.FC = () => {
               break;
             case 'error':
               newContent += `\n[Error: ${event.data.message}]`;
-              // Update step status to error if it was loading
               if (newSteps[0] && newSteps[0].status === 'loading') {
                 newSteps[0] = { ...newSteps[0], status: 'error', description: `搜索失败: ${event.data.message}` };
               }
@@ -362,7 +372,6 @@ const App: React.FC = () => {
           </div>
           <h2 className="text-lg font-bold text-gray-900 dark:text-white">Access Denied</h2>
           <p className="text-sm">Please access this page through the authorized application.</p>
-          {/* Demo backdoor */}
           <button onClick={() => setIsAuthorized(true)} className="mt-4 text-xs text-blue-500 underline opacity-50 hover:opacity-100">
             [Demo] Enter Anyway
           </button>
@@ -373,103 +382,105 @@ const App: React.FC = () => {
 
   return (
     <div
-      className="h-[100dvh] w-full dark:bg-slate-950 text-gray-900 dark:text-gray-100 font-sans flex flex-col transition-colors duration-300 overflow-hidden"
+      className="h-[100dvh] w-full dark:bg-slate-950 text-gray-900 dark:text-gray-100 font-sans flex overflow-hidden transition-colors duration-300"
       style={{ background: !isDarkMode ? 'radial-gradient(ellipse 120% 25% at 50% 0%, #D9E9FF 0%, #E8E7FF 50%, #ffffff 100%)' : undefined }}
     >
-      {/* Header */}
-      <Header title="聚智快览" onBack={() => window.history.back()} isDarkMode={isDarkMode} onToggleTheme={toggleTheme} />
+      <Sidebar />
 
-      {/* Content Wrapper */}
-      <div className="flex-1 flex flex-col pt-[44px] overflow-hidden relative w-full">
-        {/* Feature Intro Bar */}
-        <FeatureIntro onClose={() => { }} />
+      <div className="flex-1 flex flex-col h-full relative w-full min-w-0">
+        <Header
+          title="聚智快览"
+          onBack={() => window.history.back()}
+          isDarkMode={isDarkMode}
+          onToggleTheme={toggleTheme}
+          onSidebarToggle={toggleSidebar}
+        />
 
-        {/* Main Chat Area */}
-        <main
-          ref={mainRef}
-          className="flex-1 w-full overflow-y-auto overflow-x-hidden relative scroll-smooth no-scrollbar"
-        >
-          {/* Container for messages with bottom padding to avoid input overlap */}
-          <div className="w-full pb-4 pt-0">
+        <div className="flex-1 flex flex-col pt-[44px] md:pt-0 overflow-hidden relative w-full">
+          <FeatureIntro onClose={() => { }} />
 
-            {!historyLoaded ? (
-              <div
-                onClick={handleLoadHistory}
-                className="w-full flex items-center justify-center py-[10px] cursor-pointer active:opacity-70"
-              >
-                <div className="h-[1px] flex-1 bg-gray-200 dark:bg-slate-800 mx-4"></div>
-                <span className="text-[10px] text-[#a2a2a2] flex items-center gap-1">
-                  下拉查看历史消息
-                </span>
-                <div className="h-[1px] flex-1 bg-gray-200 dark:bg-slate-800 mx-4"></div>
-              </div>
-            ) : (
-              <>
-                {historyMessages.map((msg) => (
-                  msg.role === Role.MODEL ? (
-                    <ModelMessage key={msg.id} id={msg.id} content={msg.content} />
-                  ) : (
-                    <UserMessage key={msg.id} content={msg.content} />
-                  )
-                ))}
-                <div className="w-full flex items-center justify-center py-[10px]">
+          <main
+            ref={mainRef}
+            className="flex-1 w-full overflow-y-auto overflow-x-hidden relative scroll-smooth no-scrollbar"
+          >
+            <div className="w-full pb-4 pt-0">
+
+              {!historyLoaded ? (
+                <div
+                  onClick={handleLoadHistory}
+                  className="w-full flex items-center justify-center py-[10px] cursor-pointer active:opacity-70"
+                >
                   <div className="h-[1px] flex-1 bg-gray-200 dark:bg-slate-800 mx-4"></div>
-                  <span className="text-[10px] text-[#a2a2a2]">以上是历史消息</span>
+                  <span className="text-[10px] text-[#a2a2a2] flex items-center gap-1">
+                    下拉查看历史消息
+                  </span>
                   <div className="h-[1px] flex-1 bg-gray-200 dark:bg-slate-800 mx-4"></div>
                 </div>
-              </>
-            )}
-
-            {/* Suggestion Card */}
-            <SuggestionCard onSelect={(text) => handleSendMessage(text)} />
-
-            {/* Regular Messages */}
-            {messages.map((msg, index) => {
-              if (msg.role === Role.SYSTEM) {
-                return (
-                  <div key={msg.id} className="w-full flex items-center justify-center py-[10px]">
+              ) : (
+                <>
+                  {historyMessages.map((msg) => (
+                    msg.role === Role.MODEL ? (
+                      <ModelMessage key={msg.id} id={msg.id} content={msg.content} />
+                    ) : (
+                      <UserMessage key={msg.id} content={msg.content} />
+                    )
+                  ))}
+                  <div className="w-full flex items-center justify-center py-[10px]">
                     <div className="h-[1px] flex-1 bg-gray-200 dark:bg-slate-800 mx-4"></div>
-                    <span className="text-[10px] text-[#a2a2a2]">{msg.content}</span>
+                    <span className="text-[10px] text-[#a2a2a2]">以上是历史消息</span>
                     <div className="h-[1px] flex-1 bg-gray-200 dark:bg-slate-800 mx-4"></div>
                   </div>
-                );
-              }
-              const lastUserMessageId = [...messages].reverse().find(m => m.role === Role.USER)?.id;
-              return msg.role === Role.MODEL ? (
-                <ModelMessage
-                  key={msg.id}
-                  id={msg.id}
-                  content={msg.content}
-                  isStreaming={msg.isStreaming}
-                  sourceCount={msg.meta?.sourceCount}
-                  searchResults={msg.meta?.searchResults}
-                  steps={msg.meta?.steps}
-                  images={msg.meta?.images}
-                  onRegenerate={() => handleRegenerate(msg.id)}
-                />
-              ) : (
-                <UserMessage
-                  key={msg.id}
-                  content={msg.content}
-                  attachment={msg.attachment}
-                  isLatest={msg.id === lastUserMessageId}
-                />
-              );
-            })}
-            <div ref={messagesEndRef} />
-          </div>
-        </main>
-      </div>
+                </>
+              )}
 
-      {/* Input */}
-      <InputArea
-        onSend={handleSendMessage}
-        isLoading={isLoading}
-        onStopGeneration={handleStopGeneration}
-        onNewTopic={handleNewTopic}
-        onScrollToBottom={scrollToBottom}
-        showScrollButton={showScrollBottom}
-      />
+              <SuggestionCard onSelect={(text) => handleSendMessage(text)} />
+
+              {messages.map((msg, index) => {
+                if (msg.role === Role.SYSTEM) {
+                  return (
+                    <div key={msg.id} className="w-full flex items-center justify-center py-[10px]">
+                      <div className="h-[1px] flex-1 bg-gray-200 dark:bg-slate-800 mx-4"></div>
+                      <span className="text-[10px] text-[#a2a2a2]">{msg.content}</span>
+                      <div className="h-[1px] flex-1 bg-gray-200 dark:bg-slate-800 mx-4"></div>
+                    </div>
+                  );
+                }
+                const lastUserMessageId = [...messages].reverse().find(m => m.role === Role.USER)?.id;
+                return msg.role === Role.MODEL ? (
+                  <ModelMessage
+                    key={msg.id}
+                    id={msg.id}
+                    content={msg.content}
+                    isStreaming={msg.isStreaming}
+                    sourceCount={msg.meta?.sourceCount}
+                    searchResults={msg.meta?.searchResults}
+                    steps={msg.meta?.steps}
+                    images={msg.meta?.images}
+                    onRegenerate={() => handleRegenerate(msg.id)}
+                  />
+                ) : (
+                  <UserMessage
+                    key={msg.id}
+                    content={msg.content}
+                    attachment={msg.attachment}
+                    isLatest={msg.id === lastUserMessageId}
+                  />
+                );
+              })}
+              <div ref={messagesEndRef} />
+            </div>
+          </main>
+        </div>
+
+        <InputArea
+          onSend={handleSendMessage}
+          isLoading={isLoading}
+          onStopGeneration={handleStopGeneration}
+          onNewTopic={handleNewTopic}
+          onScrollToBottom={scrollToBottom}
+          showScrollButton={showScrollBottom}
+        />
+      </div>
     </div>
   );
 };

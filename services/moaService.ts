@@ -98,5 +98,65 @@ export const previewFile = (url: string, fileName?: string, cookie?: string) => 
     console.warn('MOA Bridge preview not available. Returning control or fallback.');
     // Decide whether to fallback to window.open or do nothing.
     // For "preview", window.open is a reasonable fallback for standard files.
+    // Decide whether to fallback to window.open or do nothing.
+    // For "preview", window.open is a reasonable fallback for standard files.
     window.open(url, '_blank');
+};
+
+/**
+ * Start the full native voice input flow:
+ * Check Permission -> Show Float -> Init & Listen
+ * @param onResult Callback for text result
+ * @param onCancel Callback for cancellation
+ * @param onError Callback for errors
+ */
+import { bridgeService } from './bridgeService';
+
+export const startVoiceInput = async (
+    onResult: (text: string) => void,
+    onCancel?: () => void,
+    onError?: (error: any) => void
+) => {
+    // Check if Bridge is available first
+    if (!checkMoaBridgeVersion()) {
+        const error = new Error("MOA Bridge environment not detected");
+        if (onError) onError(error);
+        return;
+    }
+
+    // 1. Check Permission
+    try {
+        const hasPermission = await bridgeService.checkMicrophonePermission();
+        if (!hasPermission) {
+            if (onError) onError(new Error("Microphone permission denied"));
+            return;
+        }
+
+        // 2. Show Floating Window
+        bridgeService.showSpeechFloatWithAnimation();
+
+        // 3. Init Recognition
+        bridgeService.initSpeechFloating((data) => {
+            // operationType: 0=cancel, 1=too short, 2=success
+            if (data.operationType === "2") {
+                if (data.voiceMessage) {
+                    // Even if type is '1' (audio), try to use the messageText if available
+                    if (data.voiceMessage.messageText) {
+                        onResult(data.voiceMessage.messageText);
+                    } else {
+                        console.warn("Voice message received but no text content found.", data);
+                    }
+                }
+            } else if (data.operationType === "0") {
+                if (onCancel) onCancel();
+                // Usually implies hiding the float, but let's be safe
+                bridgeService.hideSpeechFloatWithAnimation();
+            } else if (data.operationType === "1") {
+                console.log("Voice input too short");
+            }
+        });
+    } catch (e) {
+        console.error("Failed to start voice input:", e);
+        if (onError) onError(e);
+    }
 };
