@@ -41,7 +41,7 @@ const FAKE_HISTORY: Message[] = [
 
 const App: React.FC = () => {
   const { currentSessionId, toggleSidebar } = useChatStore();
-  const [messages, setMessages] = useState<Message[]>([INITIAL_MESSAGE]);
+  const [messages, setMessages] = useState<Message[]>([]);
   const [historyMessages, setHistoryMessages] = useState<Message[]>([]);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -90,7 +90,7 @@ const App: React.FC = () => {
   // Session Switching Effect
   useEffect(() => {
     // When session changes, reset/load messages
-    setMessages([INITIAL_MESSAGE]);
+    setMessages([]);
     setHistoryMessages([]);
     setHistoryLoaded(false);
   }, [currentSessionId]);
@@ -109,7 +109,7 @@ const App: React.FC = () => {
 
   const handleNewChat = () => {
     if (isLoading) return;
-    setMessages([INITIAL_MESSAGE]);
+    setMessages([]);
     setHistoryMessages([]);
     setHistoryLoaded(false);
   };
