@@ -603,13 +603,35 @@ export function AskAI({
                 }
 
                 // 同时更新 receivedContent 中的占位符（用于最终导出）
+                // 1. 替换 src 属性
                 const placeholderPattern = new RegExp(
                   `src=["']IMAGE_P[LA]*CE?H?O?L?DER_${placeholderId}["']`,
                   'gi'
                 );
                 receivedContent = receivedContent.replace(placeholderPattern, `src="${realUrl}"`);
 
-                console.log(`[V3] 图片${placeholderId}加载完成: ${realUrl.substring(0, 50)}...`);
+                // 2. 如果有优化后的 alt，同时替换 alt 属性和 img-caption
+                if (alt) {
+                  // 替换 <img> 标签的 alt 属性
+                  // 匹配：<img ... src="realUrl" alt="原始描述|领域" ...>
+                  const imgTagPattern = new RegExp(
+                    `(<img[^>]*src=["']${realUrl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}["'][^>]*alt=["'])([^"']*)["']`,
+                    'gi'
+                  );
+                  receivedContent = receivedContent.replace(imgTagPattern, `$1${alt}"`);
+
+                  // 替换紧邻的 <p class="img-caption">
+                  // 匹配：<img ... src="realUrl" ...>\n<p class="img-caption">原始描述</p>
+                  const captionPattern = new RegExp(
+                    `(<img[^>]*src=["']${realUrl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}["'][^>]*>\\s*<p class=["']img-caption["']>)[^<]*(</p>)`,
+                    'gi'
+                  );
+                  receivedContent = receivedContent.replace(captionPattern, `$1${alt}$2`);
+
+                  console.log(`[V3] 图片${placeholderId}加载完成并优化描述: ${realUrl.substring(0, 50)}... → ${alt.substring(0, 30)}...`);
+                } else {
+                  console.log(`[V3] 图片${placeholderId}加载完成: ${realUrl.substring(0, 50)}...`);
+                }
               }
               break;
 

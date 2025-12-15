@@ -254,18 +254,27 @@ async def generate_report_v2(
                         all_words=all_words,
                         domain=domain,
                         user_query=query,
-                        timeout=5.0,
+                        timeout=10.0,
                         exclude_urls=used_urls
                     )
 
                     if result:
                         url = result.get("url")
+                        hostpage_name = result.get("hostpage_name", "")
+
                         if url:
                             used_urls.add(url)  # 添加到已使用集合，避免重复
+
+                            # 保留 LLM 原始描述，hostPage 信息只用于评分和筛选
+                            # 不再用 hostPage name 替换描述
+                            logger.info(f"[REPORT-V3][SID:{session_id}] 图片{placeholder_id}选中: LLM描述='{alt_text}', hostPage='{hostpage_name[:30]}...' (用于评分)" if hostpage_name else f"[REPORT-V3][SID:{session_id}] 图片{placeholder_id}选中: LLM描述='{alt_text}'")
+
                             return {
                                 "placeholder_id": placeholder_id,
                                 "url": url,
-                                "alt": alt_text
+                                "alt": alt_text,  # 直接使用 LLM 原始描述
+                                "original_alt": alt_text,
+                                "hostpage_name": hostpage_name  # 保留用于日志（可选）
                             }
                 except Exception as e:
                     logger.warning(f"[REPORT-V3][SID:{session_id}] 图片{placeholder['id']}搜索失败: {e}")
@@ -660,14 +669,62 @@ IMAGE_URL_BLACKLIST_KEYWORDS = [
 
 # 图片域名黑名单（有防盗链或连接问题的域名）
 IMAGE_DOMAIN_BLACKLIST = [
+    # 防盗链域名
     "cri.cn",        # 中国国际广播电台 CDN，有防盗链
     "huaban.com",    # 花瓣网，有防盗链
     "zcool.cn",      # 站酷，有防盗链（匹配 zcool.cn 和 zcool.com.cn）
+    "vcg.cn",        # 视觉中国，严格防盗链
+    "vcg.com",       # 视觉中国，严格防盗链
+    "cfp.cn",        # 视觉中国 CDN，严格防盗链
+    "quanjing.com",  # 全景网，防盗链
+    "tuchong.com",   # 图虫，防盗链
+    "redocn.com",    # 红动中国，防盗链
+    "51yuansu.com",  # 觅元素，防盗链
+    "588ku.com",     # 千库网，防盗链
+    "90sheji.com",   # 90设计，防盗链
+    "ooopic.com",    # 我图网，防盗链
+    "nipic.com",     # 昵图网，防盗链
+    "qiantucdn.com", # 千图网，有防盗链
+    "nximg.cn",      # 宁夏图片网，有防盗链（检测到 302 重定向到防盗链提示图）
+
+    # 广告内容多的域名
+    "itc.cn",        # 搜狐号（q1.itc.cn, q7.itc.cn 等），广告内容多
+
+    # 低质量素材网站（基于 100 关键词系统测试结果，2025-12-15）
+    "sucai999.com",  # 质量分 -2.25
+    "ibaotu.com",    # 质量分 -1.69（包图网）
+    "tusij.com",     # 质量分 -1.57（图司机）
+    "616pic.com",    # 质量分 -1.50（图精灵）
+]
+
+# 图片域名白名单（优先选择这些域名的图片，评分时加分）
+IMAGE_DOMAIN_WHITELIST = [
+    "126.net",         # 网易，质量分 0.00，68 张图片
+    "toutiaoimg.com",  # 今日头条，质量分 0.00，5 张图片
+    "sohucs.com",      # 搜狐，质量分 0.00，3 张图片
 ]
 
 # 图片文件大小限制（字节）
 MIN_IMAGE_SIZE = 10 * 1024  # 10KB，过滤小图标/二维码
 # MAX_IMAGE_SIZE 已移除，改为打分机制（大图降分但不过滤）
+
+# hostPage 关键词黑名单（用于过滤素材网站、广告、版权保护页面）
+HOSTPAGE_BLACKLIST_KEYWORDS = [
+    # 素材网站关键词
+    "素材", "模板", "图库", "下载", "免费下载", "高清下载",
+    "正版图片下载", "图片下载", "原创图片下载",
+
+    # 广告相关
+    "广告", "推广", "赞助", "营销", "宣传",
+
+    # 版权保护
+    "VCG.COM", "视觉中国", "全景网", "图虫", "昵图网",
+    "红动中国", "我图网", "千库网", "90设计", "觅元素",
+    "摄图网", "包图网", "花瓣网", "站酷",
+
+    # 其他不良标识
+    "水印", "版权所有", "未经授权", "禁止转载",
+]
 
 # URL 评分：负面关键词（不相关领域，降权）
 IMAGE_URL_NEGATIVE_KEYWORDS = [
@@ -685,6 +742,7 @@ IMAGE_CHINESE_TRUSTED_DOMAINS = [
     "gov.cn", "cctv.com",                         # 政府/央视
     "sina.com.cn", "163.com", "sohu.com",         # 门户网站
     "qq.com", "baidu.com",                        # 大厂
+    "vcg.com", "veer.com", "quanjing.com",        # 中国专业图库（视觉中国、Veer、全景网）
 ]
 
 # URL 评分：国际图库
@@ -792,18 +850,26 @@ def _score_image(
     image_url: str,
     search_query: str,
     user_query: str = "",
-    size_bytes: int = 0
+    size_bytes: int = 0,
+    hostpage_name: str = "",
+    hostpage_summary: str = "",
+    all_words: List[str] = None
 ) -> int:
     """
-    综合评分 = Query 相关性 + 内容匹配分 + 图片大小 + 时间新鲜度 + 域名分
+    综合评分 = hostPage 相关性 + 图片大小 + 时间新鲜度 + 域名分 + 负面词
 
-    评分规则：
-    1. Query 相关性：+15分/词（最高优先）- 图片标题包含用户原始 Query 关键词
-    2. 内容匹配：+10分/词（核心）- 图片标题包含搜索词
-    3. 图片大小：-5 ~ +5分 - 50-300KB最佳(+5)，>2MB降分(-5)
-    4. 时间新鲜度：+5/+2分 - ≥2024年+5，2022-2023年+2
-    5. 权威域名：+2分
-    6. 负面词：-5分
+    评分规则（优化后，避免重复计分）：
+    1. hostPage 相关性：+20分/词（主要）- hostPage 标题包含 LLM 生成的关键词
+       - 如果 hostpage_name 为空，降级到 image_title 评分
+    2. 图片大小：-5 ~ +5分 - 50-300KB最佳(+5)，>2MB降分(-5)
+    3. 时间新鲜度：+5/+2分 - ≥2024年+5，2022-2023年+2
+    4. 域名评分：
+       - 白名单域名：+10分（优先选择新闻网站等高质量来源）
+       - 权威域名：+2分
+    5. 负面词：-5分
+
+    注意：由于 AI Search 返回的 image_title 通常等于 hostpage_name，
+    为避免重复计分，移除了基于 image_title 的 Query 相关性和内容匹配评分。
 
     Args:
         image_title: 图片标题（博查 API 返回的 name 字段）
@@ -811,75 +877,100 @@ def _score_image(
         search_query: 搜索关键词（图片标题中的词）
         user_query: 用户原始查询（如"介绍一下苹果公司"）
         size_bytes: 图片大小（字节），0表示未知
+        hostpage_name: hostPage 的标题（AI Search 返回）
+        hostpage_summary: hostPage 的摘要（AI Search 返回）
+        all_words: LLM 生成的所有关键词（用于 hostPage 相关性评分）
 
     Returns:
         综合评分，分数越高越优先选择
     """
     score = 0
     url_lower = image_url.lower()
-    title_lower = (image_title or "").lower()
+    all_words = all_words or []
 
-    # ========== A. Query 相关性（最高优先）==========
-    # 从用户 Query 中提取关键词，如果图片标题包含这些词，额外加分
-    if user_query:
-        # 停用词列表（常见无意义词）
-        stop_words = {'的', '是', '在', '了', '和', '与', '或', '有', '个', '一', '不', '这', '那', '什么', '怎么', '如何', '为什么', '介绍', '一下', '关于', '请', '我', '你', '他', '她', '它', '吗', '呢', '吧', '啊', '哪', '谁', '哪些', '多少', '能', '会', '要', '想', '可以', '应该', '需要'}
+    # ========== A. hostPage 内容相关性（主要评分维度）==========
+    # 如果 hostPage 标题包含 LLM 生成的关键词，说明图片内容与描述高度相关
+    # 注意：由于 AI Search 的 image_title 通常等于 hostpage_name，
+    # 为避免重复计分，只使用 hostpage_name 评分
 
-        # 1. 先按空格和标点分割
-        query_parts = re.split(r'[\s,，。？！、：；""''【】\(\)（）]+', user_query)
-        query_words = []
+    if hostpage_name and all_words:
+        hostpage_lower = hostpage_name.lower()
+        matched_words = []
+        match_score = 0
 
-        for part in query_parts:
-            part = part.strip()
-            if not part:
+        for word in all_words:
+            word_lower = word.lower().strip()
+            if len(word_lower) < 2:
                 continue
-            # 2. 过滤停用词短语（如"介绍一下"）
-            cleaned = part
-            for sw in stop_words:
-                cleaned = cleaned.replace(sw, ' ')
-            # 3. 提取剩余的有意义词
-            sub_words = [w.strip() for w in cleaned.split() if w.strip()]
-            query_words.extend(sub_words)
 
-        # 4. 去重
-        query_words = list(set(query_words))
+            # 策略1：完整匹配（优先）
+            if word_lower in hostpage_lower:
+                match_score += 20  # hostPage 匹配，主要评分维度
+                matched_words.append(word)
+            # 策略2：对于长词（>4字），尝试分词匹配（每个子词至少2字）
+            elif len(word_lower) > 4:
+                # 简单分词：每2-3个字作为一个子词
+                sub_words = []
+                for i in range(0, len(word_lower), 2):
+                    if i + 2 <= len(word_lower):
+                        sub_words.append(word_lower[i:i+2])
+                    if i + 3 <= len(word_lower):
+                        sub_words.append(word_lower[i:i+3])
 
-        for qw in query_words:
-            qw_lower = qw.lower().strip()
-            # 跳过太短的词（至少2个字符）
-            if len(qw_lower) >= 2 and qw_lower in title_lower:
-                score += 15  # Query 关键词命中，高于普通匹配
-                logger.debug(f"[IMAGE-SCORE] Query相关: '{qw}' in '{image_title}' → +15")
+                # 如果至少一半的子词匹配，给予部分分数
+                matched_sub = [sw for sw in sub_words if sw in hostpage_lower]
+                if len(matched_sub) >= len(sub_words) // 2:
+                    match_score += 10  # 部分匹配，给一半分数
+                    matched_words.append(f"{word}(部分)")
 
-    # ========== B. 内容匹配度（基于图片标题）==========
-    search_words = search_query.replace("|", " ").split()
+        if matched_words:
+            score += match_score
+            logger.info(f"[IMAGE-SCORE] hostPage匹配: +{match_score}分 (匹配词: {matched_words})")
+            logger.debug(f"[IMAGE-SCORE] hostPage标题: {hostpage_name[:50]}...")
 
-    for word in search_words:
-        word_lower = word.lower().strip()
-        if len(word_lower) >= 2 and word_lower in title_lower:
-            score += 10  # 每命中一个关键词 +10
-            logger.debug(f"[IMAGE-SCORE] 内容匹配: '{word}' in '{image_title}' → +10")
+    elif all_words:
+        # 降级逻辑：如果 hostpage_name 为空，使用 image_title 评分
+        title_lower = (image_title or "").lower()
+        if title_lower:
+            matched_words = []
+            for word in all_words:
+                word_lower = word.lower().strip()
+                if len(word_lower) >= 2 and word_lower in title_lower:
+                    score += 20  # 降级到 image_title 评分
+                    matched_words.append(word)
 
-    # ========== C. 图片大小评分（新增）==========
+            if matched_words:
+                logger.info(f"[IMAGE-SCORE] 降级-image_title匹配: +{len(matched_words)*20}分 (匹配词: {matched_words})")
+                logger.debug(f"[IMAGE-SCORE] 图片标题: {image_title[:50]}...")
+
+    # ========== B. 图片大小评分 ==========
     size_score = _score_image_size(size_bytes)
     if size_score != 0:
         score += size_score
         size_kb = size_bytes / 1024
         logger.debug(f"[IMAGE-SCORE] 图片大小: {size_kb:.0f}KB → {size_score:+d}")
 
-    # ========== D. 时间新鲜度（URL 中提取年份）==========
+    # ========== C. 时间新鲜度（URL 中提取年份）==========
     time_score = _score_image_time(image_url)
     if time_score > 0:
         score += time_score
         year = _extract_year_from_url(image_url)
         logger.debug(f"[IMAGE-SCORE] 时间新鲜度: {year}年 → +{time_score}")
 
-    # ========== E. 域名评分（权威域名小加分）==========
+    # ========== D. 域名评分（白名单 + 权威域名）==========
+    # D1. 白名单域名（优先选择）
+    for whitelist_domain in IMAGE_DOMAIN_WHITELIST:
+        if whitelist_domain in url_lower:
+            score += 10
+            logger.info(f"[IMAGE-SCORE] 白名单域名: '{whitelist_domain}' → +10")
+            break
+
+    # D2. 权威域名（小加分）
     if _is_trusted_domain(url_lower):
         score += 2
         logger.debug(f"[IMAGE-SCORE] 权威域名 → +2")
 
-    # ========== F. 通用负面词过滤 ==========
+    # ========== E. 通用负面词过滤 ==========
     for kw in IMAGE_URL_NEGATIVE_KEYWORDS:
         if kw in url_lower:
             score -= 5
@@ -908,6 +999,30 @@ def _is_url_blacklisted(url: str) -> bool:
     return False
 
 
+def _is_hostpage_blacklisted(hostpage_name: str) -> bool:
+    """
+    检查 hostPage 标题是否包含黑名单关键词
+    用于过滤素材网站、广告、版权保护页面等
+
+    Args:
+        hostpage_name: hostPage 的标题
+
+    Returns:
+        True 表示应该过滤，False 表示可以使用
+    """
+    if not hostpage_name:
+        return False
+
+    hostpage_lower = hostpage_name.lower()
+
+    for keyword in HOSTPAGE_BLACKLIST_KEYWORDS:
+        if keyword.lower() in hostpage_lower:
+            logger.info(f"[IMAGE-FILTER] hostPage 包含黑名单关键词 '{keyword}': {hostpage_name[:60]}...")
+            return True
+
+    return False
+
+
 async def _check_image_url_valid(url: str, timeout: float = 2.0) -> tuple[bool, int]:
     """
     校验图片 URL 是否有效，并返回图片大小
@@ -915,6 +1030,7 @@ async def _check_image_url_valid(url: str, timeout: float = 2.0) -> tuple[bool, 
     - Content-Type 包含 image
     - Content-Length >= 10KB（过滤小图标/二维码）
     - URL 不包含黑名单关键词
+    - URL 不是音频相关页面
 
     Returns:
         (是否有效, 图片大小字节数)，大小为0表示未知
@@ -923,7 +1039,13 @@ async def _check_image_url_valid(url: str, timeout: float = 2.0) -> tuple[bool, 
         logger.warning(f"[IMAGE-FILTER] URL为空")
         return False, 0
 
-    # 1. 先检查 URL 黑名单（无需网络请求）
+    # 1. 过滤音频相关的 URL（音乐页面、音频文件封面等）
+    audio_keywords = ['/music/', '/audio/', '/sound-effects/', '/sound-effect/', '/sounds/']
+    if any(keyword in url.lower() for keyword in audio_keywords):
+        logger.warning(f"[IMAGE-FILTER] URL是音频相关页面: {url[:80]}...")
+        return False, 0
+
+    # 2. 先检查 URL 黑名单（无需网络请求）
     if _is_url_blacklisted(url):
         logger.warning(f"[IMAGE-FILTER] URL在黑名单中: {url[:80]}...")
         return False, 0
@@ -1029,7 +1151,7 @@ async def _search_single_word(
     searcher: BochaImageSearcher,
     word: str,
     domain: str,
-    timeout: float = 5.0,
+    timeout: float = 10.0,
     count: int = 5
 ) -> List[Dict[str, Any]]:
     """
@@ -1060,11 +1182,16 @@ async def _search_single_word(
                 if isinstance(item, dict):
                     url = item.get("url") or item.get("thumbnail_url")
                     image_title = item.get("title") or ""
-                    if url and not _is_url_blacklisted(url):
+                    hostpage_name = item.get("hostpage_name", "")
+
+                    # 过滤：URL 黑名单 + hostPage 黑名单
+                    if url and not _is_url_blacklisted(url) and not _is_hostpage_blacklisted(hostpage_name):
                         candidates.append({
                             "url": url,
                             "image_title": image_title,
-                            "source_word": word  # 标记来源词
+                            "source_word": word,  # 标记来源词
+                            "hostpage_name": hostpage_name,      # hostPage 标题
+                            "hostpage_summary": item.get("hostpage_summary", ""), # hostPage 摘要
                         })
 
         logger.info(f"[IMAGE-SEARCH] 搜索'{search_query}'，返回 {len(candidates)} 张候选图")
@@ -1078,17 +1205,52 @@ async def _search_single_word(
         return []
 
 
+def _degrade_search_word(word: str) -> List[str]:
+    """
+    生成搜索词的降级版本列表
+
+    策略：
+    - Level 1: 原词（如"黑人灵歌演唱"）
+    - Level 2: 去掉最后一个字（如"黑人灵歌"）
+    - Level 3: 只保留前半部分（如"黑人"）
+
+    Args:
+        word: 原始搜索词
+
+    Returns:
+        降级词列表，从具体到通用
+    """
+    if not word:
+        return []
+
+    degraded = [word]  # Level 1: 原词
+
+    # Level 2: 去掉最后一个字
+    if len(word) > 2:
+        degraded.append(word[:-1])
+
+    # Level 3: 只保留前半部分（至少2个字）
+    if len(word) > 3:
+        mid = len(word) // 2
+        if mid >= 2:
+            degraded.append(word[:mid])
+
+    return degraded
+
+
 async def _search_with_multiple_words(
     searcher: BochaImageSearcher,
     search_words: List[str],
     all_words: List[str],
     domain: str,
     user_query: str = "",
-    timeout: float = 5.0,
+    timeout: float = 10.0,
     exclude_urls: Optional[set] = None
 ) -> Optional[Dict[str, str]]:
     """
     并行搜索多个词，合并去重后统一打分，返回最高分的有效图片
+
+    支持搜索词降级：如果第一次搜索失败，会自动降级搜索词重试，最终退回到用户查询主体
 
     Args:
         searcher: 图片搜索器
@@ -1100,80 +1262,125 @@ async def _search_with_multiple_words(
         exclude_urls: 需要排除的 URL 集合
 
     Returns:
-        {"title": "显示标题(来源词)", "url": "图片URL"} 或 None
+        {
+            "title": "显示标题(来源词)",
+            "url": "图片URL",
+            "hostpage_name": "网页标题",
+            "hostpage_summary": "网页摘要"
+        } 或 None
     """
     exclude_urls = exclude_urls or set()
 
     if not search_words:
         return None
 
-    # 1. 并行搜索多个词
-    search_tasks = [
-        _search_single_word(searcher, word, domain, timeout, count=5)
-        for word in search_words
-    ]
+    # 生成降级搜索词列表
+    # 对每个搜索词生成降级版本，然后逐级尝试
+    degraded_levels = []
+    max_levels = max(len(_degrade_search_word(word)) for word in search_words)
 
-    results = await asyncio.gather(*search_tasks, return_exceptions=True)
+    for level in range(max_levels):
+        level_words = []
+        for word in search_words:
+            degraded = _degrade_search_word(word)
+            if level < len(degraded):
+                level_words.append(degraded[level])
+        if level_words:
+            degraded_levels.append(level_words)
 
-    # 2. 合并所有候选图片（去重）
-    all_candidates = []
-    seen_urls = set()
+    # 最后一级：使用用户查询主体
+    if user_query:
+        # 提取用户查询的主体词（前2-3个字）
+        query_main = user_query.strip()[:6] if len(user_query) > 3 else user_query.strip()
+        if query_main and query_main not in [w for level in degraded_levels for w in level]:
+            degraded_levels.append([query_main])
 
-    for result in results:
-        if isinstance(result, Exception):
-            continue
-        for candidate in result:
-            url = candidate.get("url")
-            if url and url not in seen_urls and url not in exclude_urls:
-                seen_urls.add(url)
-                all_candidates.append(candidate)
-
-    if not all_candidates:
-        logger.warning(f"[IMAGE-SEARCH] 所有搜索词都没有返回有效候选图片: {search_words}")
-        return None
-
-    # 3. 先验证有效性并获取大小，然后用所有词进行统一打分（包含 Query 相关性 + 图片大小）
-    scoring_query = " ".join(all_words)
-
-    # 3.1 验证图片并获取大小
+    # 1. 逐级尝试搜索（从具体到通用）
     valid_candidates = []
-    for candidate in all_candidates:
-        url = candidate["url"]
-        is_valid, size_bytes = await _check_image_url_valid(url)
-        if is_valid:
-            candidate["size_bytes"] = size_bytes
-            valid_candidates.append(candidate)
-        else:
-            logger.debug(f"[IMAGE-SEARCH] 图片无效，跳过: {url[:60]}...")
 
-    if not valid_candidates:
-        logger.warning(f"[IMAGE-SEARCH] 所有候选图片都无效: {search_words}")
-        return None
+    for level_idx, current_words in enumerate(degraded_levels):
+        if level_idx > 0:
+            logger.info(f"[IMAGE-SEARCH-DEGRADE] Level {level_idx+1}: 降级搜索词 {current_words}")
 
-    # 3.2 对有效图片打分（包含大小评分）
-    for candidate in valid_candidates:
-        score = _score_image(
-            candidate["image_title"],
-            candidate["url"],
-            scoring_query,
-            user_query,
-            candidate.get("size_bytes", 0)
-        )
-        candidate["score"] = score
+        # 1.1 并行搜索当前级别的词
+        search_tasks = [
+            _search_single_word(searcher, word, domain, timeout, count=5)
+            for word in current_words
+        ]
 
-    # 4. 按分数排序（高分优先）
-    valid_candidates.sort(key=lambda x: x["score"], reverse=True)
+        results = await asyncio.gather(*search_tasks, return_exceptions=True)
 
-    logger.info(f"[IMAGE-SEARCH] 有效候选图片 {len(valid_candidates)} 张，打分词: {all_words}, Query: '{user_query[:20]}...'")
-    for i, c in enumerate(valid_candidates[:5]):
-        size_kb = c.get("size_bytes", 0) / 1024
-        logger.info(f"  [{i+1}] 分数:{c['score']:+3d} | 大小:{size_kb:.0f}KB | 来源:'{c['source_word']}' | 标题:'{c['image_title'][:25]}' | URL:{c['url'][:40]}...")
+        # 1.2 合并所有候选图片（去重）
+        all_candidates = []
+        seen_urls = set()
 
-    # 5. 返回最高分的图片（显示标题用来源词）
-    best_candidate = valid_candidates[0]
-    display_title = best_candidate["source_word"]
-    logger.info(f"[IMAGE-SEARCH] 选中图片(分数:{best_candidate['score']:+d}, 来源:{display_title}): {best_candidate['url'][:60]}...")
-    return {"title": display_title, "url": best_candidate["url"]}
+        for result in results:
+            if isinstance(result, Exception):
+                continue
+            for candidate in result:
+                url = candidate.get("url")
+                if url and url not in seen_urls and url not in exclude_urls:
+                    seen_urls.add(url)
+                    all_candidates.append(candidate)
+
+        if not all_candidates:
+            logger.debug(f"[IMAGE-SEARCH] Level {level_idx+1} 没有返回候选图片: {current_words}")
+            continue  # 尝试下一级
+
+        # 1.3 验证图片并获取大小
+        scoring_query = " ".join(all_words)
+
+        for candidate in all_candidates:
+            url = candidate["url"]
+            is_valid, size_bytes = await _check_image_url_valid(url)
+            if is_valid:
+                candidate["size_bytes"] = size_bytes
+                valid_candidates.append(candidate)
+            else:
+                logger.debug(f"[IMAGE-SEARCH] 图片无效，跳过: {url[:60]}...")
+
+        if not valid_candidates:
+            logger.debug(f"[IMAGE-SEARCH] Level {level_idx+1} 所有候选图片都无效: {current_words}")
+            continue  # 尝试下一级
+
+        # 1.4 对有效图片打分（包含大小评分 + hostPage 相关性）
+        for candidate in valid_candidates:
+            score = _score_image(
+                candidate["image_title"],
+                candidate["url"],
+                scoring_query,
+                user_query,
+                candidate.get("size_bytes", 0),
+                candidate.get("hostpage_name", ""),      # 新增：hostPage 标题
+                candidate.get("hostpage_summary", ""),   # 新增：hostPage 摘要
+                all_words                                 # 新增：LLM 生成的所有关键词
+            )
+            candidate["score"] = score
+
+        # 1.5 按分数排序（高分优先）
+        valid_candidates.sort(key=lambda x: x["score"], reverse=True)
+
+        logger.info(f"[IMAGE-SEARCH] Level {level_idx+1} 成功! 有效候选图片 {len(valid_candidates)} 张，搜索词: {current_words}, Query: '{user_query[:20]}...'")
+        for i, c in enumerate(valid_candidates[:5]):
+            size_kb = c.get("size_bytes", 0) / 1024
+            hostpage_preview = c.get("hostpage_name", "")[:30] if c.get("hostpage_name") else "(无)"
+            logger.info(f"  [{i+1}] 分数:{c['score']:+3d} | 大小:{size_kb:.0f}KB | 来源:'{c['source_word']}' | hostPage:'{hostpage_preview}' | URL:{c['url'][:40]}...")
+
+        # 1.6 返回最高分的图片（包含 hostPage 信息）
+        best_candidate = valid_candidates[0]
+        display_title = best_candidate["source_word"]
+        logger.info(f"[IMAGE-SEARCH] 选中图片(分数:{best_candidate['score']:+d}, 来源:{display_title}): {best_candidate['url'][:60]}...")
+
+        return {
+            "title": display_title,
+            "url": best_candidate["url"],
+            "hostpage_name": best_candidate.get("hostpage_name", ""),
+            "hostpage_summary": best_candidate.get("hostpage_summary", "")
+        }
+
+    # 2. 所有级别都失败
+    logger.warning(f"[IMAGE-SEARCH] 所有降级级别都失败，原始搜索词: {search_words}")
+    return None
 
 
 async def _process_image_placeholders(
@@ -1181,7 +1388,7 @@ async def _process_image_placeholders(
     session_id: str,
     request_id: str,
     user_query: str = "",
-    timeout: float = 5.0
+    timeout: float = 10.0
 ) -> Tuple[str, int]:
     """
     处理 Markdown 中的图片占位符（并行搜索多词 + 去重 + 智能排序 + Query 相关性）

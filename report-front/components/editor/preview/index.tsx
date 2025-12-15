@@ -214,6 +214,13 @@ export const Preview = ({
       imgByDataId.setAttribute('src', realUrl);
       if (alt) {
         imgByDataId.setAttribute('alt', alt);
+
+        // 同时更新紧邻的 <p class="img-caption">（保持一致性）
+        const nextElement = imgByDataId.nextElementSibling;
+        if (nextElement && nextElement.classList.contains('img-caption')) {
+          nextElement.textContent = alt;
+          console.log(`[Report-Iframe] 图片${placeholderId}的img-caption已更新: ${alt.substring(0, 30)}...`);
+        }
       }
       // 移除 data-placeholder-id 属性（已替换完成）
       imgByDataId.removeAttribute('data-placeholder-id');
@@ -233,6 +240,13 @@ export const Preview = ({
           img.setAttribute('src', realUrl);
           if (alt) {
             img.setAttribute('alt', alt);
+
+            // 同时更新紧邻的 <p class="img-caption">（保持一致性）
+            const nextElement = img.nextElementSibling;
+            if (nextElement && nextElement.classList.contains('img-caption')) {
+              nextElement.textContent = alt;
+              console.log(`[Report-Iframe] 图片${placeholderId}的img-caption已更新: ${alt.substring(0, 30)}...`);
+            }
           }
           img.classList.remove('img-loading', 'img-placeholder');
           replaced = true;

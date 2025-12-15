@@ -6,9 +6,544 @@
 
 ---
 
-## [Unreleased] - 2025-12-11
+## [Unreleased] - 2025-12-15
 
 ### 🚀 **重大优化**
+
+#### **Report 助手 - 图片来源系统性测试与黑白名单优化**
+
+**测试规模**：
+- 测试关键词：100 个（覆盖科技、商业、文化、自然、人物、社会、历史 7 大类）
+- 测试图片：929 张
+- 测试域名：49 个
+- 可访问性检测：83 张（每 10 张检测一次）
+
+**关键发现**：
+1. **博查 API 严重偏好素材网站**
+   - Top 5 域名占总图片数的 73%
+   - 前 4 名都是素材网站（699pic.com、wotucdn.com、cfp.cn、tukuppt.com）
+   - 平均质量分都是负数（-0.72 到 -1.80）
+
+2. **防盗链问题**
+   - 检测到 1 个防盗链域名：qiantucdn.com（千图网）
+   - cfp.cn（视觉中国）未检测到防盗链（可能是特殊 URL）
+
+3. **低质量域名**
+   - 14 个域名质量分 < -1.0
+   - 4 个域名质量分 < -1.5（sucai999.com、ibaotu.com、tusij.com、616pic.com）
+
+4. **高质量域名**
+   - 6 个域名质量分 = 0.00（中性）
+   - 主要是新闻网站：126.net（网易）、toutiaoimg.com（今日头条）、sohucs.com（搜狐）
+
+**优化措施**：
+
+**1. 扩展黑名单（新增 6 个域名）**
+
+```python
+IMAGE_DOMAIN_BLACKLIST = [
+    # ... 原有域名 ...
+
+    # 新增：防盗链域名
+    "qiantucdn.com",  # 千图网，有防盗链
+    "nximg.cn",       # 宁夏图片网，有防盗链（302 重定向到防盗链提示图）
+
+    # 新增：低质量素材网站（基于系统测试结果）
+    "sucai999.com",   # 质量分 -2.25
+    "ibaotu.com",     # 质量分 -1.69（包图网）
+    "tusij.com",      # 质量分 -1.57（图司机）
+    "616pic.com",     # 质量分 -1.50（图精灵）
+]
+```
+
+**2. 新增白名单机制（优先选择高质量来源）**
+
+```python
+IMAGE_DOMAIN_WHITELIST = [
+    "126.net",         # 网易，68 张图片，质量分 0.00
+    "toutiaoimg.com",  # 今日头条，5 张图片，质量分 0.00
+    "sohucs.com",      # 搜狐，3 张图片，质量分 0.00
+]
+```
+
+**3. 评分逻辑优化**
+
+```python
+# 白名单域名加分（新增）
+for whitelist_domain in IMAGE_DOMAIN_WHITELIST:
+    if whitelist_domain in url_lower:
+        score += 10  # 白名单域名优先选择
+        break
+```
+
+**效果对比**：
+
+| 维度 | 优化前 | 优化后 |
+|------|--------|--------|
+| 黑名单域名数 | 15 个 | 21 个 (+6) |
+| 白名单域名数 | 0 个 | 3 个 (+3) |
+| 素材网站过滤 | 部分过滤 | 全面过滤 |
+| 新闻网站优先 | 无优先 | +10 分优先 |
+| 防盗链过滤 | 11 个 | 13 个 (+2) |
+
+**测试数据**：
+- 详细报告：`backend/scripts/results/analysis_report.md`
+- 域名统计：`backend/scripts/results/domain_stats.json`
+- 原始数据：`backend/scripts/results/raw_data.json`
+
+---
+
+#### **Report 助手 - 图片质量三重过滤机制（关键修复）**
+
+**问题背景**：
+- 用户反馈生成的报告中出现广告图片（如搜狐号的广告）
+- 视觉中国等素材网站的图片因防盗链无法显示
+- hostPage 关键词匹配不生效，导致评分不准确
+
+**解决方案**：实施三重过滤机制
+
+---
+
+**方案1：扩展域名黑名单**
+
+新增 15 个黑名单域名，过滤防盗链和广告内容：
+
+```python
+IMAGE_DOMAIN_BLACKLIST = [
+    # 防盗链域名（新增）
+    "vcg.cn", "vcg.com", "cfp.cn",      # 视觉中国，严格防盗链
+    "quanjing.com", "tuchong.com",       # 全景网、图虫
+    "redocn.com", "51yuansu.com",        # 红动中国、觅元素
+    "588ku.com", "90sheji.com",          # 千库网、90设计
+    "ooopic.com", "nipic.com",           # 我图网、昵图网
+
+    # 广告内容多的域名（新增）
+    "itc.cn",                            # 搜狐号（q1.itc.cn, q7.itc.cn 等）
+
+    # 原有域名
+    "cri.cn", "huaban.com", "zcool.cn",
+]
+```
+
+**效果**：
+- ✅ 过滤视觉中国等 10+ 个素材网站（防盗链问题）
+- ✅ 过滤搜狐号域名（广告内容多）
+- ✅ 在 URL 验证阶段直接拦截，无需网络请求
+
+---
+
+**方案2：添加 hostPage 关键词黑名单**
+
+新增 `HOSTPAGE_BLACKLIST_KEYWORDS` 列表，过滤素材网站、广告、版权保护页面：
+
+```python
+HOSTPAGE_BLACKLIST_KEYWORDS = [
+    # 素材网站关键词
+    "素材", "模板", "图库", "下载", "免费下载", "高清下载",
+    "正版图片下载", "图片下载", "原创图片下载",
+
+    # 广告相关
+    "广告", "推广", "赞助", "营销", "宣传",
+
+    # 版权保护
+    "VCG.COM", "视觉中国", "全景网", "图虫", "昵图网",
+    "红动中国", "我图网", "千库网", "90设计", "觅元素",
+    "摄图网", "包图网", "花瓣网", "站酷",
+
+    # 其他不良标识
+    "水印", "版权所有", "未经授权", "禁止转载",
+]
+```
+
+**实现**：
+- 新增 `_is_hostpage_blacklisted()` 函数
+- 在 `_search_single_word()` 中应用过滤
+- 日志记录：`[IMAGE-FILTER] hostPage 包含黑名单关键词 'XXX'`
+
+**效果**：
+- ✅ 过滤素材网站（如 "ai人工智能高科技图片-ai人工智能高科技素材"）
+- ✅ 过滤广告页面（如包含 "广告"、"推广" 等关键词）
+- ✅ 过滤版权保护页面（如 "正版高清图片下载-视觉中国VCG.COM"）
+
+---
+
+**方案3：修复 hostPage 关键词匹配逻辑**
+
+**问题分析**：
+- LLM 生成的关键词是长词（如 "人工智能发展历程"）
+- hostPage 标题中可能只包含部分词（如 "人工智能" 或 "发展"）
+- 原逻辑只做完整匹配，导致长词无法匹配
+
+**修复方案**：
+```python
+# 修复前：只做完整匹配
+if word_lower in hostpage_lower:
+    score += 20
+    matched_words.append(word)
+
+# 修复后：完整匹配 + 分词匹配
+if word_lower in hostpage_lower:
+    match_score += 20  # 完整匹配
+    matched_words.append(word)
+elif len(word_lower) > 4:
+    # 对长词进行分词（每2-3个字）
+    sub_words = [word_lower[i:i+2] for i in range(0, len(word_lower), 2)]
+    matched_sub = [sw for sw in sub_words if sw in hostpage_lower]
+
+    # 如果至少一半的子词匹配，给予部分分数
+    if len(matched_sub) >= len(sub_words) // 2:
+        match_score += 10  # 部分匹配，给一半分数
+        matched_words.append(f"{word}(部分)")
+```
+
+**示例**：
+- 关键词：`人工智能发展历程`（8字）
+- hostPage：`人工智能百年演进:从梦想成真到应用创新`
+- 分词：`["人工", "智能", "发展", "历程"]`
+- 匹配：`["人工", "智能"]` 匹配成功（2/4 >= 50%）
+- 评分：+10分（部分匹配）
+
+**效果**：
+- ✅ 长词也能参与评分（之前完全不匹配）
+- ✅ 评分更准确（完整匹配 +20分，部分匹配 +10分）
+- ✅ 日志更详细（显示匹配词和分数）
+
+---
+
+**综合效果对比**：
+
+| 维度 | 修复前 | 修复后 |
+|------|--------|--------|
+| **广告图片** | ❌ 搜狐号广告图被选中 | ✅ 域名黑名单过滤 |
+| **防盗链图片** | ❌ 视觉中国图片无法显示 | ✅ 域名黑名单过滤 |
+| **素材网站** | ❌ 包含 "素材"、"下载" 的图片被选中 | ✅ hostPage 关键词过滤 |
+| **关键词匹配** | ❌ 长词无法匹配（评分全是 +5） | ✅ 分词匹配（+10 或 +20分） |
+| **图片质量** | ❌ 低质量图片被选中 | ✅ 三重过滤，质量提升 |
+
+---
+
+#### **Report 助手 - 优化图片描述策略（最终方案）**
+
+**问题分析**：
+- 博查 AI Search API 返回的图片数据中，`image_name`、`image_description`、`image_alt` 字段**全部为空**
+- `hostpage_name` 有内容，但包含 SEO 关键词、下载信息、网站名称等，不适合直接作为图片描述
+  - 示例：`原创AI大数据中心未来科技图片下载 - 觅知网`
+  - 示例：`【AI数字艺术】深色背景下未来科技感的数据中心正版高清图片下载-视觉中国VCG.COM`
+- 用 hostpage_name 替换描述后，描述变得啰嗦、不自然
+
+**最终方案**：
+- ✅ **描述**：保留 LLM 原始描述（简洁、自然、符合 prompt 要求）
+- ✅ **评分**：使用 hostpage_name 进行关键词匹配（+20分/词）
+- ✅ **筛选**：基于 hostpage_name 评分，选出最相关的图片
+
+**修改内容**（`report_router_v2.py` - V3 流程）：
+
+```python
+# 修改前：用 hostpage_name 替换描述
+optimized_alt = alt_text
+if hostpage_name:
+    optimized_alt = hostpage_name[:30]  # 截取前30字符
+    logger.info(f"图片{placeholder_id}描述优化: '{alt_text}' → '{optimized_alt}'")
+
+return {
+    "alt": optimized_alt  # 使用优化后的描述
+}
+
+# 修改后：保留 LLM 原始描述
+logger.info(f"图片{placeholder_id}选中: LLM描述='{alt_text}', hostPage='{hostpage_name[:30]}...' (用于评分)")
+
+return {
+    "alt": alt_text  # 直接使用 LLM 原始描述
+}
+```
+
+**效果对比**：
+
+| 维度 | 修改前 | 修改后 |
+|------|--------|--------|
+| **描述来源** | hostpage_name（截取前30字符） | LLM 原始描述 |
+| **描述示例** | `原创AI大数据中心未来科技图片下载 - 觅知网` | `人工智能数据中心` |
+| **描述质量** | ❌ 啰嗦、包含下载信息 | ✅ 简洁、自然 |
+| **图片选择** | ✅ 基于 hostpage_name 评分 | ✅ 基于 hostpage_name 评分 |
+| **一致性** | ❌ 可能不一致 | ✅ 与 LLM 主题一致 |
+
+---
+
+#### **Report 助手 - 修复 hostPage 信息丢失问题（关键修复）**
+
+**问题**：
+- `bocha_image_search.py` 成功提取了 hostPage 信息（6/10 张图片匹配成功）
+- 但 `_search_single_word()` 在构建候选列表时，**丢弃了 `hostpage_name` 和 `hostpage_summary` 字段**
+- 导致评分时无法使用 hostPage 信息，全部降级到 image_title 评分
+- 最终导致描述无法优化
+
+**修复内容**（`report_router_v2.py` - `_search_single_word()`）：
+
+```python
+# 修复前：只保留 url, image_title, source_word
+candidates.append({
+    "url": url,
+    "image_title": image_title,
+    "source_word": word
+})
+
+# 修复后：同时保留 hostpage_name 和 hostpage_summary
+candidates.append({
+    "url": url,
+    "image_title": image_title,
+    "source_word": word,
+    "hostpage_name": item.get("hostpage_name", ""),      # 新增
+    "hostpage_summary": item.get("hostpage_summary", ""), # 新增
+})
+```
+
+**效果**：
+- ✅ hostPage 信息不再丢失
+- ✅ 评分时可以使用 hostPage 相关性（+20分/词）
+- ✅ 描述可以用 hostPage name 优化
+- ✅ 避免降级到 image_title 评分
+
+---
+
+#### **Report 助手 - 修复图片描述未更新问题**
+
+**问题**：
+- 后端已实现描述优化逻辑（用 hostPage name 优化 alt）
+- 但前端 `receivedContent` 更新不完整，只替换了 `src`，没有替换 `alt` 和 `img-caption`
+- 导致最终导出的 HTML 仍然是 LLM 原始描述
+
+**优化内容**（`ask-ai/index.tsx`）：
+
+1. **完善 receivedContent 更新逻辑**：
+   - 替换 `<img src="...">`（已有）
+   - 新增：替换 `<img alt="...">`
+   - 新增：替换 `<p class="img-caption">...</p>`
+
+2. **使用正则表达式精确匹配**：
+   ```typescript
+   // 替换 alt 属性
+   const imgTagPattern = new RegExp(
+     `(<img[^>]*src=["']${realUrl}["'][^>]*alt=["'])([^"']*)["']`,
+     'gi'
+   );
+   receivedContent = receivedContent.replace(imgTagPattern, `$1${alt}"`);
+
+   // 替换 img-caption
+   const captionPattern = new RegExp(
+     `(<img[^>]*src=["']${realUrl}["'][^>]*>\\s*<p class=["']img-caption["']>)[^<]*(</p>)`,
+     'gi'
+   );
+   receivedContent = receivedContent.replace(captionPattern, `$1${alt}$2`);
+   ```
+
+**效果**：
+- ✅ iframe 中的描述实时更新（已有）
+- ✅ 最终导出的 HTML 描述也更新（新增）
+- ✅ `alt` 和 `img-caption` 保持一致
+
+---
+
+#### **Report 助手 - 修复重复计分问题**
+
+**问题**：
+- 切换到 AI Search 后，`image_title` 和 `hostpage_name` 是同一个值
+- 同一个关键词被计算 3 次：
+  - Query 相关性（基于 `image_title`）：+15分/词
+  - 内容匹配（基于 `image_title`）：+10分/词
+  - hostPage 相关性（基于 `hostpage_name`）：+20分/词
+  - **总计：+45分/词**（严重虚高）
+- 导致评分不准确，可能选错图片
+
+**优化内容**：
+
+1. **移除重复评分维度**（`_score_image()`）：
+   - ❌ 移除：Query 相关性（基于 `image_title`）
+   - ❌ 移除：内容匹配（基于 `image_title`）
+   - ✅ 保留：hostPage 相关性（基于 `hostpage_name`）：+20分/词
+   - ✅ 新增：降级逻辑（如果 `hostpage_name` 为空，降级到 `image_title` 评分）
+
+2. **扩展权威域名列表**：
+   - 新增中国专业图库：vcg.com（视觉中国）、veer.com、quanjing.com（全景网）
+   - 这些是 AI Search 常返回的高质量图库
+
+**优化后的评分规则**：
+```
+1. hostPage 相关性：+20分/词（主要）
+2. 图片大小：-5 ~ +5分
+3. 时间新鲜度：+5/+2分
+4. 权威域名：+2分
+5. 负面词：-5分
+```
+
+**效果**：
+- ✅ 避免重复计分，评分更准确
+- ✅ 每个关键词只计算一次（+20分/词）
+- ✅ 逻辑更清晰，易于维护
+- ✅ 支持降级兜底（如果 hostpage_name 为空）
+
+**示例**：
+```
+优化前（重复计分）：
+  关键词"黑人"匹配 3 次 → +45分（虚高）
+
+优化后（单次计分）：
+  关键词"黑人"匹配 1 次 → +20分（准确）
+```
+
+---
+
+#### **Report 助手 - AI Search + 图片内容验证与描述优化**
+
+**问题**：
+- 当前流程：LLM 生成图片描述 → 搜图 → 只返回 URL，无法验证图片内容是否匹配
+- Web Search API 只返回图片 URL，无法二次校验图片内容
+- 图片描述可能不准确（如"黑人灵歌演唱"太抽象）
+- 无法优化显示标题，用户看到的描述可能不准确
+
+**优化内容**：
+
+1. **切换到 AI Search API**（`bocha_image_search.py`）：
+   - 从 `https://api.bocha.cn/v1/web-search` 切换到 `https://api.bocha.cn/v1/ai-search`
+   - 解析 `messages` 结构，提取图片和网页信息
+   - 通过 `hostPageUrl` 关联图片和网页，获取 `hostpage_name` 和 `hostpage_summary`
+   - 自动过滤音频/音乐相关内容
+
+2. **新增 hostPage 内容相关性评分**（`_score_image()`）：
+   - 新增参数：`hostpage_name`, `hostpage_summary`, `all_words`
+   - 新增评分维度：hostPage 内容相关性（+20分/词）
+   - 如果 hostPage 标题包含 LLM 生成的关键词，说明图片内容高度相关
+
+3. **返回 hostPage 信息**（`_search_with_multiple_words()`）：
+   - 修改返回值，包含 `hostpage_name` 和 `hostpage_summary` 字段
+   - 在日志中显示 hostPage 标题，便于调试
+
+4. **优化图片描述**（`_search_single_image_task()`）：
+   - 搜图后，用 hostPage `name` 优化 `alt` 描述
+   - 优先使用 hostPage name（更准确），降级到 LLM 描述
+   - 返回优化后的描述给前端
+
+5. **前端同步更新**（`preview/index.tsx`）：
+   - 同时更新 `<img alt="">` 和 `<p class="img-caption">` 的内容
+   - 保持两者一致性（符合 Prompt 要求）
+
+**效果**：
+- ✅ 图片搜索成功率更高（不受域名白名单限制）
+- ✅ 自动过滤音频内容（AI Search 自动过滤）
+- ✅ 图片内容验证（通过 hostPage 标题匹配 LLM 关键词）
+- ✅ 描述更准确（用 hostPage name 优化显示）
+- ✅ 用户体验更好（看到的描述与图片内容一致）
+
+**示例**：
+```
+优化前：
+  LLM 描述: "黑人灵歌演唱"
+  搜到图片: pixabay.com/music/... (音频页面)
+  显示标题: "黑人灵歌演唱"
+  结果: ❌ 图片不匹配
+
+优化后：
+  LLM 描述: "黑人灵歌演唱"
+  搜到图片: vcg.com/creative/...
+  hostPage: "年轻的黑人男性音乐歌手在录音棚激情歌唱"
+  显示标题: "年轻的黑人男性音乐歌手在录音棚激情歌唱"
+  结果: ✅ 图片匹配，描述准确
+```
+
+**评分示例**：
+```
+旧评分：
+  Query 相关性: +15分 (匹配"黑人")
+  内容匹配: +10分 (匹配"音乐")
+  总分: +25分
+
+新评分：
+  Query 相关性: +15分 (匹配"黑人")
+  内容匹配: +10分 (匹配"音乐")
+  hostPage 相关性: +60分 (匹配"黑人"+"音乐"+"歌唱")
+  总分: +85分 ← 更高的准确性
+```
+
+---
+
+#### **Report 助手 - 过滤音频相关 URL**
+
+**问题**：
+- BoCha API 搜索"黑人音乐"等关键词时，返回的主要是 Pixabay 的音乐页面，而不是图片页面
+- 这些音乐页面的"图片"实际上是：
+  - 网站前端资源（`pixabay.com/static/frontend/...png`）→ HTTP 403 错误
+  - 音频文件封面（`cdn.pixabay.com/audio/...jpg`）→ 小图标
+- 导致图片搜索失败，即使降级机制也无法找到有效图片
+
+**优化内容**：
+- 在 `_check_image_url_valid()` 函数中添加音频 URL 过滤
+- 过滤关键词：`/music/`, `/audio/`, `/sound-effects/`, `/sound-effect/`, `/sounds/`
+- 在 HTTP 请求前就过滤掉音频相关 URL，避免无效请求
+
+**效果**：
+- ✅ 避免搜索到音频页面的封面图
+- ✅ 减少 HTTP 403 错误
+- ✅ 提高图片搜索成功率
+- ✅ 配合降级机制，确保找到真实的照片
+
+**示例**：
+```
+❌ 过滤前：https://pixabay.com/music/rock-black-lightning-199028/
+❌ 过滤前：https://cdn.pixabay.com/audio/2024/03/29/18-02-42-236_200x200.png
+✅ 过滤后：只保留真实图片 URL
+```
+
+---
+
+#### **Report 助手 - 图片搜索词降级机制**
+
+**问题**：
+- 搜索词过于具体/专业时（如"黑人灵歌演唱"），BoCha API 返回的图片质量差或无结果
+- 导致图片搜索失败，影响报告质量
+
+**优化内容**：
+- 新增 `_degrade_search_word()` 函数：生成搜索词的降级版本
+- 修改 `_search_with_multiple_words()` 函数：添加降级循环逻辑
+- 降级策略：
+  - **Level 1**：原词（如"黑人灵歌演唱"）
+  - **Level 2**：去掉最后一个字（如"黑人灵歌"）
+  - **Level 3**：只保留前半部分（如"黑人"）
+  - **Level 4**：使用用户查询主体（如"黑人音乐"）
+
+**效果**：
+- ✅ 提高图片搜索成功率
+- ✅ 自动从具体到通用逐级尝试
+- ✅ 最终退回到用户查询主体，确保有图可用
+- ✅ 详细的降级日志，便于调试
+
+**示例**：
+```
+原始搜索词: "黑人灵歌演唱"
+Level 1: "黑人灵歌演唱" → 失败（无有效图片）
+Level 2: "黑人灵歌" → 失败（无有效图片）
+Level 3: "黑人" → 成功！找到图片
+```
+
+---
+
+#### **Report 助手 - 图片搜索超时优化**
+
+**问题**：
+- 图片搜索超时时间为5秒，部分搜索请求响应较慢导致超时
+- 第一张图片经常搜索失败（超时）
+
+**优化内容**：
+- 将图片搜索超时时间从 **5秒** 增加到 **10秒**
+- 涉及函数：
+  - `_search_single_word()` - 单词搜索超时
+  - `_search_and_score_images()` - 综合搜索超时
+  - `_process_image_placeholders()` - 占位符处理超时
+
+**效果**：
+- ✅ 减少图片搜索超时失败
+- ✅ 提高图片搜索成功率
+- ✅ 对用户体验影响小（并行搜索）
+
+---
 
 #### **Report 助手 - 图片大小智能打分**
 
