@@ -10,6 +10,56 @@
 
 ### 🚀 **重大优化**
 
+#### **Report 助手 - 新增 CSDN 图床防盗链过滤**
+
+**问题背景**：
+- 用户上传 DeepSeek-R1 PDF 文件生成报告
+- 报告中两张图片无法显示（浏览器控制台显示 403 Forbidden）
+- 图片来源：CSDN 图床（`i-blog.csdnimg.cn`）
+
+**问题分析**：
+
+**图片 1**：
+- URL: `https://i-blog.csdnimg.cn/direct/9086574fc35e40859e106f16950564ac.png#pic_center`
+- 后端验证: HTTP 200 OK ✅（后端请求不带 Referer）
+- 前端加载: HTTP 403 Forbidden ❌（浏览器请求带 Referer: http://localhost:3012/）
+- 原因: CSDN 图床检测到 Referer 不是 CSDN 域名，拒绝访问
+
+**图片 2**：
+- URL: `https://i-blog.csdnimg.cn/img_convert/19d1f0381b80ee7e886bdd46e157b442.png`
+- 后端验证: HTTP 200 OK ✅
+- 前端加载: HTTP 403 Forbidden ❌
+- 原因: 同上
+
+**防盗链验证**：
+```bash
+# 不带 Referer 或带 CSDN Referer → 200 OK
+curl -I "https://i-blog.csdnimg.cn/img_convert/19d1f0381b80ee7e886bdd46e157b442.png"
+curl -I -H "Referer: https://blog.csdn.net/" "https://i-blog.csdnimg.cn/img_convert/19d1f0381b80ee7e886bdd46e157b442.png"
+
+# 带非 CSDN Referer → 403 Forbidden
+curl -I -H "Referer: http://localhost:3012/" "https://i-blog.csdnimg.cn/img_convert/19d1f0381b80ee7e886bdd46e157b442.png"
+```
+
+**解决方案**：
+- 将 `csdnimg.cn` 加入域名黑名单
+- 后端在图片搜索时自动过滤 CSDN 图床
+- 避免选中无法在前端显示的图片
+
+**修改内容**：
+- 文件: `backend/app/routers/report_router_v2.py`
+- 位置: `IMAGE_DOMAIN_BLACKLIST` 列表
+- 新增: `"csdnimg.cn"  # CSDN 图床，有防盗链（403 Forbidden，只允许从 CSDN 域名访问）`
+
+**效果对比**：
+| 维度 | 优化前 | 优化后 |
+|------|--------|--------|
+| 黑名单域名数 | 24 个 | 25 个 (+1) |
+| CSDN 图床过滤 | ❌ | ✅ |
+| 前端 403 错误 | ✅ 存在 | ❌ 已解决 |
+
+---
+
 #### **Report 助手 - 过滤低质量图片（广告图、二维码、文档封面）**
 
 **问题背景**：
