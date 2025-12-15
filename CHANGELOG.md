@@ -10,6 +10,27 @@
 
 ### 🚀 **重大优化**
 
+#### **Report 助手 - 持续优化防盗链过滤（+1 域名）**
+
+**新增黑名单域名**：
+- `dtstatic.com`（凤凰网 CDN）- 有防盗链（403 Forbidden，x-error-info: RefererWhite）
+
+**测试结果**：
+```bash
+# 无 Referer：HTTP 200 OK
+curl -I "https://a-ssl.dtstatic.com/..."
+# HTTP/2 200
+
+# 有 localhost Referer：HTTP 403 Forbidden
+curl -I -H "Referer: http://localhost:3012/" "https://a-ssl.dtstatic.com/..."
+# HTTP/2 403
+# x-error-info: RefererWhite
+```
+
+**黑名单总数**：21 → 22 个域名
+
+---
+
 #### **Report 助手 - 图片来源系统性测试与黑白名单优化**
 
 **测试规模**：
@@ -38,7 +59,7 @@
 
 **优化措施**：
 
-**1. 扩展黑名单（新增 6 个域名）**
+**1. 扩展黑名单（新增 7 个域名）**
 
 ```python
 IMAGE_DOMAIN_BLACKLIST = [
@@ -47,6 +68,7 @@ IMAGE_DOMAIN_BLACKLIST = [
     # 新增：防盗链域名
     "qiantucdn.com",  # 千图网，有防盗链
     "nximg.cn",       # 宁夏图片网，有防盗链（302 重定向到防盗链提示图）
+    "dtstatic.com",   # 凤凰网 CDN，有防盗链（403 Forbidden）
 
     # 新增：低质量素材网站（基于系统测试结果）
     "sucai999.com",   # 质量分 -2.25
@@ -80,11 +102,11 @@ for whitelist_domain in IMAGE_DOMAIN_WHITELIST:
 
 | 维度 | 优化前 | 优化后 |
 |------|--------|--------|
-| 黑名单域名数 | 15 个 | 21 个 (+6) |
+| 黑名单域名数 | 15 个 | 22 个 (+7) |
 | 白名单域名数 | 0 个 | 3 个 (+3) |
 | 素材网站过滤 | 部分过滤 | 全面过滤 |
 | 新闻网站优先 | 无优先 | +10 分优先 |
-| 防盗链过滤 | 11 个 | 13 个 (+2) |
+| 防盗链过滤 | 11 个 | 14 个 (+3) |
 
 **测试数据**：
 - 详细报告：`backend/scripts/results/analysis_report.md`

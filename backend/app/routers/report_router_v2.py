@@ -686,6 +686,7 @@ IMAGE_DOMAIN_BLACKLIST = [
     "nipic.com",     # 昵图网，防盗链
     "qiantucdn.com", # 千图网，有防盗链
     "nximg.cn",      # 宁夏图片网，有防盗链（检测到 302 重定向到防盗链提示图）
+    "dtstatic.com",  # 凤凰网 CDN，有防盗链（403 Forbidden，x-error-info: RefererWhite）
 
     # 广告内容多的域名
     "itc.cn",        # 搜狐号（q1.itc.cn, q7.itc.cn 等），广告内容多
