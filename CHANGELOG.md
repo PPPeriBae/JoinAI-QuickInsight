@@ -10,6 +10,42 @@
 
 ### 🚀 **重大功能**
 
+#### **Report 助手 - 图片搜索失败自动移除占位符**
+
+**功能背景**：
+- 当图片搜索失败时（所有降级级别都失败），占位符 `IMAGE_PLACEHOLDER_X` 保持不变
+- 前端尝试加载占位符时报 404 错误，影响用户体验
+- 需要在搜索失败时自动移除占位符及其描述
+
+**实现内容**：
+
+1. **后端修改**
+   - 修改 `_search_single_image_task()` 函数，搜索失败时返回失败标记 `{"placeholder_id": X, "failed": True}`
+   - 添加 `IMAGE_FAILED` SSE 事件类型
+   - 在流式生成过程中，检测到失败时发送 `image_failed` 事件给前端
+   - 日志记录：`[REPORT-V3][SID:xxx] 图片搜索失败通知: id=X`
+
+2. **前端修改**
+   - 在 `ask-ai/index.tsx` 中添加 `image_failed` 事件处理逻辑
+   - 调用 `reportIframeHandle.removeImagePlaceholder(placeholderId)` 移除占位符
+   - 同时从 `receivedContent` 中移除占位符及其描述（用于最终导出）
+   - 在 `preview/index.tsx` 中添加 `removeImagePlaceholder()` 函数
+   - 移除 `<img>` 标签（包含 `data-placeholder-id` 或 `src="IMAGE_PLACEHOLDER_X"`）
+   - 移除紧邻的 `<p class="img-caption">` 标签
+
+3. **用户体验改进**
+   - 搜索失败时，前端实时移除占位符，避免 404 错误
+   - 不会出现闪烁（先显示 loading 图，再移除）
+   - 逻辑清晰，后端通知前端，前端处理
+
+**修改文件**：
+- 修改: `backend/app/routers/report_router_v2.py`
+- 修改: `backend/app/routers/report/models.py`
+- 修改: `report-front/components/editor/ask-ai/index.tsx`
+- 修改: `report-front/components/editor/preview/index.tsx`
+
+---
+
 #### **Report 助手 - 黑名单热更新 + 自动检测防盗链（Phase 1 & 2）**
 
 **功能背景**：

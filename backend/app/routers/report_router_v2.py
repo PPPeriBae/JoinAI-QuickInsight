@@ -282,9 +282,19 @@ async def generate_report_v2(
                                 "original_alt": alt_text,
                                 "hostpage_name": hostpage_name  # 保留用于日志（可选）
                             }
+
+                    # 搜索失败，返回失败标记
+                    logger.warning(f"[REPORT-V3][SID:{session_id}] 图片{placeholder_id}搜索失败（所有降级级别都失败）")
+                    return {
+                        "placeholder_id": placeholder_id,
+                        "failed": True
+                    }
                 except Exception as e:
-                    logger.warning(f"[REPORT-V3][SID:{session_id}] 图片{placeholder['id']}搜索失败: {e}")
-                return None
+                    logger.warning(f"[REPORT-V3][SID:{session_id}] 图片{placeholder['id']}搜索异常: {e}")
+                    return {
+                        "placeholder_id": placeholder['id'],
+                        "failed": True
+                    }
 
             async for chunk in _generate_html_stream_v3(
                 search_context=content_material,
@@ -316,9 +326,19 @@ async def generate_report_v2(
                         try:
                             result = task.result()
                             if result and result['placeholder_id'] not in sent_image_ids:
-                                yield _format_sse(SSEEventType.IMAGE_READY, result)
-                                sent_image_ids.add(result['placeholder_id'])
-                                logger.info(f"[REPORT-V3][SID:{session_id}] 图片实时发送: id={result['placeholder_id']}, url={result['url'][:50]}...")
+                                # 检查是否是失败的结果
+                                if result.get('failed'):
+                                    # 发送 image_failed 事件
+                                    yield _format_sse(SSEEventType.IMAGE_FAILED, {
+                                        "placeholder_id": result['placeholder_id']
+                                    })
+                                    sent_image_ids.add(result['placeholder_id'])
+                                    logger.info(f"[REPORT-V3][SID:{session_id}] 图片搜索失败通知: id={result['placeholder_id']}")
+                                else:
+                                    # 发送 image_ready 事件
+                                    yield _format_sse(SSEEventType.IMAGE_READY, result)
+                                    sent_image_ids.add(result['placeholder_id'])
+                                    logger.info(f"[REPORT-V3][SID:{session_id}] 图片实时发送: id={result['placeholder_id']}, url={result['url'][:50]}...")
                         except Exception as e:
                             logger.warning(f"[REPORT-V3][SID:{session_id}] 图片搜索任务异常: {e}")
 
@@ -341,9 +361,19 @@ async def generate_report_v2(
                     try:
                         result = await task
                         if result and result['placeholder_id'] not in sent_image_ids:
-                            yield _format_sse(SSEEventType.IMAGE_READY, result)
-                            sent_image_ids.add(result['placeholder_id'])
-                            logger.info(f"[REPORT-V3][SID:{session_id}] 图片补发: id={result['placeholder_id']}, url={result['url'][:50]}...")
+                            # 检查是否是失败的结果
+                            if result.get('failed'):
+                                # 发送 image_failed 事件
+                                yield _format_sse(SSEEventType.IMAGE_FAILED, {
+                                    "placeholder_id": result['placeholder_id']
+                                })
+                                sent_image_ids.add(result['placeholder_id'])
+                                logger.info(f"[REPORT-V3][SID:{session_id}] 图片搜索失败通知（补发）: id={result['placeholder_id']}")
+                            else:
+                                # 发送 image_ready 事件
+                                yield _format_sse(SSEEventType.IMAGE_READY, result)
+                                sent_image_ids.add(result['placeholder_id'])
+                                logger.info(f"[REPORT-V3][SID:{session_id}] 图片补发: id={result['placeholder_id']}, url={result['url'][:50]}...")
                     except Exception as e:
                         logger.warning(f"[REPORT-V3][SID:{session_id}] 图片搜索任务异常: {e}")
 

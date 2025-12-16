@@ -801,6 +801,28 @@ export function AskAI({
               }
               break;
 
+            // V3 新增：图片搜索失败，移除占位符及其描述
+            case 'image_failed':
+              if (eventData.placeholder_id) {
+                const placeholderId = eventData.placeholder_id;
+
+                // 移除 iframe 中的占位图片及其描述
+                if (reportIframeHandle) {
+                  reportIframeHandle.removeImagePlaceholder(placeholderId);
+                }
+
+                // 同时从 receivedContent 中移除占位符及其描述（用于最终导出）
+                // 匹配：<img ... src="IMAGE_PLACEHOLDER_X" ...>\n<p class="img-caption">...</p>
+                const placeholderWithCaptionPattern = new RegExp(
+                  `<img[^>]*src=["']IMAGE_P[LA]*CE?H?O?L?DER_${placeholderId}["'][^>]*>\\s*(?:<p class=["']img-caption["']>[^<]*</p>)?`,
+                  'gi'
+                );
+                receivedContent = receivedContent.replace(placeholderWithCaptionPattern, '');
+
+                console.log(`[V3] 图片${placeholderId}搜索失败，已移除占位符`);
+              }
+              break;
+
             case 'done':
               // 生成完成，组装完整 HTML（用于导出和编辑）
               const finalTitle = extractedTitle || '报告';

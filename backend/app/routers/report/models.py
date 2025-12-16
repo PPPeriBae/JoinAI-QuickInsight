@@ -75,6 +75,7 @@ class SSEEventType:
 
     # 图片异步加载（流式输出后并行搜索）
     IMAGE_READY = "image_ready"         # 单张图片搜索完成，前端可替换
+    IMAGE_FAILED = "image_failed"       # 单张图片搜索失败，前端移除占位符
 
     # 完成/错误
     DONE = "done"                       # 全部完成
