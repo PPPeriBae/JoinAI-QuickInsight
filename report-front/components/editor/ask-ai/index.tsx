@@ -94,7 +94,7 @@ function replaceImagePlaceholdersWithLoading(html: string): string {
 // 组装完整 HTML 的辅助函数（用于导出和编辑）
 function assembleFullHtml(title: string, bodyContent: string): string {
   const baseUrl = getReportBaseUrl();
-  // 图片自适应脚本：检测被压缩的图片，包裹容器，添加点击放大功能
+  // 图片自适应脚本：检测被压缩的图片，包裹容器，添加点击放大功能 + 拉黑按钮
   const imageScript = `
 <script>
 (function() {
@@ -109,14 +109,19 @@ function assembleFullHtml(title: string, bodyContent: string): string {
       function checkAndWrap() {
         // 再次检查，避免在异步加载期间被重复处理
         if (img.parentElement && img.parentElement.classList.contains('image-container')) return;
+        if (img.parentElement && img.parentElement.classList.contains('image-wrapper-blacklist')) return;
         if (img.getAttribute('data-zoom-processed') === 'true') return;
 
-        // 判断图片是否被压缩（原始尺寸 > 显示尺寸）
-        var isCompressed = img.naturalWidth > img.clientWidth + 10 || img.naturalHeight > img.clientHeight + 10;
-        // 或者是长图（高度 > 500px 或 高宽比 > 1.5）
-        var isLongImage = img.naturalHeight > 500 || (img.naturalHeight / img.naturalWidth) > 1.5;
+        // 判断图片是否需要缩放（基于原始尺寸）
+        // 1. 宽度超过容器限制（720px）
+        var needsWidthScale = img.naturalWidth > 720;
+        // 2. 高度超过限制（400px）- 长图
+        var needsHeightScale = img.naturalHeight > 400;
+        // 3. 高宽比 > 1.5 的长图
+        var isLongImage = (img.naturalHeight / img.naturalWidth) > 1.5;
 
-        if (isCompressed || isLongImage) {
+        // 需要缩放的图片：显示放大图标
+        if (needsWidthScale || needsHeightScale || isLongImage) {
           // 标记为已处理
           img.setAttribute('data-zoom-processed', 'true');
 
@@ -127,12 +132,20 @@ function assembleFullHtml(title: string, bodyContent: string): string {
           container.appendChild(img);
 
           // 点击切换展开/收起
-          container.addEventListener('click', function() {
+          container.addEventListener('click', function(e) {
+            // 如果点击的是"拉黑"按钮，不触发展开
+            if (e.target.classList.contains('blacklist-btn')) return;
             this.classList.toggle('expanded');
           });
+
+          // V3.1 新增：添加"拉黑"按钮（开发测试阶段）
+          addBlacklistButton(container, img);
         } else {
-          // 即使不需要容器，也标记为已处理
+          // 小图片：不需要缩放，只需要居中和"拉黑"按钮
           img.setAttribute('data-zoom-processed', 'true');
+
+          // V3.1 新增：添加"拉黑"按钮（不显示放大图标）
+          addBlacklistButtonWithWrapper(img);
         }
       }
 
@@ -143,6 +156,78 @@ function assembleFullHtml(title: string, bodyContent: string): string {
         img.addEventListener('load', checkAndWrap);
       }
     });
+  }
+
+  // V3.1 新增：为图片添加"拉黑"按钮（在已有容器中）
+  function addBlacklistButton(container, img) {
+    // 检查是否已添加按钮
+    if (container.querySelector('.blacklist-btn')) return;
+
+    var blacklistBtn = document.createElement('button');
+    blacklistBtn.className = 'blacklist-btn';
+    blacklistBtn.textContent = '慎点！仅用于添加防盗链黑名单';
+    blacklistBtn.setAttribute('data-image-url', img.src);
+    blacklistBtn.setAttribute('title', '将此图片域名加入防盗链黑名单');
+
+    // 阻止按钮点击事件冒泡到容器（避免触发图片放大）
+    blacklistBtn.addEventListener('click', function(e) {
+      e.stopPropagation();
+      var imageUrl = this.getAttribute('data-image-url');
+      if (imageUrl) {
+        // 发送消息到父窗口
+        window.parent.postMessage({
+          type: 'blacklist_image',
+          url: imageUrl
+        }, '*');
+
+        // 按钮反馈
+        this.textContent = '已添加到黑名单';
+        this.style.background = 'rgba(107, 114, 128, 0.9)';
+        this.disabled = true;
+      }
+    });
+
+    container.appendChild(blacklistBtn);
+  }
+
+  // V3.1 新增：为图片添加"拉黑"按钮（创建新容器）
+  function addBlacklistButtonWithWrapper(img) {
+    // 检查是否已被包裹
+    if (img.parentElement && img.parentElement.classList.contains('image-wrapper-blacklist')) return;
+
+    var wrapper = document.createElement('div');
+    wrapper.className = 'image-wrapper-blacklist';
+    wrapper.style.position = 'relative';
+    wrapper.style.display = 'block';  // ✅ 改为block，使margin: auto生效
+    wrapper.style.maxWidth = 'min(720px, 100%)';  // ✅ 与.image-container一致
+    wrapper.style.margin = '28px auto';  // ✅ 居中
+    wrapper.style.borderRadius = '10px';  // ✅ 圆角
+
+    img.parentNode.insertBefore(wrapper, img);
+    wrapper.appendChild(img);
+
+    var blacklistBtn = document.createElement('button');
+    blacklistBtn.className = 'blacklist-btn';
+    blacklistBtn.textContent = '慎点！仅用于添加防盗链黑名单';
+    blacklistBtn.setAttribute('data-image-url', img.src);
+    blacklistBtn.setAttribute('title', '将此图片域名加入防盗链黑名单');
+
+    blacklistBtn.addEventListener('click', function(e) {
+      e.stopPropagation();
+      var imageUrl = this.getAttribute('data-image-url');
+      if (imageUrl) {
+        window.parent.postMessage({
+          type: 'blacklist_image',
+          url: imageUrl
+        }, '*');
+
+        this.textContent = '已添加到黑名单';
+        this.style.background = 'rgba(107, 114, 128, 0.9)';
+        this.disabled = true;
+      }
+    });
+
+    wrapper.appendChild(blacklistBtn);
   }
 
   // DOM 加载完成后初始化
@@ -180,6 +265,41 @@ function assembleFullHtml(title: string, bodyContent: string): string {
   <base href="${baseUrl}">
   <link rel="stylesheet" href="libs/css/report-components.css">
   <script src="libs/js/lucide.min.js"></script>
+  <style>
+    /* V3.1 新增："拉黑"按钮样式（放在右下角） */
+    .blacklist-btn {
+      position: absolute;
+      bottom: 8px;
+      right: 8px;
+      padding: 6px 12px;
+      background: rgba(220, 38, 38, 0.9);
+      color: white;
+      border: none;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      opacity: 0;
+      transition: opacity 0.2s ease, background 0.2s ease;
+      z-index: 10;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+      white-space: nowrap;
+      max-width: calc(100% - 16px);
+    }
+
+    .image-container:hover .blacklist-btn,
+    .image-wrapper-blacklist:hover .blacklist-btn {
+      opacity: 1;
+    }
+
+    .blacklist-btn:hover {
+      background: rgba(185, 28, 28, 1);
+    }
+
+    .blacklist-btn:active {
+      transform: scale(0.95);
+    }
+  </style>
 </head>
 <body>
 ${bodyContent}
@@ -344,6 +464,52 @@ export function AskAI({
     setIsDownloading(false);
   }, [setUploadedReportFile, setReportSessionId, setIsDownloading]);
   useImperativeHandle(resetRef, () => resetAll, [resetAll]);
+
+  // V3.1 新增：监听 iframe 发送的"拉黑"消息
+  useEffect(() => {
+    const handleMessage = async (event: MessageEvent) => {
+      // 检查消息类型
+      if (event.data && event.data.type === 'blacklist_image') {
+        const imageUrl = event.data.url;
+        console.log('[AskAI] 收到拉黑图片请求:', imageUrl);
+
+        try {
+          // 调用后端 API
+          const response = await fetch(`${API_BASE_URL}/api/report-image`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              url: imageUrl,
+              reason: 'manual'
+            }),
+          });
+
+          if (response.ok) {
+            const result = await response.json();
+            toast.success(`已将域名 ${result.domain} 加入黑名单`);
+            console.log('[AskAI] 拉黑成功:', result);
+          } else {
+            const error = await parseHttpError(response);
+            toast.error(`拉黑失败: ${error}`);
+            console.error('[AskAI] 拉黑失败:', error);
+          }
+        } catch (error) {
+          console.error('[AskAI] 拉黑请求异常:', error);
+          toast.error('拉黑请求失败，请稍后重试');
+        }
+      }
+    };
+
+    // 添加消息监听器
+    window.addEventListener('message', handleMessage);
+
+    // 清理监听器
+    return () => {
+      window.removeEventListener('message', handleMessage);
+    };
+  }, []);
 
   const selectedModel = useMemo(() => {
     const availableModels = MODELS.filter((m): m is Model & { value: string } => m.value !== undefined);

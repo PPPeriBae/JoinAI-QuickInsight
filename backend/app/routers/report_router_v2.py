@@ -36,11 +36,17 @@ from app.services.bocha_search import (
 )
 from app.services.bocha_image_search import BochaImageSearcher
 from app.services.stats_service import StatsService
+from app.services.blacklist_manager import BlacklistManager
+from app.services.anti_hotlink_detector import AntiHotlinkDetector
 from app.utils.logger import log_llm_request, log_llm_response
 from app.config import settings
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
+
+# 全局黑名单管理器和防盗链检测器（在应用启动时初始化）
+blacklist_manager: Optional[BlacklistManager] = None
+anti_hotlink_detector: Optional[AntiHotlinkDetector] = None
 
 # 支持的文件格式
 SUPPORTED_EXTENSIONS = ['.pdf', '.docx', '.txt', '.md', '.markdown']
@@ -1001,13 +1007,14 @@ def _is_url_blacklisted(url: str) -> bool:
     """检查 URL 是否包含黑名单关键词或黑名单域名"""
     url_lower = url.lower()
 
-    # 检查域名黑名单
-    for domain in IMAGE_DOMAIN_BLACKLIST:
-        if domain in url_lower:
-            logger.debug(f"[IMAGE-FILTER] URL 包含黑名单域名 '{domain}': {url[:60]}...")
-            return True
+    # 检查域名黑名单（从 MongoDB 加载）
+    global blacklist_manager
+    if blacklist_manager and blacklist_manager.is_blacklisted(url):
+        domain = blacklist_manager.extract_domain(url)
+        logger.debug(f"[IMAGE-FILTER] URL 包含黑名单域名 '{domain}': {url[:60]}...")
+        return True
 
-    # 检查关键词黑名单
+    # 检查关键词黑名单（保持硬编码，用于过滤二维码、图标等）
     for keyword in IMAGE_URL_BLACKLIST_KEYWORDS:
         if keyword in url_lower:
             logger.debug(f"[IMAGE-FILTER] URL 包含黑名单关键词 '{keyword}': {url[:60]}...")
@@ -1386,11 +1393,20 @@ async def _search_with_multiple_words(
         # 1.6 返回最高分的图片（包含 hostPage 信息）
         best_candidate = valid_candidates[0]
         display_title = best_candidate["source_word"]
-        logger.info(f"[IMAGE-SEARCH] 选中图片(分数:{best_candidate['score']:+d}, 来源:{display_title}): {best_candidate['url'][:60]}...")
+        selected_url = best_candidate["url"]
+        logger.info(f"[IMAGE-SEARCH] 选中图片(分数:{best_candidate['score']:+d}, 来源:{display_title}): {selected_url[:60]}...")
+
+        # 1.7 异步检测防盗链（不阻塞主流程）
+        global blacklist_manager, anti_hotlink_detector
+        if blacklist_manager and anti_hotlink_detector:
+            asyncio.create_task(
+                anti_hotlink_detector.detect_and_blacklist(selected_url, blacklist_manager)
+            )
+            logger.debug(f"[IMAGE-SEARCH] 已启动异步防盗链检测任务: {selected_url[:60]}...")
 
         return {
             "title": display_title,
-            "url": best_candidate["url"],
+            "url": selected_url,
             "hostpage_name": best_candidate.get("hostpage_name", ""),
             "hostpage_summary": best_candidate.get("hostpage_summary", "")
         }

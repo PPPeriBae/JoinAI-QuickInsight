@@ -109,6 +109,73 @@ export const Preview = ({
   <base href="${finalBaseUrl}">
   <link rel="stylesheet" href="libs/css/report-components.css">
   <script src="libs/js/lucide.min.js"><\/script>
+  <style>
+    /* 图片容器样式（用于"拉黑"按钮） */
+    .image-wrapper {
+      position: relative;
+      display: inline-block;
+      max-width: 100%;
+    }
+
+    .image-wrapper img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+    }
+
+    /* "拉黑"按钮样式（放在右下角） */
+    .blacklist-btn {
+      position: absolute;
+      bottom: 8px;
+      right: 8px;
+      padding: 6px 12px;
+      background: rgba(220, 38, 38, 0.9);
+      color: white;
+      border: none;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      opacity: 0;
+      transition: opacity 0.2s ease, background 0.2s ease;
+      z-index: 10;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+      white-space: nowrap;
+      max-width: calc(100% - 16px);
+    }
+
+    .image-wrapper:hover .blacklist-btn {
+      opacity: 1;
+    }
+
+    .blacklist-btn:hover {
+      background: rgba(185, 28, 28, 1);
+    }
+
+    .blacklist-btn:active {
+      transform: scale(0.95);
+    }
+  </style>
+  <script>
+    // 监听"拉黑"按钮点击事件
+    document.addEventListener('click', function(e) {
+      if (e.target && e.target.classList.contains('blacklist-btn')) {
+        const imageUrl = e.target.getAttribute('data-image-url');
+        if (imageUrl) {
+          // 发送消息到父窗口
+          window.parent.postMessage({
+            type: 'blacklist_image',
+            url: imageUrl
+          }, '*');
+
+          // 按钮反馈
+          e.target.textContent = '已添加到黑名单';
+          e.target.style.background = 'rgba(107, 114, 128, 0.9)';
+          e.target.disabled = true;
+        }
+      }
+    });
+  <\/script>
 </head>
 <body>
   <div id="report-content-container"></div>
@@ -207,9 +274,10 @@ export const Preview = ({
 
     const doc = iframeRef.current.contentDocument;
     let replaced = false;
+    let targetImg: HTMLImageElement | null = null;
 
     // 方式1: 优先通过 data-placeholder-id 查找（V3新增的loading占位图）
-    const imgByDataId = doc.querySelector(`img[data-placeholder-id="${placeholderId}"]`);
+    const imgByDataId = doc.querySelector(`img[data-placeholder-id="${placeholderId}"]`) as HTMLImageElement;
     if (imgByDataId) {
       imgByDataId.setAttribute('src', realUrl);
       if (alt) {
@@ -225,6 +293,7 @@ export const Preview = ({
       // 移除 data-placeholder-id 属性（已替换完成）
       imgByDataId.removeAttribute('data-placeholder-id');
       imgByDataId.classList.remove('img-loading', 'img-placeholder');
+      targetImg = imgByDataId;
       replaced = true;
       console.log(`[Report-Iframe] 图片${placeholderId}已替换(data-id): ${realUrl.substring(0, 50)}...`);
     }
@@ -249,10 +318,35 @@ export const Preview = ({
             }
           }
           img.classList.remove('img-loading', 'img-placeholder');
+          targetImg = img as HTMLImageElement;
           replaced = true;
           console.log(`[Report-Iframe] 图片${placeholderId}已替换(src): ${realUrl.substring(0, 50)}...`);
         }
       });
+    }
+
+    // V3.1 新增：为图片添加"拉黑"按钮（开发测试阶段）
+    if (replaced && targetImg) {
+      // 检查图片是否已经被包裹（避免重复包裹）
+      if (!targetImg.parentElement?.classList.contains('image-wrapper')) {
+        // 创建包裹容器
+        const wrapper = doc.createElement('div');
+        wrapper.className = 'image-wrapper';
+
+        // 创建"拉黑"按钮
+        const blacklistBtn = doc.createElement('button');
+        blacklistBtn.className = 'blacklist-btn';
+        blacklistBtn.textContent = '慎点！仅用于添加防盗链黑名单';
+        blacklistBtn.setAttribute('data-image-url', realUrl);
+        blacklistBtn.setAttribute('title', '将此图片域名加入防盗链黑名单');
+
+        // 将图片包裹在容器中
+        targetImg.parentNode?.insertBefore(wrapper, targetImg);
+        wrapper.appendChild(targetImg);
+        wrapper.appendChild(blacklistBtn);
+
+        console.log(`[Report-Iframe] 图片${placeholderId}已添加"拉黑"按钮`);
+      }
     }
 
     if (!replaced) {

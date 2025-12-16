@@ -6,6 +6,130 @@
 
 ---
 
+## [Unreleased] - 2025-12-16
+
+### 🚀 **重大功能**
+
+#### **Report 助手 - 黑名单热更新 + 自动检测防盗链（Phase 1 & 2）**
+
+**功能背景**：
+- 当前黑名单是硬编码在代码中的，每次修改需要重启后端
+- 防盗链问题是被动发现的（用户反馈后才添加）
+- 需要一个自动检测防盗链并动态更新黑名单的机制
+
+**Phase 1 实现内容**：
+
+1. **黑名单管理器（BlacklistManager）**
+   - 从 MongoDB 加载黑名单到内存（O(1) 查询）
+   - 支持添加/删除黑名单
+   - 支持热更新（不重启后端）
+   - 定期刷新（每 5 分钟）
+
+2. **防盗链检测器（AntiHotlinkDetector）**
+   - 检测单个 URL 是否有防盗链
+   - 支持 3 种检测方法：
+     - Referer 对比法 + 403 错误（置信度 0.9）
+     - 302 重定向到防盗链提示图（置信度 0.8）
+     - 响应头包含防盗链标识（置信度 0.7）
+   - 记录检测日志到 MongoDB
+
+3. **黑名单管理 API**
+   - `GET /api/blacklist` - 获取黑名单列表
+   - `POST /api/blacklist` - 添加黑名单
+   - `DELETE /api/blacklist/{domain}` - 删除黑名单
+   - `POST /api/blacklist/refresh` - 手动刷新黑名单
+   - `POST /api/report-image` - 用户手动上报图片
+
+4. **数据迁移**
+   - 将现有 25 个黑名单域名迁移到 MongoDB
+   - 创建索引（domain, status, type）
+
+**修改文件**：
+- 新增: `backend/app/services/blacklist_manager.py`
+- 新增: `backend/app/services/anti_hotlink_detector.py`
+- 新增: `backend/app/routers/blacklist_router.py`
+- 新增: `backend/scripts/migrate_blacklist.py`
+- 修改: `backend/app/main.py` - 初始化黑名单管理器
+- 修改: `backend/app/routers/report_router_v2.py` - 使用 BlacklistManager
+
+**数据库集合**：
+- `image_blacklist` - 黑名单集合
+- `detection_logs` - 检测日志集合
+
+**效果**：
+- ✅ 黑名单支持热更新（不重启后端）
+- ✅ 提供 API 接口管理黑名单
+- ✅ 为后续自动检测打下基础
+
+**Phase 2 实现内容**：
+
+5. **自动检测防盗链**
+   - 在图片选中后异步检测防盗链
+   - 置信度 ≥ 0.7 自动加入黑名单
+   - 不阻塞主流程（用户无感知）
+   - 下次搜索时自动过滤
+
+6. **异步检测任务**
+   - 使用 `asyncio.create_task()` 启动异步任务
+   - 检测完成后自动加入黑名单
+   - 记录检测日志到 MongoDB
+
+**修改文件**：
+- 修改: `backend/app/services/anti_hotlink_detector.py` - 添加 `detect_and_blacklist()` 方法
+- 修改: `backend/app/routers/report_router_v2.py` - 在图片选中后启动异步检测
+
+**效果**：
+- ✅ 自动检测防盗链（置信度 ≥ 0.7）
+- ✅ 自动加入黑名单（status=active）
+- ✅ 不阻塞主流程（异步执行）
+- ✅ 下次搜索时自动过滤
+
+**Phase 3 实现内容**：
+
+7. **前端"拉黑"按钮**
+   - 在每张图片旁边添加"拉黑"按钮（hover 显示）
+   - 用户点击后自动上报到后端
+   - 后端自动检测并加入黑名单
+   - 立即刷新黑名单缓存
+
+8. **iframe 内部实现（文件上传路径）**
+   - 在 `initializeReportIframe` 中注入样式和脚本
+   - 修改 `replaceImagePlaceholder`，将图片包裹在容器中
+   - 添加"拉黑"按钮，默认隐藏，hover 显示
+   - 按钮点击后通过 `postMessage` 发送消息到父窗口
+
+9. **assembleFullHtml 实现（用户 query 搜索路径）**
+   - 在 `assembleFullHtml` 的 `imageScript` 中添加"拉黑"按钮逻辑
+   - 为所有图片添加"拉黑"按钮（无论是否需要放大功能）
+   - 在 `image-container` 中添加按钮（有放大功能的图片）
+   - 在 `image-wrapper-blacklist` 中添加按钮（无放大功能的图片）
+   - 按钮点击后通过 `postMessage` 发送消息到父窗口
+
+10. **父窗口监听**
+   - 在 `ask-ai/index.tsx` 中添加 `postMessage` 监听器
+   - 接收 iframe 发送的"拉黑"消息
+   - 调用后端 `/api/report-image` API
+   - 显示成功/失败提示
+
+**修改文件**：
+- 修改: `report-front/components/editor/preview/index.tsx` - 注入样式和脚本，修改 `replaceImagePlaceholder`（文件上传路径）
+- 修改: `report-front/components/editor/ask-ai/index.tsx` - 修改 `assembleFullHtml`，添加 `postMessage` 监听器（用户 query 搜索路径）
+
+**效果**：
+- ✅ 每张图片旁边有"拉黑"按钮（hover 显示）
+- ✅ 用户点击后自动上报
+- ✅ 后端自动检测并加入黑名单
+- ✅ 立即生效，下次搜索时过滤
+- ✅ 支持两种路径：文件上传路径 + 用户 query 搜索路径
+- ✅ "拉黑"按钮位于右下角，不遮挡右上角的放大图标
+- ✅ 按钮文字："慎点！仅用于添加防盗链黑名单"（点击后变为"已添加到黑名单"）
+- ✅ 修复小图片不居中的问题（`.image-wrapper-blacklist` 改为 `display: block`）
+- ✅ 优化判断逻辑：基于原始尺寸判断是否需要缩放（宽度 > 720px 或 高度 > 400px）
+- ✅ 小图片（不需要缩放）：只显示"拉黑"按钮，不显示放大图标
+- ✅ 大图片（需要缩放）：显示"拉黑"按钮 + 放大图标，可点击展开查看原图
+
+---
+
 ## [Unreleased] - 2025-12-15
 
 ### 🚀 **重大优化**
