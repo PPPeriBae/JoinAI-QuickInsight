@@ -59,8 +59,20 @@ class AntiHotlinkDetector:
                 }
                 await self._log_detection(url, result)
                 return result
-            
-            # 4. 检测方法 2：302 重定向到防盗链提示图
+
+            # 4. 检测方法 2：双403检测（严格的防盗链机制）
+            if resp_no_referer.status_code == 403 and resp_with_referer.status_code == 403:
+                result = {
+                    "is_anti_hotlink": True,
+                    "detection_method": "double_403",
+                    "reason": "403 Forbidden for both requests (strict anti-hotlink)",
+                    "status_code": 403,
+                    "error_info": "Both no-referer and with-referer requests return 403"
+                }
+                await self._log_detection(url, result)
+                return result
+
+            # 5. 检测方法 3：302 重定向到防盗链提示图
             if resp_with_referer.status_code == 302:
                 location = resp_with_referer.headers.get("location", "")
                 if "e_link" in location or "防盗链" in location or "error" in location:
@@ -73,8 +85,8 @@ class AntiHotlinkDetector:
                     }
                     await self._log_detection(url, result)
                     return result
-            
-            # 5. 检测方法 3：响应头包含防盗链标识
+
+            # 6. 检测方法 4：响应头包含防盗链标识
             if resp_with_referer.status_code == 403:
                 error_info = resp_with_referer.headers.get("x-error-info", "")
                 if "Referer" in error_info or "防盗链" in error_info:
@@ -145,23 +157,24 @@ class AntiHotlinkDetector:
             result: 检测结果
 
         Returns:
-            float: 置信度（0.0 - 1.0）
+            float: 置信度（1.0 或 0.0）
+                  1.0 = 确认是防盗链，加入黑名单
+                  0.0 = 不是防盗链，不加入黑名单
         """
-        detection_method = result["detection_method"]
-        error_info = result.get("error_info", "")
+        if not result["is_anti_hotlink"]:
+            return 0.0
 
-        if detection_method == "referer_403":
-            return 0.9  # 最可靠
-        elif detection_method == "redirect_302":
-            return 0.8  # 高可靠
-        elif detection_method == "header_check" and ("Referer" in error_info or "防盗链" in error_info):
-            return 0.7  # 中等可靠
+        detection_method = result["detection_method"]
+
+        # 所有检测到的防盗链都加入黑名单
+        if detection_method in ["referer_403", "double_403", "redirect_302", "header_check"]:
+            return 1.0  # 确认是防盗链
         else:
-            return 0.5  # 不加入黑名单
+            return 0.0  # 未知方法，不加入黑名单
 
     async def detect_and_blacklist(self, url: str, blacklist_manager) -> bool:
         """
-        检测防盗链并自动加入黑名单（置信度 ≥ 0.7）
+        检测防盗链并自动加入黑名单（置信度 = 1.0）
 
         Args:
             url: 图片 URL
@@ -190,8 +203,8 @@ class AntiHotlinkDetector:
             # 计算置信度
             confidence = self.calculate_confidence(result)
 
-            # 置信度 ≥ 0.7 自动加入黑名单
-            if result["is_anti_hotlink"] and confidence >= 0.7:
+            # 置信度 = 1.0 自动加入黑名单
+            if result["is_anti_hotlink"] and confidence == 1.0:
                 await blacklist_manager.add_blacklist(
                     domain=domain,
                     type="anti_hotlink",

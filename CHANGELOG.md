@@ -65,7 +65,7 @@
 
 5. **自动检测防盗链**
    - 在图片选中后异步检测防盗链
-   - 置信度 ≥ 0.7 自动加入黑名单
+   - 置信度 = 1.0 自动加入黑名单，置信度 = 0.0 不加入
    - 不阻塞主流程（用户无感知）
    - 下次搜索时自动过滤
 
@@ -74,15 +74,32 @@
    - 检测完成后自动加入黑名单
    - 记录检测日志到 MongoDB
 
+7. **四种检测方法**
+   - `referer_403`：不带 Referer 返回 200，带 Referer 返回 403（置信度 1.0）
+   - `double_403`：不带 Referer 和带 Referer 都返回 403（置信度 1.0）- **新增**
+   - `redirect_302`：302 重定向到防盗链提示图（置信度 1.0）
+   - `header_check`：响应头包含防盗链标识（置信度 1.0）
+
+8. **黑名单自动初始化**（2025-12-16）
+   - 在 `BlacklistManager` 中添加默认黑名单数据（25 个域名）
+   - 后端启动时自动检查数据库是否为空
+   - 如果为空，自动导入默认黑名单
+   - 确保新用户拉取代码后开箱即用
+   - 数据持久化到 MongoDB，重启不丢失
+
 **修改文件**：
-- 修改: `backend/app/services/anti_hotlink_detector.py` - 添加 `detect_and_blacklist()` 方法
+- 修改: `backend/app/services/anti_hotlink_detector.py` - 添加 `detect_and_blacklist()` 方法和 `double_403` 检测
+- 修改: `backend/app/services/blacklist_manager.py` - 添加默认黑名单和自动初始化逻辑
 - 修改: `backend/app/routers/report_router_v2.py` - 在图片选中后启动异步检测
 
 **效果**：
-- ✅ 自动检测防盗链（置信度 ≥ 0.7）
+- ✅ 自动检测防盗链（置信度 = 1.0）
 - ✅ 自动加入黑名单（status=active）
 - ✅ 不阻塞主流程（异步执行）
 - ✅ 下次搜索时自动过滤
+- ✅ 支持严格防盗链检测（双403）
+- ✅ 黑名单数据持久化（MongoDB）
+- ✅ 新用户开箱即用（自动初始化）
 
 **Phase 3 实现内容**：
 
