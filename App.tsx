@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Message, Role } from './types';
-import { streamGeminiResponse } from './services/geminiService';
+
 import { searchWeb } from './services/bochaService';
 import { generateReport, ReportEvent } from './services/reportService';
 import { ModelMessage } from './components/Chat/ModelMessage';
@@ -306,54 +306,8 @@ const App: React.FC = () => {
   };
 
   const handleRegenerate = async (messageId: string) => {
-    if (isLoading) return;
-    const messageIndex = messages.findIndex(m => m.id === messageId);
-    if (messageIndex === -1) return;
-
-    const history = [...historyMessages, ...messages.slice(0, messageIndex)];
-    const originalModelMsg = messages[messageIndex];
-    const existingSearchResults = originalModelMsg.meta?.searchResults || [];
-
-    if (history.length === 0) return;
-
-    setMessages(prev => prev.map(msg =>
-      msg.id === messageId
-        ? { ...msg, content: '', isStreaming: true }
-        : msg
-    ));
-    setIsLoading(true);
-
-    try {
-      let accumulatedText = "";
-      await streamGeminiResponse(history, (chunk) => {
-        accumulatedText += chunk;
-        setMessages(prev =>
-          prev.map(msg =>
-            msg.id === messageId
-              ? { ...msg, content: accumulatedText }
-              : msg
-          )
-        );
-      }, existingSearchResults);
-
-      setMessages(prev =>
-        prev.map(msg =>
-          msg.id === messageId
-            ? { ...msg, isStreaming: false }
-            : msg
-        )
-      );
-    } catch (error) {
-      setMessages(prev =>
-        prev.map(msg =>
-          msg.id === messageId
-            ? { ...msg, content: "Error regenerating response.", isStreaming: false }
-            : msg
-        )
-      );
-    } finally {
-      setIsLoading(false);
-    }
+    // TODO: Implement regenerate using the new backend service
+    console.log("Regenerate feature pending implementation for new backend");
   };
 
   if (isLoadingAuth) {
