@@ -1,5 +1,0 @@
-event: search_start
-data: {"message": "正在搜索相关资料...", "type": "search", "query": "人工智能的基本概念"}
-
-event: error
-data: {"message": "搜索失败: TLS/SSL connection has been closed (EOF) (_ssl.c:992)", "stage": "search"}
