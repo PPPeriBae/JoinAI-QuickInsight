@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { SendHorizontal, Mic, Plus, Globe, X, Camera, FileText, FileSpreadsheet, File as FileIcon, FileCode, Square, ArrowDown, Sparkles } from '../UI/Icons';
-import { Folder, Image as LucideImage, FileDigit, FileType } from 'lucide-react';
+import { Folder, Image as LucideImage, FileDigit, FileType, Brain } from 'lucide-react';
 import { bridgeService } from '../../services/bridgeService';
 import { PermissionDialog } from '../UI/PermissionDialog';
 
@@ -22,9 +22,17 @@ interface SelectedFile {
   preview?: string;
 }
 
+const MODELS = [
+  { id: 'qwen-max', name: '通义千问 Max' },
+  { id: 'deepseek-v3', name: 'DeepSeek V3' },
+  { id: 'gpt-4o', name: 'GPT-4o' }
+];
+
 export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopGeneration, onNewTopic, onScrollToBottom, showScrollButton }) => {
   const [input, setInput] = useState('');
   const [isSearchEnabled, setIsSearchEnabled] = useState(false);
+  const [selectedModel, setSelectedModel] = useState(MODELS[0].id);
+  const [showModelSelector, setShowModelSelector] = useState(false);
   const [selectedFiles, setSelectedFiles] = useState<SelectedFile[]>([]);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [permissionDialog, setPermissionDialog] = useState<{ isOpen: boolean; type: 'camera' | 'album' | 'microphone' | null }>({ isOpen: false, type: null });
@@ -35,6 +43,21 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
   const docInputRef = useRef<HTMLInputElement>(null);   // For "File"
   const cameraInputRef = useRef<HTMLInputElement>(null); // For "Camera"
   const isComposing = useRef(false);
+  const modelSelectorRef = useRef<HTMLDivElement>(null);
+
+  // Close model selector when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (modelSelectorRef.current && !modelSelectorRef.current.contains(event.target as Node)) {
+        setShowModelSelector(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, []);
 
   // Initialize speech recognition floating window
   useEffect(() => {
@@ -303,7 +326,7 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
 
         {/* Main Input Container */}
         <div className={`
-          bg-white dark:bg-slate-900 rounded-xl shadow-sm border transition-all duration-300 flex items-center gap-1.5 overflow-hidden
+          bg-white dark:bg-slate-900 rounded-xl shadow-sm border transition-all duration-300 flex items-center gap-1.5
           ${isSearchEnabled ? 'border-blue-300 dark:border-blue-800 ring-2 ring-blue-100 dark:ring-blue-900/30' : 'border-gray-200 dark:border-slate-800'}
         `}
           style={{ minHeight: '58px' }}
@@ -335,6 +358,41 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
               capture="environment"
             />
 
+            {/* Model Selector */}
+            <div className="relative" ref={modelSelectorRef}>
+              <button
+                onClick={() => setShowModelSelector(!showModelSelector)}
+                className={`p-2.5 rounded-full transition-all duration-300 flex-shrink-0 active:scale-95 ${showModelSelector ? 'text-[#4A90E5] bg-blue-50 dark:bg-blue-900/20' : 'text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800'}`}
+                title="Select Model"
+              >
+                <Brain size={20} />
+              </button>
+
+              {/* Model Popup Menu */}
+              {showModelSelector && (
+                <div className="absolute bottom-full left-0 mb-2 w-48 bg-white dark:bg-slate-800 rounded-xl shadow-xl border border-gray-100 dark:border-slate-700 py-1 z-30 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+                  <div className="px-3 py-2 text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
+                    选择模型
+                  </div>
+                  {MODELS.map(model => (
+                    <button
+                      key={model.id}
+                      onClick={() => {
+                        setSelectedModel(model.id);
+                        setShowModelSelector(false);
+                      }}
+                      className={`w-full text-left px-4 py-2.5 text-sm flex items-center justify-between hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors
+                             ${selectedModel === model.id ? 'text-[#4A90E5] font-medium bg-blue-50/50 dark:bg-blue-900/10' : 'text-gray-700 dark:text-gray-200'}
+                          `}
+                    >
+                      {model.name}
+                      {selectedModel === model.id && <div className="w-1.5 h-1.5 rounded-full bg-[#4A90E5]" />}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
             <button
               onClick={() => setIsSearchEnabled(!isSearchEnabled)}
               className={`p-2.5 rounded-full transition-all duration-300 flex-shrink-0 active:scale-95 ${isSearchEnabled ? 'text-blue-500 bg-blue-50 dark:text-blue-400 dark:bg-blue-900/20' : 'text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800'}`}
@@ -342,6 +400,8 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
             >
               <Globe size={20} />
             </button>
+
+
 
             <button
               onClick={() => setIsMenuOpen(!isMenuOpen)}

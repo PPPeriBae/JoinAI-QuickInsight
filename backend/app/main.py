@@ -44,11 +44,30 @@ async def lifespan(app: FastAPI):
     from app.services.bocha_search import get_bocha_search_service
     get_bocha_search_service()  # 初始化单例实例
 
-    # 初始化搜索总结服务
-    from app.services.search_and_summarize import get_search_summarize_service
-    get_search_summarize_service()  # 初始化单例实例
-    
-    
+    # 初始化黑名单管理器
+    from app.services.blacklist_manager import BlacklistManager
+    from app.services.anti_hotlink_detector import AntiHotlinkDetector
+    from app.routers import blacklist_router
+    from app.routers import report_router_v2
+
+    # 创建黑名单管理器实例
+    manager = BlacklistManager(db.database)
+    await manager.load_blacklist()
+
+    # 创建防盗链检测器实例
+    detector = AntiHotlinkDetector(db.database)
+
+    # 注入到 blacklist_router
+    blacklist_router.blacklist_manager = manager
+    blacklist_router.anti_hotlink_detector = detector
+
+    # 注入到 report_router_v2
+    report_router_v2.blacklist_manager = manager
+    report_router_v2.anti_hotlink_detector = detector
+
+    logging.info("[STARTUP] 黑名单管理器初始化完成")
+    logging.info("[STARTUP] 防盗链检测器初始化完成")
+
     yield
     # 关闭时执行
     await stop_scheduler()
@@ -96,7 +115,7 @@ async def health_check():
 
 
 # 导入路由
-from app.routers import projects, ai, admin, stats, ppt, logs
+from app.routers import projects, ai, admin, stats, ppt, logs, blacklist_router
 from app.routers.report_router_v2 import router as report_v2_router
 
 # 注册路由
@@ -107,6 +126,7 @@ app.include_router(stats.router, prefix="/agentV2/general-agent/vibe-coding/back
 app.include_router(ppt.router, prefix="/agentV2/general-agent/vibe-coding/backend/api/ppt", tags=["PPT生成"])
 app.include_router(report_v2_router, prefix="/agentV2/general-agent/vibe-coding/backend/api/report", tags=["报告生成"])
 app.include_router(logs.router, prefix="/agentV2/general-agent/vibe-coding/backend/api/logs", tags=["日志"])
+app.include_router(blacklist_router.router, prefix="/agentV2/general-agent/vibe-coding/backend/api", tags=["黑名单管理"])
 
 # 确保output目录存在
 os.makedirs("/app/output", exist_ok=True)

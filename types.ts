@@ -24,6 +24,7 @@ export interface Step {
   status: 'pending' | 'loading' | 'done' | 'error';
   description?: string;
   timestamp?: number;
+  duration?: number;
   sources?: StepSource[];
 }
 

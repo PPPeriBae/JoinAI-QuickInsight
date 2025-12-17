@@ -12,6 +12,7 @@ export interface Step {
     status: 'pending' | 'loading' | 'done' | 'error';
     description?: string;
     timestamp?: number; // Unix timestamp in ms
+    duration?: number; // Duration in seconds
     sources?: StepSource[];
 }
 
@@ -24,39 +25,17 @@ export const StepsIndicator: React.FC<StepsIndicatorProps> = ({ steps, defaultOp
     const [isOpen, setIsOpen] = useState(defaultOpen);
     const [showSourcesModal, setShowSourcesModal] = useState(false);
     const [selectedSources, setSelectedSources] = useState<StepSource[]>([]);
-    const [elapsedTimes, setElapsedTimes] = useState<Record<number, number>>({});
+    const [currentTime, setCurrentTime] = useState(Date.now());
 
-    // Track elapsed time for loading steps
+    // Update current time every second to drive the relative timers
     useEffect(() => {
         const interval = setInterval(() => {
-            setElapsedTimes(prev => {
-                const newTimes = { ...prev };
-                steps.forEach((step, index) => {
-                    if (step.status === 'loading') {
-                        newTimes[index] = (newTimes[index] || 0) + 1;
-                    }
-                });
-                return newTimes;
-            });
+            setCurrentTime(Date.now());
         }, 1000);
-
         return () => clearInterval(interval);
-    }, [steps]);
+    }, []);
 
-    // Reset timer when step completes
-    useEffect(() => {
-        steps.forEach((step, index) => {
-            if (step.status === 'done' || step.status === 'error') {
-                // Keep the final time, don't reset
-            } else if (step.status === 'pending') {
-                setElapsedTimes(prev => {
-                    const newTimes = { ...prev };
-                    delete newTimes[index];
-                    return newTimes;
-                });
-            }
-        });
-    }, [steps]);
+    // No local elapsedTimes state needed anymore, we derive it from step.timestamp
 
     const getStepIcon = (status: Step['status']) => {
         switch (status) {
@@ -117,7 +96,7 @@ export const StepsIndicator: React.FC<StepsIndicatorProps> = ({ steps, defaultOp
 
     return (
         <>
-            <div className="mb-4 bg-gray-50 dark:bg-slate-800/50 rounded-xl border border-gray-200 dark:border-slate-700 overflow-hidden">
+            <div className="mb-4 bg-[#f8fafc] dark:bg-slate-800/50 rounded-xl border border-gray-200 dark:border-slate-700 overflow-hidden">
                 {/* Header */}
                 <button
                     onClick={() => setIsOpen(!isOpen)}
@@ -179,10 +158,20 @@ export const StepsIndicator: React.FC<StepsIndicatorProps> = ({ steps, defaultOp
                                                 {step.title}
                                             </div>
                                             {/* Real-time Timer */}
-                                            {(step.status === 'loading' || step.status === 'done') && elapsedTimes[index] !== undefined && (
+                                            {/* Show if loading (live calc) or done (fixed duration) */}
+                                            {((step.status === 'loading' && step.timestamp) || (step.status === 'done' && step.duration !== undefined)) && (
                                                 <div className="flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400">
                                                     <Clock size={12} />
-                                                    {formatElapsedTime(elapsedTimes[index])}
+                                                    {(() => {
+                                                        if (step.status === 'done' && step.duration !== undefined) {
+                                                            return formatElapsedTime(step.duration);
+                                                        }
+                                                        if (step.status === 'loading' && step.timestamp) {
+                                                            const seconds = Math.max(0, Math.floor((currentTime - step.timestamp) / 1000));
+                                                            return formatElapsedTime(seconds);
+                                                        }
+                                                        return '';
+                                                    })()}
                                                 </div>
                                             )}
                                         </div>

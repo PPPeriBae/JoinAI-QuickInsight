@@ -16,12 +16,37 @@ export const UserMessage: React.FC<UserMessageProps> = ({ content, attachment, i
   const [copied, setCopied] = useState(false);
 
   const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(content);
+    let success = false;
+    // Try navigator.clipboard first
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      try {
+        await navigator.clipboard.writeText(content);
+        success = true;
+      } catch (err) {
+        console.warn('Navigator clipboard failed, trying fallback:', err);
+      }
+    }
+
+    // Fallback if needed
+    if (!success) {
+      try {
+        const textArea = document.createElement("textarea");
+        textArea.value = content;
+        // Ensure it's not visible but part of DOM
+        textArea.style.position = "fixed";
+        textArea.style.left = "-9999px";
+        document.body.appendChild(textArea);
+        textArea.select();
+        success = document.execCommand('copy');
+        document.body.removeChild(textArea);
+      } catch (err) {
+        console.error('Fallback copy failed:', err);
+      }
+    }
+
+    if (success) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
-    } catch (err) {
-      console.error('Failed to copy:', err);
     }
   };
 
@@ -73,7 +98,7 @@ export const UserMessage: React.FC<UserMessageProps> = ({ content, attachment, i
         )}
 
         <div className="flex items-end gap-2 w-full justify-end">
-          {/* Copy Button - Visible on hover or touch */}
+          {/* Copy Button - Visible on hover (desktop) or tap/always (mobile) */}
           <button
             onClick={handleCopy}
             className={`

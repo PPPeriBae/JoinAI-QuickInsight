@@ -1,0 +1,483 @@
+/**
+ * 报告组件 CSS 样式库 (Adapted for Scoped Component)
+ */
+
+/* Scoped Variables - Default (Light Mode in App, matching 'light' in original CSS) */
+.report-html-content {
+    --bg-primary: #f8fafc;
+    --bg-secondary: #ffffff;
+    --text-primary: #374151;
+    --text-secondary: #374151;
+    --text-muted: #6b7280;
+    --text-strong: #111827;
+    --accent: #3b82f6;
+    --border: #e5e7eb;
+    --blockquote-bg: #f3f4f6;
+    --blockquote-text: #4b5563;
+    --table-header-bg: #f8fafc;
+    --table-row-even: #f9fafb;
+    --card-border: 1px solid #e5e7eb;
+    --img-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+
+    /* Base Styles mapped from 'body' */
+    background: transparent;
+    color: var(--text-primary);
+    line-height: 1.6;
+    /* padding: 1.5rem; */
+    /* Reduced padding for chat context */
+    max-width: 100%;
+    margin: 0 auto;
+    transition: background-color 0.3s, color 0.3s;
+    font-family: "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    border-radius: 8px;
+    /* Optional rounded corners */
+}
+
+/* Scoped Variables - Dark Mode (Dark Mode in App, matching 'default' root in original CSS) */
+.dark .report-html-content {
+    --bg-primary: #000;
+    --bg-secondary: #111827;
+    --text-primary: #f5f5f5;
+    --text-secondary: #e5e7eb;
+    --text-muted: #9ca3af;
+    --text-strong: #fff;
+    --accent: #a3e635;
+    --border: #1f2937;
+    --blockquote-bg: transparent;
+    --blockquote-text: #d1d5db;
+    --table-header-bg: transparent;
+    --table-row-even: transparent;
+    --card-border: none;
+    --img-shadow: none;
+}
+
+/* ===== 基础重置 (Reset/Scoped) ===== */
+.report-html-content * {
+    box-sizing: border-box;
+}
+
+/* ===== 标题系统 ===== */
+.report-html-content .title-group {
+    text-align: center;
+    margin-bottom: 2rem;
+}
+
+.report-html-content .title-group-main {
+    font-size: 1.8rem;
+    color: var(--accent);
+    margin-bottom: 0.5rem;
+    font-weight: bold;
+}
+
+.report-html-content .title-tag {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    margin-bottom: 1rem;
+    display: block;
+}
+
+.report-html-content .title-hr {
+    border: none;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    /* margin-top: 1rem; */
+}
+
+/* Light mode override logic handled by var(--border) change, strict override below if needed */
+.report-html-content .title-hr {
+    /* For light mode, original had explicit rule. We use vars or let it adapt.
+       Original light: height: 2px; background: var(--border);
+    */
+}
+
+/* We can use specific selector for light adjustments if vars aren't enough */
+html:not(.dark) .report-html-content .title-hr {
+    height: 2px;
+    background: var(--border);
+}
+
+
+.report-html-content h2 {
+    font-size: 1.4rem;
+    color: var(--accent);
+    margin: 1.8rem 0 1rem;
+    font-weight: bold;
+}
+
+.report-html-content h3 {
+    font-size: 1.1rem;
+    color: var(--accent);
+    margin: 1.5rem 0 0.8rem;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-weight: bold;
+}
+
+.report-html-content .mini-icon {
+    width: 14px;
+    height: 14px;
+    color: var(--accent);
+    flex-shrink: 0;
+}
+
+/* Light mode mini-icon */
+html:not(.dark) .report-html-content .mini-icon {
+    width: 22px;
+    height: 22px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(59, 130, 246, 0.08);
+    border-radius: 6px;
+}
+
+html:not(.dark) .report-html-content .mini-icon svg {
+    width: 14px;
+    height: 14px;
+    stroke: var(--accent);
+    stroke-width: 2.2;
+    fill: none;
+}
+
+/* ===== 文本元素 ===== */
+.report-html-content p {
+    margin: 0.8rem 0;
+    color: var(--text-secondary);
+    font-size: 0.95rem;
+}
+
+.report-html-content strong {
+    color: var(--text-strong);
+    font-weight: bold;
+}
+
+.report-html-content blockquote {
+    margin: 1rem 0;
+    padding: 1rem;
+    padding-left: 1rem;
+    border-left: 2px solid var(--accent);
+    background: var(--blockquote-bg);
+    color: var(--blockquote-text);
+    font-size: 0.9rem;
+}
+
+/* ===== 列表 ===== */
+.report-html-content ul,
+.report-html-content ol {
+    margin: 0.8rem 0 0.8rem 1.8rem;
+    color: var(--text-secondary);
+    list-style-type: disc;
+}
+
+.report-html-content ol {
+    list-style-type: decimal;
+}
+
+.report-html-content li {
+    margin: 0.4rem 0;
+    font-size: 0.95rem;
+}
+
+/* ===== 表格 ===== */
+.report-html-content table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1rem 0;
+    font-size: 0.9rem;
+    transition: background-color 0.3s;
+}
+
+/* Light mode table */
+html:not(.dark) .report-html-content table {
+    border-collapse: separate;
+    border-spacing: 0;
+    margin: 1.2rem 0;
+    background-color: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.report-html-content th {
+    color: var(--accent);
+    padding: 0.6rem;
+    text-align: left;
+    font-weight: 600;
+    background: var(--table-header-bg);
+}
+
+html:not(.dark) .report-html-content th {
+    padding: 0.75rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.report-html-content td {
+    color: var(--text-secondary);
+    padding: 0.6rem;
+    border-top: 1px solid var(--border);
+}
+
+html:not(.dark) .report-html-content td {
+    padding: 0.75rem;
+    border-top: none;
+    border-bottom: 1px solid #f1f5f9;
+}
+
+html:not(.dark) .report-html-content tbody tr:nth-child(even) {
+    background-color: var(--table-row-even);
+}
+
+/* ===== 图片 ===== */
+.report-html-content img {
+    max-width: 100%;
+    margin: 1rem auto;
+    display: block;
+    box-shadow: var(--img-shadow);
+    border-radius: 10px;
+}
+
+.report-html-content .img-caption {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    text-align: center;
+    margin-bottom: 1.5rem;
+}
+
+/* ===== 卡片块 ===== */
+.report-html-content .simple-block {
+    background: var(--bg-secondary);
+    padding: 1rem;
+    margin: 1rem 0;
+    color: var(--text-secondary);
+    border-radius: 0.5rem;
+    border: var(--card-border);
+    transition: background-color 0.3s, border 0.3s;
+}
+
+/* ===== 页脚 ===== */
+.report-html-content footer {
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border);
+    color: var(--text-muted);
+    text-align: center;
+    font-size: 0.85rem;
+}
+
+.report-html-content .footer-inspiration {
+    margin-top: 1rem;
+    padding: 2rem;
+    border-top: 1px solid var(--border);
+    text-align: center;
+}
+
+.report-html-content .footer-icon {
+    color: var(--accent);
+    margin-bottom: 1rem;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.report-html-content .footer-icon-pulse {
+    animation: icon-pulse 3s ease-in-out infinite;
+}
+
+@keyframes icon-pulse {
+
+    0%,
+    100% {
+        transform: scale(1);
+        opacity: 0.9;
+    }
+
+    50% {
+        transform: scale(1.1);
+        opacity: 1;
+        filter: drop-shadow(0 0 12px rgba(59, 130, 246, 0.4));
+    }
+}
+
+html:not(.dark) .report-html-content .footer-icon-pulse {
+    animation: icon-pulse-light 3s ease-in-out infinite;
+}
+
+@keyframes icon-pulse-light {
+
+    0%,
+    100% {
+        transform: scale(1);
+        opacity: 0.9;
+    }
+
+    50% {
+        transform: scale(1.1);
+        opacity: 1;
+        filter: drop-shadow(0 0 12px rgba(59, 130, 246, 0.4));
+    }
+}
+
+.report-html-content .footer-text {
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    line-height: 1.8;
+}
+
+.report-html-content .footer-text p {
+    margin: 0.25rem 0;
+}
+
+/* ===== 工具类 ===== */
+.report-html-content .w-8 {
+    width: 2rem;
+}
+
+.report-html-content .h-8 {
+    height: 2rem;
+}
+
+/* ===== 图片容器（支持宽图/长图点击放大） ===== */
+.report-html-content .image-container {
+    position: relative;
+    display: block;
+    max-width: min(720px, 100%);
+    margin: 28px auto;
+    border-radius: 10px;
+    overflow: hidden;
+    cursor: zoom-in;
+    transition: max-width 0.3s ease;
+}
+
+.report-html-content .image-container img {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    max-height: 400px;
+    height: auto !important;
+    margin: 0 !important;
+    border-radius: 10px;
+    object-fit: contain;
+    transition: max-height 0.3s ease;
+}
+
+.report-html-content .image-container::after {
+    content: '';
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    width: 36px;
+    height: 36px;
+    background-color: rgba(0, 0, 0, 0.6);
+    border-radius: 50%;
+
+    /* Using box shadow or SVG background */
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='15 3 21 3 21 9'%3E%3C/polyline%3E%3Cpolyline points='9 21 3 21 3 15'%3E%3C/polyline%3E%3Cline x1='21' y1='3' x2='14' y2='10'%3E%3C/line%3E%3Cline x1='3' y1='21' x2='10' y2='14'%3E%3C/line%3E%3C/svg%3E");
+    background-size: 20px;
+    background-repeat: no-repeat;
+    background-position: center;
+    opacity: 0.8;
+    transition: opacity 0.2s ease;
+    pointer-events: none;
+    z-index: 10;
+}
+
+.report-html-content .image-container:hover::after {
+    opacity: 1;
+}
+
+.report-html-content .image-container.expanded {
+    max-width: 100%;
+    overflow: auto;
+    cursor: zoom-out;
+}
+
+.report-html-content .image-container.expanded img {
+    max-height: none;
+    width: auto !important;
+    max-width: none;
+}
+
+.report-html-content .image-container.expanded::after {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='4 14 10 14 10 20'%3E%3C/polyline%3E%3Cpolyline points='20 10 14 10 14 4'%3E%3C/polyline%3E%3Cline x1='14' y1='10' x2='21' y2='3'%3E%3C/line%3E%3Cline x1='3' y1='21' x2='10' y2='14'%3E%3C/line%3E%3C/svg%3E");
+}
+
+/* ===== 占位符和防止闪烁 ===== */
+
+/* 隐藏 SRC 仍为占位符标记的图片，防止出现裂图图标闪烁 */
+.report-html-content img[src*="IMAGE_PLACEHOLDER"] {
+    display: none;
+    visibility: hidden;
+    height: 0;
+}
+
+/* 占位符容器 */
+.report-html-content .image-gen-placeholder {
+    width: 100%;
+    max-width: 600px;
+    height: 240px;
+    margin: 28px auto;
+    background: var(--bg-primary);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    position: relative;
+    overflow: hidden;
+}
+
+/* 扫描光效动画 */
+.report-html-content .image-gen-placeholder::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 200%;
+    height: 100%;
+    background: linear-gradient(90deg,
+            transparent 0%,
+            var(--blockquote-bg) 25%,
+            var(--blockquote-bg) 50%,
+            transparent 100%);
+    opacity: 0.5;
+    animation: placeholder-shimmer 2s infinite linear;
+}
+
+@keyframes placeholder-shimmer {
+    0% {
+        transform: translateX(0);
+    }
+
+    100% {
+        transform: translateX(50%);
+    }
+}
+
+.report-html-content .placeholder-icon {
+    margin-bottom: 12px;
+    color: var(--accent);
+    opacity: 0.8;
+    z-index: 1;
+}
+
+.report-html-content .placeholder-text {
+    z-index: 1;
+    font-weight: 500;
+    animation: pulse-text 2s infinite ease-in-out;
+}
+
+@keyframes pulse-text {
+
+    0%,
+    100% {
+        opacity: 0.6;
+    }
+
+    50% {
+        opacity: 1;
+    }
+}

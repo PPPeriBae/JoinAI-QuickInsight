@@ -12,12 +12,37 @@ export const MessageActions: React.FC<MessageActionsProps> = ({ content, onRegen
   const [feedback, setFeedback] = useState<'up' | 'down' | null>(null);
 
   const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(content);
+    let success = false;
+    // Try navigator.clipboard first
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      try {
+        await navigator.clipboard.writeText(content);
+        success = true;
+      } catch (err) {
+        console.warn('Navigator clipboard failed, trying fallback:', err);
+      }
+    }
+
+    // Fallback if needed
+    if (!success) {
+      try {
+        const textArea = document.createElement("textarea");
+        textArea.value = content;
+        // Ensure it's not visible but part of DOM
+        textArea.style.position = "fixed";
+        textArea.style.left = "-9999px";
+        document.body.appendChild(textArea);
+        textArea.select();
+        success = document.execCommand('copy');
+        document.body.removeChild(textArea);
+      } catch (err) {
+        console.error('Fallback copy failed:', err);
+      }
+    }
+
+    if (success) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
-    } catch (err) {
-      console.error('Failed to copy:', err);
     }
   };
 
@@ -29,7 +54,7 @@ export const MessageActions: React.FC<MessageActionsProps> = ({ content, onRegen
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>聚智快览 - 导出内容</title>
+  <title>聚智速览 - 导出内容</title>
   <style>
     body {
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -65,9 +90,30 @@ ${content}
   };
 
   const copyToClipboardModal = async () => {
-    await navigator.clipboard.writeText(content);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    let success = false;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      try {
+        await navigator.clipboard.writeText(content);
+        success = true;
+      } catch (err) { }
+    }
+    if (!success) {
+      try {
+        const textArea = document.createElement("textarea");
+        textArea.value = content;
+        textArea.style.position = "fixed";
+        textArea.style.left = "-9999px";
+        document.body.appendChild(textArea);
+        textArea.select();
+        success = document.execCommand('copy');
+        document.body.removeChild(textArea);
+      } catch (err) { }
+    }
+
+    if (success) {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
   };
 
   const handleThumbsUp = () => {

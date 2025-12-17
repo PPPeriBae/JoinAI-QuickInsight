@@ -7,7 +7,7 @@ interface SuggestionCardProps {
 export const SuggestionCard: React.FC<SuggestionCardProps> = ({ onSelect }) => {
     const suggestions = [
         "人工智能未来五年会怎么发展？",
-        "根据文件内容生成报告。"
+        "请介绍智能体的含义。"
     ];
 
     return (

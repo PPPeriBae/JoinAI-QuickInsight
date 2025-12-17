@@ -20,7 +20,7 @@ export const FeatureIntro: React.FC<FeatureIntroProps> = ({ onClose }) => {
                 </div>
                 <div className="flex-1">
                     <p className="text-sm text-gray-700 leading-relaxed font-medium">
-                        我是聚智快览智能体，帮您通过对话方式快速获取、整合与呈现多源信息，提升您的决策效率与办公质量。
+                        我是聚智速览智能体，帮您通过对话方式快速获取、整合与呈现多源信息，提升您的决策效率与办公质量。
                     </p>
                 </div>
                 <button

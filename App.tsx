@@ -211,7 +211,12 @@ const App: React.FC = () => {
           switch (event.event) {
             case 'search_start':
               stepStartTimes[0] = Date.now();
-              if (newSteps[0]) newSteps[0] = { ...newSteps[0], status: 'loading', description: '正在搜索相关资料...' };
+              if (newSteps[0]) newSteps[0] = {
+                ...newSteps[0],
+                status: 'loading',
+                description: '正在搜索相关资料...',
+                timestamp: stepStartTimes[0] // Set Start Timestamp for live timer
+              };
               break;
             case 'search_done':
               if (newSteps[0]) {
@@ -223,13 +228,21 @@ const App: React.FC = () => {
                   ...newSteps[0],
                   status: 'done',
                   description: `已完成资料搜索 (耗时 ${durationText})`,
-                  timestamp: Date.now()
+                  timestamp: Date.now(), // This timestamp is completion time, but standard usually expects start for duration. 
+                  // However, we added 'duration' field. StepsIndicator uses 'timestamp' for loading start.
+                  // When done, it uses 'duration'. 
+                  duration: duration
                 };
               }
               break;
             case 'generate_start':
               stepStartTimes[1] = Date.now();
-              if (newSteps[1]) newSteps[1] = { ...newSteps[1], status: 'loading', description: '正在生成内容...' };
+              if (newSteps[1]) newSteps[1] = {
+                ...newSteps[1],
+                status: 'loading',
+                description: '正在生成内容...',
+                timestamp: stepStartTimes[1] // Set Start Timestamp
+              };
               break;
             case 'content':
               if (event.data.content) {
@@ -252,7 +265,8 @@ const App: React.FC = () => {
                   ...newSteps[1],
                   status: 'done',
                   description: `内容生成完成 (耗时 ${durationText})`,
-                  timestamp: Date.now()
+                  timestamp: Date.now(),
+                  duration: duration
                 };
               }
               newIsStreaming = false;
@@ -377,7 +391,7 @@ const App: React.FC = () => {
       style={{ background: !isDarkMode ? 'radial-gradient(ellipse 120% 25% at 50% 0%, #D9E9FF 0%, #E8E7FF 50%, #ffffff 100%)' : undefined }}
     >
       {/* Header */}
-      <Header title="聚智快览" onBack={() => window.history.back()} isDarkMode={isDarkMode} onToggleTheme={toggleTheme} />
+      <Header title="聚智速览" onBack={() => window.history.back()} isDarkMode={isDarkMode} onToggleTheme={toggleTheme} />
 
       {/* Content Wrapper */}
       <div className="flex-1 flex flex-col pt-[44px] overflow-hidden relative w-full">

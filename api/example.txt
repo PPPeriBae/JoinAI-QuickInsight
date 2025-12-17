@@ -1,3 +1,10 @@
+event:iniit
+data{node:[
+    1:rearch_start ,搜索
+    2:
+    3:
+]}
+
 event: search_start
 data: {"message": "正在搜索相关资料...", "type": "search", "query": "什么是人工智能"}
 
