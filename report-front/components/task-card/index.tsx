@@ -65,7 +65,7 @@ export function TaskCard({
         <div className="flex items-center gap-2">
           <Sparkles className="w-4 h-4 text-blue-500" />
           <span className="text-sm font-medium">
-            {isGenerating ? '报告生成中...' : error ? '生成出错' : '生成进度'}
+            {isGenerating ? '聚智快览生成中...' : error ? '生成出错' : '生成进度'}
           </span>
           <span className="text-xs text-muted-foreground">
             ({completedCount}/{totalCount})

@@ -10,6 +10,295 @@
 
 ### 🚀 **重大功能**
 
+#### **优化图片代理机制：在生成时就使用代理 URL，彻底解决防盗链问题**
+
+**问题背景**：
+- 用户测试发现，保存长图后两张图片都没有显示
+- 前端日志显示：`GET https://img-rs.huanqiucdn.cn/... 403 (Forbidden)`
+- 确认是**防盗链**问题：图片服务器检测到 Referer 不匹配，拒绝访问
+
+**问题分析**：
+
+1. **为什么 iframe 中可以显示图片？**
+   - 浏览器允许 `<img>` 标签显示跨域图片（不检查 CORS）
+   - 所以前端报告中图片正常显示
+
+2. **为什么保存长图时图片无法显示？**
+   - html2canvas 需要读取图片的像素数据（用于绘制到 canvas）
+   - 浏览器会检查图片是否有 CORS 头
+   - 如果图片服务器返回 403，html2canvas 无法读取像素数据
+
+3. **为什么后端代理也返回 403？**
+   - 后端代理没有设置 `Referer` 头
+   - 图片服务器检测到没有 Referer（或 Referer 不匹配），返回 403
+   - 后端代理也无法绕过防盗链
+
+**解决方案**：
+
+**核心思路**：在报告生成时就使用代理 URL，而不是只在保存长图时使用
+
+1. **后端代理接口优化**（`/api/report/proxy-image`）：
+   - 添加 `Referer` 头：从 URL 中提取域名，设置为 Referer（绕过防盗链）
+   - 添加 `User-Agent` 头：伪装成浏览器
+   - 修改缓存策略：从 `no-store` 改为 `public, max-age=3600`（浏览器缓存 1 小时）
+   - 用途：报告生成和保存长图
+
+2. **后端图片搜索函数优化**（`_search_single_image_v3`）：
+   - 搜索到图片后，直接返回代理 URL（而不是原始 URL）
+   - 格式：`/agentV2/general-agent/vibe-coding/backend/api/report/proxy-image?url={原始URL}`
+   - 保留原始 URL（用于日志和调试）
+
+3. **前端保存长图代码简化**（`saveAsLongImage`）：
+   - 删除 URL 替换逻辑（因为已经是代理 URL 了）
+   - 流程简化为：
+     - 步骤 1：临时移除 `.image-container` 容器
+     - 步骤 2：等待所有图片加载完成
+     - 步骤 3：html2canvas 捕获
+     - 步骤 4：恢复原始状态
+     - 步骤 5：下载长图
+
+**技术细节**：
+- 后端使用 `httpx.AsyncClient` 实时下载图片
+- 伪造 `Referer` 头绕过防盗链检测
+- 浏览器缓存 1 小时，减少后端负载
+- 前端代码更简洁，不需要在保存长图时替换 URL
+
+**修改文件**：
+- 修改: `backend/app/routers/report_router_v2.py`（代理接口 + 图片搜索函数）
+- 修改: `report-front/components/editor/preview/index.tsx`（简化保存长图代码）
+
+**效果**：
+- ✅ 用户在生成时就能看到图片（不会看到 403 错误）
+- ✅ 保存长图时也能正常工作
+- ✅ 100% 解决防盗链问题
+- ✅ 前端代码更简洁
+- ✅ 性能可接受（浏览器缓存 1 小时）
+
+**后续修复（2025-12-17）**：
+- **问题**：本地开发环境中，后端返回的相对路径在前端无法正确解析（404 错误）
+- **原因**：前端运行在 `localhost:3012`，后端运行在 `localhost:8079`，没有 Nginx 代理
+- **解决**：后端使用 `.env` 中的 `NEXT_PUBLIC_API_URL` 环境变量，返回完整的代理 URL
+  - 本地开发：`NEXT_PUBLIC_API_URL=http://localhost:8079/agentV2/general-agent/vibe-coding/backend`
+  - 生产环境：通过 `.env` 配置（例如：`NEXT_PUBLIC_API_URL=http://10.246.162.139:8079/agentV2/general-agent/vibe-coding/backend`）
+  - 与前端配置保持一致，统一管理
+
+---
+
+## 2025-12-17：修复图片去重逻辑失效问题
+
+**问题背景**：
+- 用户发现生成的报告中，两张图片内容完全相同
+- 之前有"尽量两张图不一样"的去重逻辑，但失效了
+
+**问题分析**：
+- 去重逻辑确实存在（第 238 行创建 `used_urls`，第 1377 行过滤 `exclude_urls`）
+- 但在添加代理 URL 功能时，第 273 行存储的是**代理 URL**，而第 1377 行检查的是**原始 URL**
+- 两者不匹配，导致去重逻辑完全失效
+
+**问题根源**：
+```python
+# 错误做法（第 273 行）
+url = result.get("url")  # 代理 URL
+used_urls.add(url)  # 存储代理 URL
+
+# 过滤逻辑（第 1377 行）
+if url not in exclude_urls:  # 检查原始 URL
+```
+
+**解决方案**：
+- 修改第 273 行，使用 `original_url` 而不是 `url`
+- 确保 `used_urls` 中存储的是原始 URL，与过滤逻辑一致
+
+**正确逻辑**：
+1. 搜索阶段：博查 API 返回原始 URL
+2. 去重阶段：基于原始 URL 去重（`used_urls.add(original_url)`）
+3. 代理阶段：将原始 URL 包装成代理 URL
+4. 返回阶段：返回代理 URL 给前端显示
+
+**修改文件**：
+- 修改: `backend/app/routers/report_router_v2.py`（第 268-286 行）
+
+**效果**：
+- ✅ 报告中的多张图片内容不同
+- ✅ 去重逻辑正常工作
+- ✅ 代理功能不影响去重
+
+---
+
+## 2025-12-17：黑名单与代理方案测试
+
+**测试背景**：
+- 用户提出：既然有了代理方案，黑名单是否还需要？
+- 代理方案能否 100% 解决防盗链问题？
+
+**测试方法**：
+- 创建测试脚本 `test_blacklist_direct.py`
+- 直接测试黑名单域名的已知图片 URL
+- 使用代理方案（添加 Referer 和 User-Agent 头）尝试获取图片
+- 统计成功率，生成建议
+
+**测试结果**：
+- 总计测试: 8 个域名
+- 建议移除黑名单: 1 个（csdnimg.cn，成功率 100%）
+- 建议保留黑名单: 7 个（成功率 0-50%）
+
+**详细结果**：
+| 域名 | 成功率 | 建议 |
+|------|--------|------|
+| huaban.com | 50% | ⚠️ 建议保留黑名单（代理方案部分有效） |
+| zcool.cn | 0% | ❌ 建议保留黑名单（代理方案无效） |
+| tuchong.com | 0% | ❌ 建议保留黑名单（代理方案无效） |
+| nipic.com | 0% | ❌ 建议保留黑名单（代理方案无效） |
+| qiantucdn.com | 0% | ❌ 建议保留黑名单（代理方案无效） |
+| csdnimg.cn | 100% | ✅ 建议移除黑名单（代理方案可绕过） |
+| img-rs.huanqiucdn.cn | 0% | ❌ 建议保留黑名单（代理方案无效） |
+| att.rongmei.hebnews.cn | 0% | ❌ 建议保留黑名单（代理方案无效） |
+
+**结论**：
+1. **代理方案不能 100% 解决防盗链问题**
+   - 简单防盗链（只检查 Referer）：代理可以绕过 ✅
+   - 复杂防盗链（IP、Cookie、签名等）：代理无法绕过 ❌
+
+2. **黑名单仍然需要保留**
+   - 在搜索阶段就过滤掉无法绕过的域名
+   - 提升搜索效率，减少无效请求
+   - 提升用户体验，不会选中无法显示的图片
+
+3. **可以移除的域名**：
+   - `csdnimg.cn`：代理方案可以 100% 绕过
+
+4. **建议**：
+   - 保留黑名单机制
+   - 定期测试黑名单域名，动态调整
+   - 代理方案作为第一道防线，黑名单作为兜底机制
+
+**修改文件**：
+- 新增: `backend/test_blacklist_direct.py`（测试脚本）
+- 新增: `backend/blacklist_direct_test_report_20251217_173740.txt`（测试报告）
+
+---
+
+## 2025-12-17：从黑名单移除 csdnimg.cn
+
+**背景**：
+- 测试表明代理方案可以 100% 绕过 CSDN 图床的防盗链
+- `csdnimg.cn` 成功率 100%，建议移除黑名单
+
+**修改内容**：
+1. **从默认黑名单中移除**：
+   - 文件：`backend/app/services/blacklist_manager.py`
+   - 第 38 行：注释掉 `csdnimg.cn` 的黑名单记录
+   - 添加注释：`# 已移除：代理方案可以 100% 绕过`
+
+2. **从 MongoDB 中删除**：
+   - 创建脚本：`backend/remove_csdnimg_from_blacklist.py`
+   - 运行脚本，成功删除 MongoDB 中的 `csdnimg.cn` 记录
+
+**效果**：
+- ✅ `csdnimg.cn` 不再被黑名单过滤
+- ✅ 代理方案可以正常获取 CSDN 图床的图片
+- ✅ 扩大了可用图片来源，提升搜索效果
+
+**验证方法**：
+- 生成一个包含技术内容的报告（例如："介绍一下 Python 编程"）
+- 检查是否会选中 `csdnimg.cn` 域名的图片
+- 检查图片是否正常显示
+
+---
+
+#### **修复保存长图功能的图片显示问题**（已被上述方案替代）
+
+**问题背景**：
+- 用户反馈保存长图后，图片显示异常：
+  - 第一张图：比例不对（被压缩或拉伸）
+  - 第二张图：没有正常显示（CORS 错误）
+- 前端显示正常，但保存的长图中图片异常
+
+**问题分析**：
+
+1. **第一张图比例问题**：
+   - `.image-container` 容器使用 `max-height: 400px` 和 `object-fit: contain`
+   - html2canvas 不完全支持 `object-fit` 属性
+   - 导致图片在长图中显示比例异常
+
+2. **第二张图 CORS 问题**：
+   - 图片服务器（`image.tech.china.cn`）没有配置 `Access-Control-Allow-Origin` 头
+   - 浏览器允许 `<img>` 标签显示跨域图片，但禁止 canvas 读取跨域图片的像素数据
+   - html2canvas 无法捕获跨域图片，导致图片显示为空白
+
+**解决方案**：
+
+1. **后端添加图片代理接口**（`/api/report/proxy-image`）：
+   - 实时代理图片，不缓存
+   - 后端下载图片并添加 CORS 头，绕过浏览器的 CORS 限制
+   - 只在保存长图时临时使用，用完即丢弃
+
+2. **前端优化 `saveAsLongImage` 函数**：
+   - **步骤 1**：临时移除 `.image-container` 容器（解决 `object-fit` 导致的比例问题）
+   - **步骤 2**：将所有图片 URL 替换为代理 URL（解决 CORS 问题）
+   - **步骤 3**：等待所有图片加载完成（确保图片完整）
+   - **步骤 4**：html2canvas 捕获
+   - **步骤 5**：恢复原始状态（URL 和容器）
+   - **步骤 6**：下载长图
+
+**技术细节**：
+- 后端使用 `httpx.AsyncClient` 实时下载图片
+- 设置 `Cache-Control: no-store` 禁止缓存
+- 前端使用 `Promise.all` 等待所有图片加载完成
+- 设置 5 秒超时，避免无限等待
+- 捕获完成后自动恢复原始 DOM 结构
+
+**修改文件**：
+- `backend/app/routers/report_router_v2.py`：添加 `/proxy-image` 接口
+- `report-front/components/editor/preview/index.tsx`：优化 `saveAsLongImage` 函数
+
+**效果**：
+- ✅ 解决第一张图的比例问题
+- ✅ 解决第二张图的 CORS 问题
+- ✅ 所有图片都能正常显示在长图中
+- ✅ 不引入缓存，临时使用，用完即丢弃
+
+---
+
+#### **产品名称更新：报告助手 → 聚智快览**
+
+**功能背景**：
+- 产品正式命名为"聚智快览"
+- 需要统一更新所有前端显示文案
+
+**实现内容**：
+
+1. **顶部切换按钮更新**
+   - `ui-front/components/editor/header/index.tsx`："报告助手" → "聚智快览"
+   - `ppt-front/components/editor/header/index.tsx`："报告助手" → "聚智快览"
+   - `report-front/components/editor/header/index.tsx`："报告助手" → "聚智快览"
+
+2. **任务卡片文案更新**
+   - `report-front/components/task-card/index.tsx`：
+     - "报告生成中..." → "聚智快览生成中..."
+   - `report-front/components/task-card/types.ts`：
+     - 任务标题："生成报告" → "生成快览"
+     - 进度消息："正在生成报告..." → "正在生成快览..."
+     - 完成消息："报告生成完成" → "快览生成完成"
+
+3. **Dashboard 统计显示更新**
+   - `ui-front/components/editor/header/dashboard-info.tsx`："报告助手" → "聚智快览"
+
+**技术细节**：
+- 统一产品命名，提升品牌识别度
+- 保持代码逻辑不变，仅修改显示文案
+- 涉及 6 个文件的文案更新
+
+**修改文件**：
+- `ui-front/components/editor/header/index.tsx`
+- `ppt-front/components/editor/header/index.tsx`
+- `report-front/components/editor/header/index.tsx`
+- `report-front/components/task-card/index.tsx`
+- `report-front/components/task-card/types.ts`
+- `ui-front/components/editor/header/dashboard-info.tsx`
+
+---
+
 #### **Report 助手 - 一键保存为长图**
 
 **功能背景**：

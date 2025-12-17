@@ -114,7 +114,7 @@ export function Header({
             )}
             onClick={() => onModeChange("report")}
           >
-            报告助手
+            聚智快览
           </Button>
         </div>
         <Button size="sm" variant="outline" onClick={onReset} title="重置页面内容">

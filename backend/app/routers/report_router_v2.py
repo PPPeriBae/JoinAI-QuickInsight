@@ -21,7 +21,8 @@ from pathlib import Path
 from typing import Optional, List, Dict, Any, Tuple
 
 from fastapi import APIRouter, HTTPException, File, UploadFile, Form
-from fastapi.responses import StreamingResponse
+from fastapi.responses import StreamingResponse, Response
+import httpx
 
 from .juzhi_llm_api import create_openai_client
 from .report.file_utils import extract_text_and_images, get_file_title, validate_file_extension
@@ -265,11 +266,12 @@ async def generate_report_v2(
                     )
 
                     if result:
-                        url = result.get("url")
+                        url = result.get("url")  # 代理 URL（用于前端显示）
+                        original_url = result.get("original_url")  # 原始 URL（用于去重）
                         hostpage_name = result.get("hostpage_name", "")
 
-                        if url:
-                            used_urls.add(url)  # 添加到已使用集合，避免重复
+                        if original_url:
+                            used_urls.add(original_url)  # ✅ 使用原始 URL 去重，避免重复选中相同图片
 
                             # 保留 LLM 原始描述，hostPage 信息只用于评分和筛选
                             # 不再用 hostPage name 替换描述
@@ -277,7 +279,7 @@ async def generate_report_v2(
 
                             return {
                                 "placeholder_id": placeholder_id,
-                                "url": url,
+                                "url": url,  # 返回代理 URL
                                 "alt": alt_text,  # 直接使用 LLM 原始描述
                                 "original_alt": alt_text,
                                 "hostpage_name": hostpage_name  # 保留用于日志（可选）
@@ -1434,9 +1436,20 @@ async def _search_with_multiple_words(
             )
             logger.debug(f"[IMAGE-SEARCH] 已启动异步防盗链检测任务: {selected_url[:60]}...")
 
+        # 1.8 包装成代理 URL（绕过防盗链，用于报告生成和保存长图）
+        from urllib.parse import quote
+        import os
+
+        # 从环境变量获取后端地址（与前端配置保持一致）
+        # NEXT_PUBLIC_API_URL 格式：http://localhost:8079/agentV2/general-agent/vibe-coding/backend
+        api_url = os.getenv("NEXT_PUBLIC_API_URL", "http://localhost:8079/agentV2/general-agent/vibe-coding/backend")
+        proxy_url = f"{api_url}/api/report/proxy-image?url={quote(selected_url)}"
+        logger.info(f"[IMAGE-SEARCH] 返回代理 URL: {proxy_url[:80]}...")
+
         return {
             "title": display_title,
-            "url": selected_url,
+            "url": proxy_url,  # 返回代理 URL
+            "original_url": selected_url,  # 保留原始 URL（用于日志和调试）
             "hostpage_name": best_candidate.get("hostpage_name", ""),
             "hostpage_summary": best_candidate.get("hostpage_summary", "")
         }
@@ -1528,3 +1541,58 @@ async def _process_image_placeholders(
     processed_content = _replace_image_placeholders(markdown_content, images, max_replace=2)
 
     return processed_content, len(images)
+
+
+@router.get("/proxy-image")
+async def proxy_image(url: str):
+    """
+    代理图片，绕过防盗链
+    用于报告生成和保存长图
+
+    解决两个问题：
+    1. 防盗链问题：通过伪造 Referer 头绕过防盗链检测
+    2. CORS 问题：添加 CORS 头，允许前端读取图片像素数据
+
+    Args:
+        url: 原始图片 URL
+
+    Returns:
+        图片内容，带 CORS 头和缓存头
+    """
+    try:
+        logger.info(f"[PROXY-IMAGE] 代理图片: {url}")
+
+        # 从 URL 中提取域名，设置为 Referer（绕过防盗链）
+        from urllib.parse import urlparse
+        parsed = urlparse(url)
+        referer = f"{parsed.scheme}://{parsed.netloc}/"
+
+        async with httpx.AsyncClient(timeout=10.0, follow_redirects=True) as client:
+            response = await client.get(
+                url,
+                headers={
+                    "Referer": referer,  # 伪造 Referer，绕过防盗链
+                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+                }
+            )
+            response.raise_for_status()
+
+            logger.info(f"[PROXY-IMAGE] 代理成功: {url}, 大小: {len(response.content)} bytes")
+
+            return Response(
+                content=response.content,
+                media_type=response.headers.get("content-type", "image/jpeg"),
+                headers={
+                    "Access-Control-Allow-Origin": "*",  # 允许跨域
+                    "Cache-Control": "public, max-age=3600",  # 浏览器缓存 1 小时
+                }
+            )
+    except httpx.HTTPStatusError as e:
+        logger.error(f"[PROXY-IMAGE] HTTP错误: {url}, 状态码: {e.response.status_code}")
+        raise HTTPException(status_code=e.response.status_code, detail=f"图片代理失败: HTTP {e.response.status_code}")
+    except httpx.TimeoutException:
+        logger.error(f"[PROXY-IMAGE] 超时: {url}")
+        raise HTTPException(status_code=504, detail="图片代理超时")
+    except Exception as e:
+        logger.error(f"[PROXY-IMAGE] 代理图片失败: {url}, 错误: {e}")
+        raise HTTPException(status_code=500, detail=f"图片代理失败: {str(e)}")

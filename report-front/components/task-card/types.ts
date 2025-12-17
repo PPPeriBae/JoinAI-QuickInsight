@@ -108,7 +108,7 @@ export const DEFAULT_TASKS: TaskItem[] = [
   },
   {
     id: 'generate',
-    title: '生成报告',
+    title: '生成快览',
     status: 'pending',
     icon: 'FileText',
   },
@@ -141,19 +141,19 @@ export function updateTasksByEvent(
       break;
     }
 
-    // 阶段2: 生成报告（V3：直接生成HTML）
+    // 阶段2: 生成快览（V3：直接生成HTML）
     case 'generate_start':
-      updateTask(newTasks, 'generate', 'running', payload?.message || '正在生成报告...');
+      updateTask(newTasks, 'generate', 'running', payload?.message || '正在生成快览...');
       break;
     case 'content':
       // 流式内容，保持 running 状态
-      updateTask(newTasks, 'generate', 'running', '正在生成报告...');
+      updateTask(newTasks, 'generate', 'running', '正在生成快览...');
       break;
     case 'image_ready':
       // 图片加载完成，保持 running 状态（不更新消息）
       break;
     case 'done':
-      updateTask(newTasks, 'generate', 'completed', '报告生成完成');
+      updateTask(newTasks, 'generate', 'completed', '快览生成完成');
       break;
 
     // 已废弃事件（保留兼容性，直接跳过）

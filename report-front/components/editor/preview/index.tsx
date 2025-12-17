@@ -7,6 +7,9 @@ import { Download } from "lucide-react";
 import html2canvas from "html2canvas";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
+// API基础URL - 用于后端API调用
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || '/agentV2/general-agent/vibe-coding/backend';
+
 // 获取基础URL用于iframe中的资源加载
 const getBaseUrl = () => {
   // Report前端使用专属的basePath
@@ -477,6 +480,29 @@ export const Preview = ({
     toast.success(`已切换到${newTheme === 'dark' ? '深色' : '浅色'}主题`);
   };
 
+  // 等待所有图片加载完成
+  const waitForImages = (doc: Document): Promise<void> => {
+    const images = Array.from(doc.querySelectorAll('img'));
+    const promises = images.map((img) => {
+      if (img.complete && img.naturalWidth > 0) {
+        return Promise.resolve();
+      }
+      return new Promise<void>((resolve, reject) => {
+        img.onload = () => resolve();
+        img.onerror = () => {
+          console.warn('图片加载失败:', img.src);
+          resolve(); // 即使失败也继续，不阻塞整个流程
+        };
+        // 设置超时，避免无限等待
+        setTimeout(() => {
+          console.warn('图片加载超时:', img.src);
+          resolve();
+        }, 5000);
+      });
+    });
+    return Promise.all(promises).then(() => {});
+  };
+
   // 保存为长图函数
   const saveAsLongImage = async () => {
     if (!iframeRef?.current?.contentDocument) {
@@ -490,7 +516,39 @@ export const Preview = ({
       const doc = iframeRef.current.contentDocument;
       const body = doc.body;
 
-      // 使用 html2canvas 捕获完整的 iframe 内容
+      // ========== 步骤 1：临时移除 .image-container 包裹 ==========
+      const containerInfo: Array<{
+        container: HTMLElement;
+        parent: Node;
+        nextSibling: Node | null;
+        img: HTMLImageElement;
+      }> = [];
+
+      doc.querySelectorAll('.image-container').forEach((container) => {
+        const img = container.querySelector('img');
+        if (img && container.parentNode) {
+          // 保存容器信息
+          containerInfo.push({
+            container: container as HTMLElement,
+            parent: container.parentNode,
+            nextSibling: container.nextSibling,
+            img: img as HTMLImageElement,
+          });
+
+          // 将图片移出容器，插入到容器的位置
+          container.parentNode.insertBefore(img, container);
+          container.remove();
+        }
+      });
+
+      console.log(`[SaveLongImage] 临时移除了 ${containerInfo.length} 个 .image-container 容器`);
+
+      // ========== 步骤 2：等待所有图片加载完成 ==========
+      // 注意：图片 URL 已经是代理 URL（后端返回的），不需要再替换
+      await waitForImages(doc);
+      console.log('[SaveLongImage] 所有图片加载完成');
+
+      // ========== 步骤 3：捕获 ==========
       const canvas = await html2canvas(body, {
         scrollY: 0,                    // 从顶部开始
         scrollX: 0,                    // 从左侧开始
@@ -502,7 +560,22 @@ export const Preview = ({
         scale: 2,                      // 2倍分辨率，提高清晰度
       });
 
-      // 转换为 JPG 格式
+      console.log('[SaveLongImage] html2canvas 捕获完成');
+
+      // ========== 步骤 4：恢复原始状态 ==========
+      // 恢复 .image-container 包裹
+      containerInfo.forEach((info) => {
+        if (info.nextSibling) {
+          info.parent.insertBefore(info.container, info.nextSibling);
+        } else {
+          info.parent.appendChild(info.container);
+        }
+        info.container.appendChild(info.img);
+      });
+
+      console.log('[SaveLongImage] 恢复原始状态完成');
+
+      // ========== 步骤 5：下载长图 ==========
       canvas.toBlob((blob) => {
         if (blob) {
           const url = URL.createObjectURL(blob);
