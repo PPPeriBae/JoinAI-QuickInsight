@@ -380,6 +380,7 @@ export function AskAI({
   setIsDownloading: setIsDownloadingProp,
   iframeRef,
   reportIframeHandle,
+  onQueryChange,
 }: {
   html: string;
   setHtml: (html: string) => void;
@@ -403,6 +404,7 @@ export function AskAI({
   setIsDownloading?: (downloading: boolean) => void;
   iframeRef?: React.RefObject<HTMLIFrameElement | null>;
   reportIframeHandle?: ReportIframeHandle | null;
+  onQueryChange?: (query: string) => void;
 }) {
   const refThink = useRef<HTMLDivElement | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
@@ -443,6 +445,9 @@ export function AskAI({
   const [showTaskCard, setShowTaskCard] = useState(false);
   const [reportTasks, setReportTasks] = useState<TaskItem[]>([...DEFAULT_TASKS]);
   const [reportOutline, setReportOutline] = useState<ReportOutline | null>(null);
+
+  // ✅ 保存当前的 query（用于保存长图的文件名）
+  const [currentQuery, setCurrentQuery] = useState<string>('');
 
   const resetAll = useCallback(() => {
     setPrompt('');
@@ -600,6 +605,15 @@ export function AskAI({
     if (!query && !file) {
       toast.warning("请输入查询内容或上传文件");
       return;
+    }
+
+    // 保存当前的 query（用于保存长图的文件名）
+    const finalQuery = query || `文件_${file?.name || 'report'}`;
+    setCurrentQuery(finalQuery);
+
+    // 通知父组件 query 变化（用于传递给 Preview 组件）
+    if (onQueryChange) {
+      onQueryChange(finalQuery);
     }
 
     setisAiWorking(true);

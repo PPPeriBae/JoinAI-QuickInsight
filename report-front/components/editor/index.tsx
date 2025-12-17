@@ -62,6 +62,7 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
   const [uploadedReportFile, setUploadedReportFile] = useState<File | null>(null);
   const [reportSessionId, setReportSessionId] = useState<string | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
+  const [currentQuery, setCurrentQuery] = useState<string>('');
 
   // ✅ Report 模式：iframe 操作接口（用于流式渲染，灵光方案）
   const [reportIframeHandle, setReportIframeHandle] = useState<ReportIframeHandle | null>(null);
@@ -347,6 +348,7 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
                   setIsDownloading={setIsDownloading}
                   iframeRef={iframeRef}
                   reportIframeHandle={reportIframeHandle}
+                  onQueryChange={setCurrentQuery}
                 />
             </div>
             <div
@@ -364,6 +366,7 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
           currentTab={currentTab}
           iframeRef={iframeRef}
           onReportIframeReady={setReportIframeHandle}
+          query={currentQuery}
         />
       </main>
     </section>

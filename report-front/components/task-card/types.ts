@@ -14,6 +14,7 @@ export type SSEEventType =
   | 'generate_start'
   | 'content'
   | 'image_ready'    // V3 新增：图片异步加载完成
+  | 'image_failed'   // V3 新增：图片搜索失败，前端移除占位符
   | 'done'
   | 'error'
   // 已废弃（保留类型兼容）

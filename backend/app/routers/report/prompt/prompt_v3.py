@@ -34,7 +34,7 @@ REPORT_GENERATE_SYSTEM_PROMPT = """你是一名专业的内容研究员和网页
 TITLE: 【15字以内的标题】
 
 <div class="title-group">
-  <span class="title-tag">聚智速览 · 基于AI搜索生成</span>
+  <span class="title-tag">聚智快览 · 基于AI搜索生成</span>
   <h1 class="title-group-main">【与TITLE相同】</h1>
   <hr class="title-hr">
 </div>

@@ -6,9 +6,54 @@
 
 ---
 
-## [Unreleased] - 2025-12-16
+## [Unreleased] - 2025-12-17
 
 ### 🚀 **重大功能**
+
+#### **Report 助手 - 一键保存为长图**
+
+**功能背景**：
+- 用户希望将生成的报告保存为长图（JPG 格式）
+- 需要根据电脑端和手机端自动保存对应的样式
+- 文件名使用用户的查询内容命名
+
+**实现内容**：
+
+1. **前端修改**
+   - 在 `ask-ai/index.tsx` 中添加 `currentQuery` state 保存当前的查询内容
+   - 在 `generateReportV2` 函数中更新 `currentQuery`，并通过 `onQueryChange` 回调通知父组件
+   - 在 `editor/index.tsx` 中添加 `currentQuery` state，并传递给 `Preview` 组件
+   - 在 `preview/index.tsx` 中添加 `query` prop 接收查询内容
+   - 添加 `saveAsLongImage()` 函数，使用 `html2canvas` 捕获 iframe 内容
+   - 在右下角添加"保存长图"按钮，放在"深色"按钮旁边
+
+2. **技术实现**
+   - 使用 `html2canvas` 库捕获 iframe 内部的完整内容（包括滚动内容）
+   - 自动根据 iframe 的实际宽度捕获对应样式：
+     - 电脑端：约 1000px 宽（宽屏样式）
+     - 手机端：约 448px 宽（窄屏样式）
+   - 设置参数：
+     - `scrollY: 0` - 从顶部开始
+     - `windowHeight: body.scrollHeight` - 捕获完整高度（长图）
+     - `windowWidth: body.scrollWidth` - 使用实际渲染宽度
+     - `useCORS: true` - 允许跨域图片
+     - `scale: 2` - 2倍分辨率，提高清晰度
+     - `backgroundColor` - 根据当前主题设置背景色
+   - 转换为 JPG 格式（质量 95%）
+   - 文件名：`{query}.jpg`（清理特殊字符）
+
+3. **用户体验**
+   - 点击"保存长图"按钮，显示 loading 提示
+   - 生成完成后自动下载，显示成功提示
+   - 自动适配电脑端和手机端的样式，无需手动选择
+   - 高清晰度（2倍分辨率）
+
+**修改文件**：
+- 修改: `report-front/components/editor/ask-ai/index.tsx`
+- 修改: `report-front/components/editor/index.tsx`
+- 修改: `report-front/components/editor/preview/index.tsx`
+
+---
 
 #### **Report 助手 - 图片搜索失败自动移除占位符**
 

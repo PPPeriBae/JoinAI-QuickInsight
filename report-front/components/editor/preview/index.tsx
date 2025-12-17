@@ -3,6 +3,8 @@ import React, { useMemo, useState, useRef, useEffect, useCallback } from "react"
 import classNames from "classnames";
 import { toast } from "sonner";
 import { TbSun, TbMoon } from "react-icons/tb";
+import { Download } from "lucide-react";
+import html2canvas from "html2canvas";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 // 获取基础URL用于iframe中的资源加载
@@ -45,6 +47,7 @@ export const Preview = ({
   currentTab,
   iframeRef,
   onReportIframeReady,
+  query,
 }: {
   html: string;
   isResizing: boolean;
@@ -54,6 +57,7 @@ export const Preview = ({
   device: "desktop" | "mobile";
   currentTab: string;
   onReportIframeReady?: (handle: ReportIframeHandle) => void;
+  query?: string;
 }) => {
   const [isMounted, setIsMounted] = useState(false);
 
@@ -473,6 +477,57 @@ export const Preview = ({
     toast.success(`已切换到${newTheme === 'dark' ? '深色' : '浅色'}主题`);
   };
 
+  // 保存为长图函数
+  const saveAsLongImage = async () => {
+    if (!iframeRef?.current?.contentDocument) {
+      toast.error('无法获取报告内容');
+      return;
+    }
+
+    try {
+      toast.info('正在生成长图，请稍候...');
+
+      const doc = iframeRef.current.contentDocument;
+      const body = doc.body;
+
+      // 使用 html2canvas 捕获完整的 iframe 内容
+      const canvas = await html2canvas(body, {
+        scrollY: 0,                    // 从顶部开始
+        scrollX: 0,                    // 从左侧开始
+        windowHeight: body.scrollHeight, // 捕获完整高度（长图）
+        windowWidth: body.scrollWidth,   // 使用实际渲染宽度（自动适配电脑端/手机端）
+        useCORS: true,                 // 允许跨域图片
+        allowTaint: true,              // 允许污染的 canvas
+        backgroundColor: reportTheme === 'dark' ? '#000000' : '#f8fafc', // 根据主题设置背景色
+        scale: 2,                      // 2倍分辨率，提高清晰度
+      });
+
+      // 转换为 JPG 格式
+      canvas.toBlob((blob) => {
+        if (blob) {
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+
+          // 清理文件名中的特殊字符
+          const sanitizedQuery = query
+            ? query.replace(/[/\\:*?"<>|]/g, '_')
+            : 'report';
+          a.download = `${sanitizedQuery}.jpg`;
+
+          a.click();
+          URL.revokeObjectURL(url);
+          toast.success('长图已保存');
+        } else {
+          toast.error('生成长图失败');
+        }
+      }, 'image/jpeg', 0.95); // JPG 格式，质量 95%
+    } catch (error) {
+      console.error('保存长图失败:', error);
+      toast.error('保存长图失败，请重试');
+    }
+  };
+
 
 
   // iframe加载处理 (Report模式专用)
@@ -680,10 +735,27 @@ export const Preview = ({
         onLoad={handleIframeLoad}
       />
 
-      {/* Report 模式工具栏 - 主题切换按钮 */}
+      {/* Report 模式工具栏 - 主题切换按钮 + 保存长图按钮 */}
       {html && (
         <div className="absolute bottom-3 lg:bottom-5 right-3 lg:right-5 flex gap-2 z-20">
           <TooltipProvider>
+            {/* 保存长图按钮 */}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  className="bg-card shadow-md text-card-foreground text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border border-border hover:brightness-150 transition-all duration-100 cursor-pointer"
+                  onClick={saveAsLongImage}
+                >
+                  <Download className="w-4 h-4" />
+                  保存长图
+                </button>
+              </TooltipTrigger>
+              <TooltipContent align="end" className="bg-popover text-xs text-popover-foreground py-1 px-2 rounded-md -translate-y-0.5">
+                <p>保存为 JPG 长图</p>
+              </TooltipContent>
+            </Tooltip>
+
+            {/* 主题切换按钮 */}
             <Tooltip>
               <TooltipTrigger asChild>
                 <button
