@@ -5,7 +5,7 @@ import { ChevronDown, ChevronUp, Sparkles, X } from "lucide-react";
 import classNames from "classnames";
 import { Button } from "@/components/ui/button";
 import { TaskItemComponent } from "./task-item";
-import { TaskItem } from "./types";
+import { TaskItem, SearchSource } from "./types";
 
 interface TaskCardProps {
   /** 是否显示任务卡片 */
@@ -20,6 +20,10 @@ interface TaskCardProps {
   onClose?: () => void;
   /** 样式类名 */
   className?: string;
+  /** 搜索来源列表 */
+  sources?: SearchSource[];
+  /** 显示来源弹窗回调 */
+  onShowSources?: () => void;
 }
 
 /**
@@ -39,6 +43,8 @@ export function TaskCard({
   error = null,
   onClose,
   className,
+  sources = [],
+  onShowSources,
 }: TaskCardProps) {
   const [isExpanded, setIsExpanded] = useState(true);
 
@@ -119,6 +125,8 @@ export function TaskCard({
               key={task.id}
               task={task}
               isLast={index === tasks.length - 1}
+              sources={task.id === 'search' ? sources : undefined}
+              onShowSources={task.id === 'search' ? onShowSources : undefined}
             />
           ))}
         </div>

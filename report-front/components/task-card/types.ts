@@ -59,6 +59,15 @@ export interface ReportOutline {
   };
 }
 
+// 搜索来源（用于引用追踪）
+export interface SearchSource {
+  id: number;          // 来源编号（1, 2, 3...）
+  title: string;       // 文章标题
+  url: string;         // 文章链接
+  snippet: string;     // 摘要/片段
+  site_name: string;   // 来源网站名称
+}
+
 // SSE 数据负载
 export interface SSEPayload {
   // 通用字段
@@ -69,6 +78,7 @@ export interface SSEPayload {
   query?: string;
   result_count?: number;
   char_count?: number;
+  sources?: SearchSource[];  // 搜索来源列表
 
   // 大纲相关
   outline?: ReportOutline;

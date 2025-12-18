@@ -1,13 +1,17 @@
 "use client";
 
-import { Check, AlertCircle, Loader2 } from "lucide-react";
+import { Check, AlertCircle, Loader2, FileText } from "lucide-react";
 import * as LucideIcons from "lucide-react";
 import classNames from "classnames";
-import { TaskItem as TaskItemType, TaskStatus } from "./types";
+import { TaskItem as TaskItemType, TaskStatus, SearchSource } from "./types";
 
 interface TaskItemProps {
   task: TaskItemType;
   isLast?: boolean;
+  /** 搜索来源列表（仅搜索任务需要） */
+  sources?: SearchSource[];
+  /** 显示来源弹窗回调 */
+  onShowSources?: () => void;
 }
 
 // 动态获取 Lucide 图标
@@ -49,7 +53,7 @@ function StatusIcon({ status }: { status: TaskStatus }) {
   }
 }
 
-export function TaskItemComponent({ task, isLast }: TaskItemProps) {
+export function TaskItemComponent({ task, isLast, sources, onShowSources }: TaskItemProps) {
   const Icon = getIcon(task.icon || 'Circle');
   
   // 计算耗时
@@ -106,12 +110,27 @@ export function TaskItemComponent({ task, isLast }: TaskItemProps) {
         </div>
         
         {task.message && (
-          <p className={classNames(
-            "text-xs mt-1 ml-6",
-            task.status === 'error' ? "text-red-600 dark:text-red-400" : "text-muted-foreground"
-          )}>
-            {task.message}
-          </p>
+          <div className="flex items-center gap-2 mt-1 ml-6">
+            <p className={classNames(
+              "text-xs",
+              task.status === 'error' ? "text-red-600 dark:text-red-400" : "text-muted-foreground"
+            )}>
+              {task.message}
+            </p>
+            {/* 来源按钮：仅在搜索完成且有来源时显示 */}
+            {sources && sources.length > 0 && task.status === 'completed' && onShowSources && (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onShowSources();
+                }}
+                className="inline-flex items-center gap-1 text-xs text-blue-500 hover:text-blue-600 hover:underline transition-colors"
+              >
+                <FileText className="w-3 h-3" />
+                {sources.length}个来源
+              </button>
+            )}
+          </div>
         )}
       </div>
     </div>

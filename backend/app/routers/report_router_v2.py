@@ -205,10 +205,23 @@ async def generate_report_v2(
                             images=search_result.images,
                         )
                         
+                        # 构建来源列表供前端显示
+                        sources = [
+                            {
+                                "id": idx,
+                                "title": page.title,
+                                "url": page.url,
+                                "snippet": page.snippet or page.summary or "",
+                                "site_name": page.site_name or ""
+                            }
+                            for idx, page in enumerate(search_result.web_pages, start=1)
+                        ]
+
                         yield _format_sse(SSEEventType.SEARCH_DONE, {
                             "message": f"搜索完成，找到 {len(search_result.web_pages)} 条结果",
                             "type": "search",
-                            "result_count": len(search_result.web_pages)
+                            "result_count": len(search_result.web_pages),
+                            "sources": sources
                         })
                         
                         logger.info(f"[REPORT-V2][SID:{session_id}] 搜索完成: {len(search_result.web_pages)} 条结果")

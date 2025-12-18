@@ -8,6 +8,70 @@
 
 ## [Unreleased] - 2025-12-18
 
+### ✨ **报告引用功能优化**
+
+#### **实时显示引用标记**
+
+**问题背景**：
+- 之前引用标记只在报告生成完成后才显示
+- 生成过程中无法看到内容来源标注
+- 用户体验不够流畅
+
+**优化方案**：
+1. **后端修改**
+   - 🔧 修改 `backend/app/routers/report/prompt/prompt_v3.py`
+   - 引用标记格式从隐藏改为可见：
+     - 旧格式：`<span class="cite-ref" data-refs="1,2" style="display:none"></span>`
+     - 新格式：`<span class="cite-ref" data-refs="1,2">[1,2]</span>`
+   - LLM 直接生成可见的引用编号
+
+2. **前端 CSS 优化**
+   - 🔧 修改 `report-front/lib/iframe-citation.ts`
+   - `.cite-ref` 样式从隐藏改为可见
+   - 应用蓝色上标样式，支持悬停效果
+   - 添加 `user-select: none` 防止选中
+
+3. **前端 JS 简化**
+   - 🔧 修改 `report-front/lib/iframe-citation.ts`
+   - 移除 `processCitations()` 函数（不再需要创建新元素）
+   - 新增 `attachClickEvents()` 函数（只添加点击事件）
+   - 保留 MutationObserver 监听新添加的引用标记
+   - 使用 `data-click-attached` 防止重复绑定事件
+
+4. **注入时机优化**
+   - 🔧 修改 `report-front/components/editor/ask-ai/index.tsx`
+   - 在 `generate_start` 事件时注入引用代码
+   - 流式生成过程中，新出现的引用标记自动添加点击事件
+
+**优化效果**：
+- ✅ 生成过程中实时显示引用标记 `[1]` `[1,2]`
+- ✅ 引用标记是 HTML 的一部分，不受 innerHTML 替换影响
+- ✅ 点击引用标记显示来源详情弹窗
+- ✅ 代码更简洁，性能更好
+- ✅ 无竞态条件，更可靠
+
+#### **引用标记样式统一**
+
+**优化内容**：
+- 🔧 修改 `report-front/lib/iframe-citation.ts`
+- 引用标记颜色使用 CSS 变量 `var(--accent)`：
+  - 浅色模式：`#4A90E5`
+  - 深色模式：`#0085d0`
+- 引用弹窗样式使用 CSS 变量：
+  - `--bg-primary`、`--bg-secondary`（背景色）
+  - `--text-primary`、`--text-muted`、`--text-strong`（文字颜色）
+  - `--border`（边框颜色）
+  - `--accent`（强调色）
+- 移除 `@media (prefers-color-scheme: dark)` 硬编码
+- 支持与报告内容一键切换主题
+
+**优化效果**：
+- ✅ 引用标记颜色与报告主题一致
+- ✅ 支持浅色/深色模式一键切换
+- ✅ 视觉风格统一，用户体验更好
+
+---
+
 ### 🎨 **前端错误样式优化**
 
 #### **统一错误提示样式**

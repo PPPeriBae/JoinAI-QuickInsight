@@ -356,7 +356,9 @@ import { FollowUpTooltip } from "./follow-up-tooltip";
 import { isTheSameHtml } from "@/lib/compare-html-diff";
 import { History } from "@/components/editor/history";
 import { FileUpload } from "@/components/editor/ask-ai/file-upload";
-import { TaskCard, TaskItem, SSEEventType, SSEPayload, DEFAULT_TASKS, updateTasksByEvent, ReportOutline } from "@/components/task-card";
+import { TaskCard, TaskItem, SSEEventType, SSEPayload, DEFAULT_TASKS, updateTasksByEvent, ReportOutline, SearchSource } from "@/components/task-card";
+import { SourcesDialog } from "@/components/sources-dialog";
+import { injectCitationCode } from "@/lib/iframe-citation";
 
 export function AskAI({
   html,
@@ -447,6 +449,10 @@ export function AskAI({
   const [reportTasks, setReportTasks] = useState<TaskItem[]>([...DEFAULT_TASKS]);
   const [reportOutline, setReportOutline] = useState<ReportOutline | null>(null);
 
+  // ✅ 搜索来源列表状态
+  const [searchSources, setSearchSources] = useState<SearchSource[]>([]);
+  const [showSourcesDialog, setShowSourcesDialog] = useState(false);
+
   // ✅ 保存当前的 query（用于保存长图的文件名）
   const [currentQuery, setCurrentQuery] = useState<string>('');
 
@@ -468,6 +474,9 @@ export function AskAI({
     setReportTasks([...DEFAULT_TASKS]);
     setReportOutline(null);
     setIsDownloading(false);
+    // 搜索来源重置
+    setSearchSources([]);
+    setShowSourcesDialog(false);
   }, [setUploadedReportFile, setReportSessionId, setIsDownloading]);
   useImperativeHandle(resetRef, () => resetAll, [resetAll]);
 
@@ -625,6 +634,9 @@ export function AskAI({
     setReportSessionId(null);
     setHtml(""); // 清空之前的HTML
 
+    // 用于在 done 事件时注入引用代码的局部变量
+    let localSources: SearchSource[] = [];
+
     const controller = new AbortController();
     setController(controller);
 
@@ -709,6 +721,11 @@ export function AskAI({
 
             case 'search_done':
               setReportProgress({ stage: 'searching', progress: 30 });
+              // 存储搜索来源列表（同时保存到局部变量，用于 done 事件时注入）
+              if (eventData.sources && Array.isArray(eventData.sources)) {
+                localSources = eventData.sources;
+                setSearchSources(eventData.sources);
+              }
               break;
 
             // 阶段2: 生成报告（V3：直接生成HTML）
@@ -719,6 +736,19 @@ export function AskAI({
 
               if (reportIframeHandle) {
                 reportIframeHandle.initializeReportIframe();
+
+                // 立即注入引用处理代码（CSS + 点击事件监听）
+                setTimeout(() => {
+                  try {
+                    const iframeDoc = iframeRef?.current?.contentDocument;
+                    if (iframeDoc) {
+                      injectCitationCode(iframeDoc, localSources);
+                      console.log('[AskAI] 引用代码注入成功（generate_start），来源数量:', localSources.length);
+                    }
+                  } catch (err) {
+                    console.warn('[AskAI] 引用代码注入失败:', err);
+                  }
+                }, 50);
               }
               setReportProgress({ stage: 'generating', progress: 35 });
               break;
@@ -845,6 +875,20 @@ export function AskAI({
 
               // 写入完整 HTML 到 iframe（确保最终状态正确）
               reportIframeHandle?.writeFullHtmlToIframe(fullHtml);
+
+              // 注入引用处理代码到 iframe（传入 sources 数据）
+              // 延迟 200ms 确保 writeFullHtmlToIframe 完成（它内部有 100ms 的 lucide 渲染延迟）
+              setTimeout(() => {
+                try {
+                  const iframeDoc = iframeRef?.current?.contentDocument;
+                  if (iframeDoc) {
+                    injectCitationCode(iframeDoc, localSources);
+                    console.log('[AskAI] 引用代码注入成功（done），来源数量:', localSources.length);
+                  }
+                } catch (err) {
+                  console.warn('[AskAI] 引用代码注入失败:', err);
+                }
+              }, 200);
 
               // 同步更新 Monaco（用于查看和导出）
               setHtml(fullHtml);
@@ -1065,9 +1109,18 @@ export function AskAI({
               isGenerating={isAiWorking}
               onClose={() => !isAiWorking && setShowTaskCard(false)}
               className="w-full"
+              sources={searchSources}
+              onShowSources={() => setShowSourcesDialog(true)}
             />
           </div>
         )}
+
+        {/* ✅ 搜索来源弹窗 */}
+        <SourcesDialog
+          sources={searchSources}
+          isOpen={showSourcesDialog}
+          onClose={() => setShowSourcesDialog(false)}
+        />
 
         {/* 报告生成文件显示 */}
         {uploadedReportFile && !showTaskCard && (
