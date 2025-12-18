@@ -20,6 +20,7 @@ import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
 import { X } from "lucide-react";
 import { ReportIframeHandle } from "@/components/editor/preview";
 import { API_BASE_URL, parseHttpError } from "@/lib/api-client";
+import { showReportError, showErrorDetails } from "@/lib/error-handler";
 
 // 骨架 HTML 模板（仅用于 Monaco 编辑器显示，实际 iframe 渲染在 preview 组件中）
 const SKELETON_HTML = `<!DOCTYPE html>
@@ -862,8 +863,28 @@ export function AskAI({
 
             case 'error':
               hasError = true;
-              const errorMsg = eventData.message || '报告生成失败';
-              toast.error(errorMsg);
+              // 使用统一的错误处理
+              showReportError(
+                {
+                  code: eventData.code || 'UNKNOWN_ERROR',
+                  message: eventData.message || '报告生成失败',
+                  stage: eventData.stage || 'unknown',
+                  details: eventData.details
+                },
+                () => {
+                  // 重试逻辑：重新调用 AI 生成
+                  callAi();
+                },
+                () => {
+                  // 查看详情
+                  showErrorDetails({
+                    code: eventData.code || 'UNKNOWN_ERROR',
+                    message: eventData.message || '报告生成失败',
+                    stage: eventData.stage || 'unknown',
+                    details: eventData.details
+                  });
+                }
+              );
               setisAiWorking(false);
               setReportProgress({ stage: '', progress: 0 });
               break;
@@ -876,7 +897,28 @@ export function AskAI({
         toast.info("生成已取消");
       } else {
         console.error("报告生成错误:", error);
-        toast.error(`报告生成失败: ${error.message}`);
+        // 使用统一的错误处理
+        showReportError(
+          {
+            code: 'UNKNOWN_ERROR',
+            message: error.message || '报告生成失败',
+            stage: 'unknown',
+            details: { error: error.toString() }
+          },
+          () => {
+            // 重试逻辑
+            callAi();
+          },
+          () => {
+            // 查看详情
+            showErrorDetails({
+              code: 'UNKNOWN_ERROR',
+              message: error.message || '报告生成失败',
+              stage: 'unknown',
+              details: { error: error.toString(), stack: error.stack }
+            });
+          }
+        );
       }
       setisAiWorking(false);
       setReportProgress({ stage: '', progress: 0 });

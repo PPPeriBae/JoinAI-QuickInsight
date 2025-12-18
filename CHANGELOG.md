@@ -6,7 +6,258 @@
 
 ---
 
-## [Unreleased] - 2025-12-17
+## [Unreleased] - 2025-12-18
+
+### 🎨 **前端错误样式优化**
+
+#### **统一错误提示样式**
+
+**问题背景**：
+- 前端所有错误都使用同样的红色 Toast，无法区分严重程度
+- 只显示错误消息，没有利用后端返回的错误码和阶段信息
+- 缺少用户友好的操作建议（重试、查看详情等）
+- 用户无法判断错误是否可以恢复
+
+**优化内容**：
+
+1. **创建错误配置映射**
+   - ✅ 新建 `report-front/lib/error-config.ts`（145行）
+   - **功能**：定义13种错误码的视觉样式、图标、持续时间、操作按钮
+   - **分类**：
+     - 🔴 **CRITICAL**（严重错误）：SEARCH_FAILED, LLM_FAILED, LLM_TIMEOUT
+     - 🟠 **ERROR**（错误）：FILE_INVALID_TYPE, FILE_PARSE_FAILED, LLM_CONTENT_INVALID
+     - 🟡 **WARNING**（警告）：IMAGE_SEARCH_FAILED, IMAGE_PROXY_FAILED, STATS_RECORD_FAILED
+     - 🔵 **INFO**（信息）：SEARCH_NO_RESULTS
+
+2. **创建错误处理工具**
+   - ✅ 新建 `report-front/lib/error-handler.ts`（165行）
+   - **功能**：
+     - `showReportError()` - 统一的错误显示函数
+     - `showErrorDetails()` - 显示详细错误信息
+     - `showSearchError()` - 快捷方法：搜索错误
+     - `showGenerateError()` - 快捷方法：生成错误
+     - `showImageWarning()` - 快捷方法：图片警告
+   - **特性**：
+     - 根据错误码自动选择图标和颜色
+     - 显示错误发生的阶段（搜索、生成、图片等）
+     - 支持重试和查看详情操作
+     - 自动记录错误到控制台
+
+3. **更新错误处理逻辑**
+   - 🔧 修改 `report-front/components/editor/ask-ai/index.tsx`
+   - **位置1**：第1行，新增导入
+     ```typescript
+     import { showReportError, showErrorDetails } from "@/lib/error-handler";
+     ```
+   - **位置2**：第864-890行，SSE 错误事件处理
+     - 使用 `showReportError()` 替代 `toast.error()`
+     - 添加重试回调（调用 `callAi()`）
+     - 添加查看详情回调（调用 `showErrorDetails()`）
+   - **位置3**：第894-927行，catch 块错误处理
+     - 使用 `showReportError()` 替代 `toast.error()`
+     - 添加重试和查看详情功能
+
+4. **优化 Toast 样式**
+   - 🔧 修改 `report-front/components/ui/sonner.tsx`
+   - **新增样式**：
+     - 错误（error）：红色边框 + 红色背景
+     - 警告（warning）：黄色边框 + 黄色背景
+     - 信息（info）：蓝色边框 + 蓝色背景
+     - 成功（success）：绿色边框 + 绿色背景
+   - **支持暗色模式**：自动适配深色主题
+   - **描述文本**：支持多行显示（`whitespace-pre-line`）
+
+**视觉效果**：
+
+| 错误类型 | 颜色 | 图标 | 持续时间 | 操作 |
+|---------|------|------|---------|------|
+| CRITICAL | 🔴 红色 | AlertCircle / Search / Zap | 8秒 | 重试 + 查看详情 |
+| ERROR | 🟠 橙色 | XCircle / FileX | 6秒 | 重新上传 / 重试 |
+| WARNING | 🟡 黄色 | AlertTriangle / Image | 4秒 | 继续 |
+| INFO | 🔵 蓝色 | Info | 3秒 | 无 |
+
+**用户体验提升**：
+- ✅ 用户能立即识别错误的严重程度（颜色 + 图标）
+- ✅ 用户知道错误发生在哪个阶段（搜索、生成、图片等）
+- ✅ 用户可以快速采取行动（重试、查看详情、继续）
+- ✅ 警告级别的错误不会打断用户流程
+- ✅ 错误消息更加友好和具体
+
+**开发体验提升**：
+- ✅ 统一的错误处理逻辑，易于维护
+- ✅ 配置化的错误信息，易于扩展
+- ✅ 类型安全的错误处理（TypeScript）
+- ✅ 详细的错误日志，便于调试
+
+**文件变更**：
+- 新增：`report-front/lib/error-config.ts`（145行）
+- 新增：`report-front/lib/error-handler.ts`（165行）
+- 修改：`report-front/components/editor/ask-ai/index.tsx`（+44行）
+- 修改：`report-front/components/ui/sonner.tsx`（+13行）
+- 修改：`report-front/components/task-card/types.ts`（+3行，添加错误字段）
+
+**类型修复**：
+- ✅ 在 `SSEPayload` 接口中添加 `code` 和 `details` 字段
+- **原因**：支持后端统一错误格式（包含错误码和详细信息）
+- **影响**：修复 TypeScript 编译错误，确保类型安全
+
+---
+
+### 🧹 **代码质量优化**
+
+#### **清理冗余代码和死代码**
+
+**问题背景**：
+- 代码经过多次开发改造，积累了一些冗余和死代码
+- 存在引用不存在文件的代码，可能导致运行时错误
+- `__pycache__` 中有大量过期缓存文件
+
+**清理内容**：
+
+1. **删除死代码文件**
+   - ❌ 删除 `backend/app/routers/report/prompt_utils.py`
+   - **原因**：该文件第5行引用不存在的 `prompt.py` 文件，无法正常工作
+   - **影响**：无，该文件在 V3 版本中已不再使用
+
+2. **修复危险代码**
+   - ❌ 删除 `backend/app/routers/report/prompt/prompt_v3.py` 第190-197行的兼容函数
+   - **原因**：该函数引用不存在的 `prompt.py` 模块，如果被调用会导致 `ModuleNotFoundError`
+   - **影响**：无，V3 版本不需要该兼容函数
+
+3. **清理过期缓存**
+   - 🧹 清理所有 `__pycache__` 目录
+   - **原因**：缓存中包含已删除源文件的 `.pyc` 文件（如 `content_filler_prompt.cpython-311.pyc`、`outline_prompt.cpython-311.pyc` 等）
+   - **影响**：避免 Python 加载过期缓存，减少磁盘占用
+
+4. **添加文档说明**
+   - ✅ 创建 `backend/app/routers/report/prompt/backup/README.md`
+   - **内容**：说明备份文件的用途、备份时间、是否可删除
+   - **目的**：帮助开发者理解备份文件的作用，避免误删
+
+**清理结果**：
+- 删除 1 个死代码文件（`prompt_utils.py`，31行）
+- 删除 1 个危险函数（`get_prompt`，8行）
+- 清理所有过期的 Python 缓存文件
+- 新增 1 个文档文件（`backup/README.md`，35行）
+
+---
+
+#### **统一错误处理机制**
+
+**问题背景**：
+- 错误处理方式混乱：5种不同的错误处理方式
+- 错误信息格式不统一：4种不同的错误格式
+- 错误日志级别混乱：没有统一标准
+- 缺少错误恢复机制：搜索失败直接终止，不尝试降级
+
+**解决方案**：
+
+1. **创建统一错误处理模块**
+   - ✅ 新建 `backend/app/routers/report/error_handler.py`（214行）
+   - **功能**：
+     - 定义统一的错误码枚举（`ReportErrorCode`）：13种错误类型
+     - 定义错误严重程度（`ReportErrorSeverity`）：CRITICAL、ERROR、WARNING、INFO
+     - 提供统一的错误格式化函数（`format_sse_error`）
+     - 提供统一的错误日志记录函数（`log_error`）
+     - 提供错误恢复策略配置（`ERROR_RECOVERY_CONFIG`）
+
+2. **错误码分类**
+   - **搜索相关**：`SEARCH_FAILED`、`SEARCH_TIMEOUT`、`SEARCH_NO_RESULTS`
+   - **文件相关**：`FILE_INVALID_TYPE`、`FILE_PARSE_FAILED`、`FILE_TOO_LARGE`
+   - **生成相关**：`LLM_FAILED`、`LLM_TIMEOUT`、`LLM_CONTENT_INVALID`
+   - **图片相关**：`IMAGE_SEARCH_FAILED`、`IMAGE_PROXY_FAILED`
+   - **系统相关**：`STATS_RECORD_FAILED`、`UNKNOWN_ERROR`
+
+3. **统一错误格式**
+   ```json
+   {
+     "code": "SEARCH_FAILED",
+     "message": "搜索服务暂时不可用，请稍后重试",
+     "stage": "search",
+     "details": {}
+   }
+   ```
+
+4. **错误恢复策略**
+   - **CRITICAL**：严重错误，必须终止流程（如文件类型不支持）
+   - **ERROR**：错误，但可以尝试恢复（如 LLM 超时可重试）
+   - **WARNING**：警告，不影响主流程（如图片搜索失败使用占位符）
+   - **INFO**：信息，仅记录（如统计记录失败）
+
+5. **日志级别规范**
+   - **CRITICAL/ERROR**：使用 `logger.error()` + `exc_info=True`（记录堆栈）
+   - **WARNING**：使用 `logger.warning()`（不记录堆栈）
+   - **INFO**：使用 `logger.info()`（仅记录信息）
+
+**后续计划**：
+- [x] 重构 `report_router_v2.py` 使用统一错误处理 ✅
+- [ ] 添加错误恢复机制（重试、降级、忽略）
+- [ ] 前端统一错误提示样式
+
+---
+
+#### **重构 report_router_v2.py 错误处理**
+
+**问题背景**：
+- 原代码中存在5种不同的错误处理方式，缺乏统一标准
+- 错误信息格式不统一，前端难以处理
+- 错误日志级别混乱，难以过滤和监控
+
+**重构内容**：
+
+1. **统一错误处理方式**
+   - ✅ 所有错误处理都使用 `ReportError` 类的统一方法
+   - ✅ 使用 `get_error_config()` 获取错误配置（严重程度、用户消息、恢复策略）
+   - ✅ 使用 `ReportError.log_error()` 记录日志（自动选择日志级别）
+   - ✅ 使用 `ReportError.format_sse_error()` 格式化SSE错误事件
+
+2. **重构的错误处理位置**（共8处）
+   - ✅ **统计记录错误**（第111-126行）：使用 `STATS_RECORD_FAILED`，WARNING级别
+   - ✅ **搜索失败错误**（第222-237行）：使用 `SEARCH_FAILED`，CRITICAL级别
+   - ✅ **LLM生成错误**（第507-520行）：使用 `LLM_FAILED`，CRITICAL级别
+   - ✅ **图片搜索错误**（3处）：使用 `IMAGE_SEARCH_FAILED`，WARNING级别
+     - 第317-331行：单张图片搜索异常
+     - 第376-385行：图片搜索任务异常（流式阶段）
+     - 第419-428行：图片搜索任务异常（补发阶段）
+   - ✅ **图片代理错误**（第1658-1693行）：使用 `IMAGE_PROXY_FAILED`，WARNING级别
+   - ✅ **兜底错误处理**（第438-452行）：使用 `UNKNOWN_ERROR`，ERROR级别
+
+3. **统一的错误格式**
+   ```json
+   {
+     "code": "SEARCH_FAILED",
+     "message": "搜索服务暂时不可用，请稍后重试",
+     "stage": "search",
+     "details": {}
+   }
+   ```
+
+4. **统一的日志格式**
+   ```
+   [REPORT][SID:xxx][ERROR_CODE] 错误消息 | Extra: {...}
+   ```
+
+5. **错误严重程度自动映射**
+   - **CRITICAL** → `logger.error()` + `exc_info=True` + 终止流程
+   - **ERROR** → `logger.error()` + `exc_info=True` + 可恢复
+   - **WARNING** → `logger.warning()` + 不影响主流程
+   - **INFO** → `logger.info()` + 仅记录
+
+**重构效果**：
+- 代码更简洁：每个错误处理从3-5行减少到统一的模式
+- 日志更规范：统一的格式，便于搜索和分析
+- 前端更友好：统一的错误格式，便于处理和展示
+- 可维护性更高：修改错误配置只需修改 `error_handler.py`
+
+**代码变更统计**：
+- 修改文件：`backend/app/routers/report_router_v2.py`
+- 新增导入：4行（ReportError、ReportErrorCode、ReportErrorSeverity、get_error_config）
+- 重构错误处理：8处，共约60行代码
+- 代码行数变化：+35行（增加了详细的错误处理逻辑）
+
+---
+
+## [Previous] - 2025-12-17
 
 ### 🚀 **重大功能**
 

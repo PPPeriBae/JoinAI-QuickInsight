@@ -88,6 +88,10 @@ export interface SSEPayload {
   placeholder_id?: number;  // 图片占位符ID
   url?: string;             // 图片真实URL
   alt?: string;             // 图片alt文本
+
+  // 错误相关（统一错误处理）
+  code?: string;            // 错误码（如 SEARCH_FAILED, LLM_FAILED 等）
+  details?: Record<string, any>;  // 错误详细信息
 }
 
 // 任务卡片状态（两阶段流程 V3）

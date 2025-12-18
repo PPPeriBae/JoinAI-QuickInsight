@@ -186,13 +186,3 @@ def get_report_prompt(query: str, search_context: str) -> tuple[str, str]:
     )
     return REPORT_GENERATE_SYSTEM_PROMPT, user_prompt
 
-
-# 兼容旧接口
-def get_prompt(content: str) -> str:
-    """
-    兼容旧的 Markdown → HTML 接口
-    如果传入的是 Markdown 内容，仍然可以使用
-    """
-    from .prompt import MARKDOWN_TO_HTML_PROMPT
-    return MARKDOWN_TO_HTML_PROMPT.replace("{{ content }}", content)
-
