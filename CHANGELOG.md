@@ -6,7 +6,64 @@
 
 ---
 
-## [Unreleased] - 2025-12-18
+## [Unreleased] - 2025-12-19
+
+### 🔄 **博查搜索接口环境切换功能**
+
+**需求背景**：
+- 需要支持公网和内网（盘智）两种博查搜索接口
+- 通过环境变量一键切换，无需修改代码
+- 内网接口使用自定义 Header 认证，公网使用 Bearer Token
+
+**实现方案**：
+
+1. **环境变量设计**
+   - `BOCHA_ENV`: 环境切换（`dev`=公网, `prod`=内网，默认 `prod`）
+   - 公网配置：`BOCHA_API_KEY`, `BOCHA_AI_SEARCH_URL`, `BOCHA_WEB_SEARCH_URL`
+   - 内网配置：`BOCHA_PANZHI_APP_KEY`, `BOCHA_PANZHI_APP_ID`, `BOCHA_PANZHI_URL`
+
+2. **新增文件**
+   - 🆕 `backend/app/services/bocha_internal_search.py` - 内网搜索客户端
+     - 实现自定义 Header 认证（X-Server-Param, X-CurTime, X-CheckSum）
+     - 返回格式与公网 AI Search 完全一致
+   - 🆕 `backend/app/services/bocha_unified_client.py` - 统一客户端
+     - 根据 `BOCHA_ENV` 自动选择公网/内网客户端
+     - 提供单例模式和清理函数
+
+3. **修改文件**
+   - 🔧 `backend/app/config.py` - 添加博查环境配置变量
+   - 🔧 `backend/app/services/bocha_search.py` - 集成环境切换逻辑
+     - `BochaSearchService` 支持 `env` 参数
+     - `is_internal` 属性判断当前环境
+     - `search()` 和 `stream_search()` 自动选择接口
+   - 🔧 `backend/app/services/bocha_image_search.py` - 支持环境切换
+     - `BochaImageSearcher` 自动根据环境选择接口
+     - 内网模式使用自定义 Header 认证
+   - 🔧 `.env` - 添加博查搜索配置
+
+4. **认证方式对比**
+   | 环境 | 认证方式 | Header |
+   |------|---------|--------|
+   | 公网 (dev) | Bearer Token | `Authorization: Bearer {api_key}` |
+   | 内网 (prod) | 自定义签名 | `X-Server-Param`, `X-CurTime`, `X-CheckSum` |
+
+5. **使用方式**
+   ```bash
+   # 切换到内网（默认）
+   BOCHA_ENV=prod
+
+   # 切换到公网
+   BOCHA_ENV=dev
+   ```
+
+**测试验证**：
+- ✅ 内网接口连通性测试通过
+- ✅ 返回格式与公网完全一致（包含 `summary` 字段）
+- ✅ 图片搜索功能正常
+
+---
+
+## [2025-12-18]
 
 ### ✨ **报告引用功能优化**
 

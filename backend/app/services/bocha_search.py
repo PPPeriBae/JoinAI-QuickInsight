@@ -1,5 +1,9 @@
 """
 BoCha搜索统一封装
+
+支持公网/内网环境切换：
+- BOCHA_ENV=dev: 使用公网接口（Bearer Token）
+- BOCHA_ENV=prod: 使用内网接口（盘智，自定义 Header）
 """
 from __future__ import annotations
 
@@ -22,6 +26,11 @@ from .bocha_web_search import (
     BochaWebSearchClient,
     BochaWebSearchConfig,
     BochaWebSearchError,
+)
+from .bocha_internal_search import (
+    BochaInternalSearchClient,
+    BochaInternalSearchConfig,
+    BochaInternalSearchError,
 )
 
 logger = logging.getLogger(__name__)
@@ -193,25 +202,69 @@ class BochaSearchResult:
 
 
 class BochaSearchService:
-    """统一处理BoCha AI/Web搜索"""
+    """
+    统一处理BoCha AI/Web搜索
+
+    支持公网/内网环境切换：
+    - BOCHA_ENV=dev: 使用公网接口
+    - BOCHA_ENV=prod: 使用内网接口（盘智）
+    """
 
     def __init__(
         self,
         *,
-        api_key: str,
-        ai_url: str,
-        web_url: str,
+        api_key: str = "",
+        ai_url: str = "",
+        web_url: str = "",
         timeout: int = 30,
+        # 内网配置
+        internal_app_key: str = "",
+        internal_app_id: str = "",
+        internal_url: str = "",
+        # 环境
+        env: str = "dev",
     ):
-        if not api_key:
-            raise ValueError("BoCha搜索需要配置 api_key")
+        self._env = env.lower()
+        self._ai_client = None
+        self._web_client = None
+        self._internal_client = None
 
-        self._ai_client = BochaAISearchClient(
-            BochaAISearchConfig(api_key=api_key, api_url=ai_url, timeout=timeout)
-        )
-        self._web_client = BochaWebSearchClient(
-            BochaWebSearchConfig(api_key=api_key, api_url=web_url, timeout=timeout)
-        )
+        if self._env == "prod":
+            # 使用内网接口（盘智）
+            if not all([internal_app_key, internal_app_id, internal_url]):
+                logger.warning(
+                    "[BOCHA-SERVICE] 内网配置不完整，回退到公网。"
+                    "请检查 BOCHA_PANZHI_APP_KEY, BOCHA_PANZHI_APP_ID, BOCHA_PANZHI_URL"
+                )
+                self._env = "dev"
+            else:
+                logger.info(f"[BOCHA-SERVICE] 使用内网接口: {internal_url}")
+                self._internal_client = BochaInternalSearchClient(
+                    BochaInternalSearchConfig(
+                        app_key=internal_app_key,
+                        app_id=internal_app_id,
+                        url=internal_url,
+                        timeout=timeout
+                    )
+                )
+
+        if self._env == "dev":
+            # 使用公网接口
+            if not api_key:
+                raise ValueError("BoCha搜索需要配置 api_key")
+
+            logger.info(f"[BOCHA-SERVICE] 使用公网接口: {ai_url}")
+            self._ai_client = BochaAISearchClient(
+                BochaAISearchConfig(api_key=api_key, api_url=ai_url, timeout=timeout)
+            )
+            self._web_client = BochaWebSearchClient(
+                BochaWebSearchConfig(api_key=api_key, api_url=web_url, timeout=timeout)
+            )
+
+    @property
+    def is_internal(self) -> bool:
+        """是否使用内网接口"""
+        return self._env == "prod"
 
     async def search(
         self,
@@ -229,7 +282,22 @@ class BochaSearchService:
         images: List[BochaImageItem] = []
 
         try:
-            if search_type == BochaSearchType.AI:
+            if self.is_internal:
+                # 内网模式：统一使用内网接口（返回格式与公网 AI Search 一致）
+                logger.info(f"[BOCHA-SERVICE] 内网搜索: query={query}")
+                raw = await self._internal_client.search(
+                    query=query,
+                    freshness=freshness,
+                    count=count,
+                    answer=answer,
+                )
+                web_pages, images = self._extract_ai_items(raw, top_k)
+
+                # 过滤失效图片
+                images = await _filter_valid_images(images)
+
+            elif search_type == BochaSearchType.AI:
+                # 公网 AI Search
                 raw = await self._ai_client.search(
                     query=query,
                     freshness=freshness,
@@ -238,10 +306,10 @@ class BochaSearchService:
                 )
                 web_pages, images = self._extract_ai_items(raw, top_k)
 
-                # 新增：过滤失效图片
+                # 过滤失效图片
                 images = await _filter_valid_images(images)
 
-            else:  # Web search
+            else:  # Web search（仅公网支持）
                 raw = await self._web_client.search(
                     query=query,
                     summary=summary,
@@ -249,10 +317,10 @@ class BochaSearchService:
                 )
                 web_pages, images = self._extract_web_items(raw, top_k)
 
-                # 新增：过滤失效图片
+                # 过滤失效图片
                 images = await _filter_valid_images(images)
 
-        except (BochaAISearchError, BochaWebSearchError) as exc:
+        except (BochaAISearchError, BochaWebSearchError, BochaInternalSearchError) as exc:
             raise BochaSearchError(str(exc)) from exc
 
         return BochaSearchResult(
@@ -275,7 +343,17 @@ class BochaSearchService:
         conversation_id: Optional[str] = None,
     ) -> AsyncIterator[Dict[str, Any]]:
         try:
-            if search_type == BochaSearchType.AI:
+            if self.is_internal:
+                # 内网模式：不支持流式搜索，直接返回完整结果
+                logger.warning("[BOCHA-SERVICE] 内网模式不支持流式搜索，使用普通搜索")
+                result = await self._internal_client.search(
+                    query=query,
+                    freshness=freshness,
+                    count=count,
+                    answer=answer,
+                )
+                yield result
+            elif search_type == BochaSearchType.AI:
                 async for chunk in self._ai_client.stream_search(
                     query=query,
                     freshness=freshness,
@@ -290,7 +368,7 @@ class BochaSearchService:
                     count=count,
                 ):
                     yield chunk
-        except (BochaAISearchError, BochaWebSearchError) as exc:
+        except (BochaAISearchError, BochaWebSearchError, BochaInternalSearchError) as exc:
             raise BochaSearchError(str(exc)) from exc
 
     @staticmethod
@@ -516,19 +594,32 @@ _cached_service: Optional[BochaSearchService] = None
 
 
 def get_bocha_search_service() -> BochaSearchService:
+    """
+    获取 BoCha 搜索服务单例
+
+    根据 BOCHA_ENV 环境变量自动选择公网或内网接口：
+    - dev: 使用公网接口
+    - prod: 使用内网接口（盘智）
+    """
     global _cached_service
 
     if _cached_service is None:
-        if not settings.bocha_api_key:
-            logger.error("BoCha API Key 未配置")
-            raise BochaSearchError("BoCha API Key 未配置")
+        env = settings.bocha_env.lower()
 
-        logger.info("正在初始化BoCha搜索服务...")
+        logger.info(f"正在初始化BoCha搜索服务... (环境: {env})")
+
         _cached_service = BochaSearchService(
+            # 公网配置
             api_key=settings.bocha_api_key,
             ai_url=settings.bocha_ai_search_url,
             web_url=settings.bocha_web_search_url,
             timeout=settings.bocha_search_timeout,
+            # 内网配置
+            internal_app_key=settings.bocha_panzhi_app_key,
+            internal_app_id=settings.bocha_panzhi_app_id,
+            internal_url=settings.bocha_panzhi_url,
+            # 环境
+            env=env,
         )
 
     return _cached_service
