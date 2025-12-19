@@ -1,5 +1,6 @@
+
 import React, { useState, useRef, useEffect } from 'react';
-import { Message, Role } from './types';
+import { Message, Role, AppConfig, NodeData } from './types';
 
 import { searchWeb } from './services/bochaService';
 import { generateReport, ReportEvent } from './services/reportService';
@@ -8,22 +9,25 @@ import { UserMessage } from './components/Chat/UserMessage';
 import { InputArea } from './components/Chat/InputArea';
 import { FeatureIntro } from './components/Chat/FeatureIntro';
 import { SuggestionCard } from './components/Chat/SuggestionCard';
-import { SquarePen, Sun, Moon, ChevronDown } from './components/UI/Icons';
+import { SquarePen, Sun, Moon, ChevronDown, Sparkles } from './components/UI/Icons';
 import { Header } from './components/Layout/Header';
 import { verifyTicket } from './services/authService';
+import { ResearchView } from './components/DeepResearch/ResearchView';
+import { fetchProjectData, startProject } from './services/deepResearchService';
+
 
 const INITIAL_MESSAGE: Message = {
   id: 'welcome',
   role: Role.MODEL,
   content: `# Hello, I'm Lumi.
 
-> **Your Creative Companion**
-> I am designed to help you explore ideas with clarity. I can explain complex topics, draft professional emails, or simply chat.
+  > ** Your Creative Companion **
+> I am designed to help you explore ideas with clarity.I can explain complex topics, draft professional emails, or simply chat.
 
 Try asking me something like:
-*   "Explain Quantum Computing like I'm 5"
-*   "What are the benefits of Mediterranean diet?"
-*   "Design a workout plan for beginners"
+* "Explain Quantum Computing like I'm 5"
+  * "What are the benefits of Mediterranean diet?"
+  * "Design a workout plan for beginners"
 
 I'll format my responses beautifully for you with images, cards, and tables.`,
   timestamp: Date.now(),
@@ -47,8 +51,10 @@ const App: React.FC = () => {
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [showScrollBottom, setShowScrollBottom] = useState(false);
+  const [mode, setMode] = useState<'chat' | 'research'>('chat');
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLElement>(null);
+  const ticketRef = useRef<string>('');
 
   // Auth Check
   useEffect(() => {
@@ -63,6 +69,7 @@ const App: React.FC = () => {
     verifyTicket(ticket).then((res) => {
       if (res.success) {
         setIsAuthorized(true);
+        ticketRef.current = ticket;
       }
       setIsLoadingAuth(false);
     });
@@ -92,6 +99,11 @@ const App: React.FC = () => {
       localStorage.setItem('theme', 'dark');
       setIsDarkMode(true);
     }
+  }
+
+
+  const handleToggleMode = () => {
+    setMode(prev => prev === 'chat' ? 'research' : 'chat');
   };
 
   const handleNewChat = () => {
@@ -147,7 +159,7 @@ const App: React.FC = () => {
     }]);
   };
 
-  const handleSendMessage = async (text: string, file: File | null = null, attachment?: { mimeType: string; data: string }, useSearch: boolean = false) => {
+  const handleSendMessage = async (text: string, file: File | null = null, attachment?: { mimeType: string; data: string }, useSearch: boolean = false, researchConfig?: AppConfig) => {
     let finalAttachment: Message['attachment'] = attachment;
     if (file) {
       const formatSize = (bytes: number) => {
@@ -176,6 +188,71 @@ const App: React.FC = () => {
     setMessages(prev => [...prev, userMsg]);
     setIsLoading(true);
 
+    // --- Research Mode Handler ---
+    if (mode === 'research' && researchConfig) {
+      const modelMsgId = (Date.now() + 1).toString();
+      const modelMsgPlaceholder: Message = {
+        id: modelMsgId,
+        role: Role.MODEL,
+        content: '', // Research view handles content
+        timestamp: Date.now(),
+        isStreaming: true,
+        meta: {
+          researchState: {
+            project: { ...researchConfig.project, status: 'running', completion_status: 'running' } as any,
+            state: { all_nodes: {}, graphs: {}, overall_project_goal: text, root_graph_id: 'root' }
+          }
+        }
+      };
+      setMessages(prev => [...prev, modelMsgPlaceholder]);
+
+      try {
+        // Start Project (Mock)
+        const response = await startProject({
+          goal: text,
+          max_steps: researchConfig?.execution.max_execution_steps || 30,
+          config: researchConfig || {
+            llm: { provider: 'openai', model: 'gpt-4', temperature: 0.5, timeout: 60, max_retries: 3 },
+            execution: { max_concurrent_nodes: 2, max_execution_steps: 30, max_recursion_depth: 3, task_timeout_seconds: 120 },
+            cache: { enabled: true, ttl_seconds: 3600, max_size: 1000, cache_type: 'memory' },
+            project: { goal: text, max_steps: 30 }
+          }
+        });
+        // Poll for updates
+        let isComplete = false;
+        while (!isComplete && mainRef.current) { // Basic mounted check
+          try {
+            const data = await fetchProjectData();
+
+            setMessages(prev => prev.map(msg => {
+              if (msg.id !== modelMsgId) return msg;
+              return {
+                ...msg,
+                isStreaming: data.project.status === 'running',
+                meta: { ...msg.meta, researchState: data }
+              };
+            }));
+
+            if (data.project.status !== 'running') {
+              isComplete = true;
+            } else {
+              await new Promise(r => setTimeout(r, 2000)); // Poll every 2s
+            }
+          } catch (e) {
+            console.error("Polling error", e);
+            break;
+          }
+        }
+      } catch (err) {
+        console.error("Research failed", err);
+        setMessages(prev => prev.map(msg => msg.id === modelMsgId ? { ...msg, content: "Research failed to start.", isStreaming: false } : msg));
+      } finally {
+        setIsLoading(false);
+      }
+      return;
+    }
+
+    // --- Standard Chat Handler ---
     const modelMsgId = (Date.now() + 1).toString();
     const modelMsgPlaceholder: Message = {
       id: modelMsgId,
@@ -199,7 +276,7 @@ const App: React.FC = () => {
       // Track start times for each step
       const stepStartTimes: Record<number, number> = {};
 
-      await generateReport(text, file, { useSearch: true }, (event: ReportEvent) => {
+      await generateReport(text, file, { useSearch: true }, ticketRef.current, (event: ReportEvent) => {
         setMessages(prev => prev.map(msg => {
           if (msg.id !== modelMsgId) return msg;
 
@@ -209,6 +286,11 @@ const App: React.FC = () => {
           let newIsStreaming = msg.isStreaming;
 
           switch (event.event) {
+            case 'init':
+              if (event.data.message_id) {
+                newMeta.backendId = event.data.message_id;
+              }
+              break;
             case 'search_start':
               stepStartTimes[0] = Date.now();
               if (newSteps[0]) newSteps[0] = {
@@ -233,6 +315,15 @@ const App: React.FC = () => {
                   // When done, it uses 'duration'. 
                   duration: duration
                 };
+
+                // Map backend results to frontend SearchResult type
+                if (event.data.result && Array.isArray(event.data.result)) {
+                  newMeta.searchResults = event.data.result.map((item: any) => ({
+                    name: item.title,
+                    url: item.url,
+                    snippet: item.summary
+                  }));
+                }
               }
               break;
             case 'generate_start':
@@ -345,7 +436,7 @@ const App: React.FC = () => {
       style={{ background: !isDarkMode ? 'radial-gradient(ellipse 120% 25% at 50% 0%, #D9E9FF 0%, #E8E7FF 50%, #ffffff 100%)' : undefined }}
     >
       {/* Header */}
-      <Header title="聚智速览" onBack={() => window.history.back()} isDarkMode={isDarkMode} onToggleTheme={toggleTheme} />
+      <Header title={mode === 'research' ? "深度研究" : "聚智速览"} onBack={() => window.history.back()} isDarkMode={isDarkMode} onToggleTheme={toggleTheme} mode={mode} onToggleMode={handleToggleMode} />
 
       {/* Content Wrapper */}
       <div className="flex-1 flex flex-col pt-[44px] overflow-hidden relative w-full">
@@ -402,7 +493,32 @@ const App: React.FC = () => {
                   </div>
                 );
               }
+
+              // Check for Research View
+              if (msg.meta?.researchState) {
+                const nodes = Object.values(msg.meta.researchState.state?.all_nodes || {}) as NodeData[];
+                const rootNode = nodes.find(n => n.task_id === 'root');
+                const finalReport = (rootNode?.aux_data?.full_result && typeof rootNode.aux_data.full_result === 'string')
+                  ? rootNode.aux_data.full_result
+                  : null;
+
+                return (
+                  <React.Fragment key={msg.id}>
+                    <div className="w-full max-w-3xl mx-auto px-4 py-4 animate-fade-in">
+                      <ResearchView data={msg.meta.researchState} isStreaming={msg.isStreaming} />
+                    </div>
+                    {finalReport && (
+                      <ModelMessage
+                        id={`${msg.id}-report`}
+                        content={finalReport}
+                      />
+                    )}
+                  </React.Fragment>
+                );
+              }
+
               const lastUserMessageId = [...messages].reverse().find(m => m.role === Role.USER)?.id;
+
               return msg.role === Role.MODEL ? (
                 <ModelMessage
                   key={msg.id}
@@ -425,6 +541,7 @@ const App: React.FC = () => {
               );
             })}
             <div ref={messagesEndRef} />
+            <div ref={messagesEndRef} />
           </div>
         </main>
       </div>
@@ -433,6 +550,8 @@ const App: React.FC = () => {
       <InputArea
         onSend={handleSendMessage}
         isLoading={isLoading}
+        mode={mode}
+        onModeChange={setMode}
         onStopGeneration={handleStopGeneration}
         onNewTopic={handleNewTopic}
         onScrollToBottom={scrollToBottom}

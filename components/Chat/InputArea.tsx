@@ -1,16 +1,20 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { SendHorizontal, Mic, Plus, Globe, X, Camera, FileText, FileSpreadsheet, File as FileIcon, FileCode, Square, ArrowDown, Sparkles } from '../UI/Icons';
-import { Folder, Image as LucideImage, FileDigit, FileType, Brain } from 'lucide-react';
+import { Folder, Image as LucideImage, FileDigit, FileType, Brain, Settings, MessageSquare } from 'lucide-react';
 import { bridgeService } from '../../services/bridgeService';
 import { PermissionDialog } from '../UI/PermissionDialog';
+import { AppConfig } from '../../types';
+import { ConfigModal } from '../../components/DeepResearch/ConfigModal';
 
 interface InputAreaProps {
-  onSend: (message: string, file?: File | null, attachment?: { mimeType: string; data: string }, useSearch?: boolean) => void;
+  onSend: (message: string, file?: File | null, attachment?: { mimeType: string; data: string }, useSearch?: boolean, researchConfig?: AppConfig) => void;
   isLoading: boolean;
   onStopGeneration?: () => void;
   onNewTopic?: () => void;
   onScrollToBottom?: () => void;
   showScrollButton?: boolean;
+  mode?: 'chat' | 'research';
+  onModeChange?: (mode: 'chat' | 'research') => void;
 }
 
 interface SelectedFile {
@@ -28,7 +32,14 @@ const MODELS = [
   { id: 'gpt-4o', name: 'GPT-4o' }
 ];
 
-export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopGeneration, onNewTopic, onScrollToBottom, showScrollButton }) => {
+const DEFAULT_RESEARCH_CONFIG: AppConfig = {
+  llm: { provider: 'openai', model: 'gpt-4', temperature: 0.7, timeout: 30, max_retries: 3 },
+  execution: { max_concurrent_nodes: 6, max_execution_steps: 100, max_recursion_depth: 2, task_timeout_seconds: 300 },
+  cache: { enabled: true, ttl_seconds: 3600, max_size: 1000, cache_type: 'memory' },
+  project: { goal: '', max_steps: 100 }
+};
+
+export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopGeneration, onNewTopic, onScrollToBottom, showScrollButton, mode = 'chat', onModeChange }) => {
   const [input, setInput] = useState('');
   const [isSearchEnabled, setIsSearchEnabled] = useState(false);
   const [selectedModel, setSelectedModel] = useState(MODELS[0].id);
@@ -36,6 +47,11 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
   const [selectedFiles, setSelectedFiles] = useState<SelectedFile[]>([]);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [permissionDialog, setPermissionDialog] = useState<{ isOpen: boolean; type: 'camera' | 'album' | 'microphone' | null }>({ isOpen: false, type: null });
+
+  // Research Config State
+  const [showConfig, setShowConfig] = useState(false);
+  const [researchConfig, setResearchConfig] = useState<AppConfig>(DEFAULT_RESEARCH_CONFIG);
+  const configRef = useRef<HTMLDivElement>(null);
 
   // Refs
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -45,7 +61,7 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
   const isComposing = useRef(false);
   const modelSelectorRef = useRef<HTMLDivElement>(null);
 
-  // Close model selector when clicking outside
+  // Close model/config selector when clicking outside
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (modelSelectorRef.current && !modelSelectorRef.current.contains(event.target as Node)) {
@@ -59,6 +75,7 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
     };
   }, []);
 
+  // ... (Keep existing bridgeService useEffects)
   // Initialize speech recognition floating window
   useEffect(() => {
     bridgeService.initSpeechFloating((data) => {
@@ -125,14 +142,9 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
       let attachmentData = undefined;
       let fileToSend: File | null = null;
 
-      // Handle file (prefer document/other files as main file, check if image is separate)
-      // Current logic: take the first file.
       if (selectedFiles.length > 0) {
         const first = selectedFiles[0];
         fileToSend = first.file;
-
-        // Legacy support: if it's an image, also provide attachmentData for local preview if needed
-        // But generateReport v2 likely prefers the raw valid 'file'.
         if (first.type === 'image' && first.preview) {
           const base64Data = first.preview.split(',')[1];
           attachmentData = { mimeType: first.file.type, data: base64Data };
@@ -140,10 +152,17 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
       }
 
       const textToSend = input.trim();
-      // Note: Removed the auto-text "Please analyze..." to let backend handle empty text with file if supported, 
-      // or user can just type.
 
-      onSend(textToSend, fileToSend, attachmentData, isSearchEnabled);
+      // Update goal in config if research mode
+      let finalResearchConfig = undefined;
+      if (mode === 'research') {
+        finalResearchConfig = {
+          ...researchConfig,
+          project: { ...researchConfig.project, goal: textToSend }
+        };
+      }
+
+      onSend(textToSend, fileToSend, attachmentData, isSearchEnabled, finalResearchConfig);
 
       setInput('');
       setSelectedFiles([]);
@@ -170,21 +189,16 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
         };
       });
 
-      // If images, we might want to read them as DataURL for sending immediately (legacy way)
-      // For this demo, let's just add to state.
-      // If it's image input, verify type.
       if (isImageInput) {
         const invalid = newFiles.some(f => f.type !== 'image');
         if (invalid) {
           alert('Please select valid image files.');
           return;
         }
-        // Read first image as data url for legacy attachment support
         const file = newFiles[0].file;
         const reader = new FileReader();
         reader.onloadend = () => {
           const base64String = reader.result as string;
-          // Update the preview with base64 for sending
           setSelectedFiles(prev => prev.map(f => f.id === newFiles[0].id ? { ...f, preview: base64String } : f));
         };
         reader.readAsDataURL(file);
@@ -193,7 +207,6 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
       setSelectedFiles(prev => [...prev, ...newFiles]);
       setIsMenuOpen(false);
     }
-    // Reset input
     e.target.value = '';
   };
 
@@ -201,16 +214,10 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
     setSelectedFiles(prev => prev.filter(f => f.id !== id));
   };
 
-  const handleQuickAction = (action: string) => {
-    onSend(`${action} ${selectedFiles.map(f => f.name).join(', ')}`, undefined, undefined, isSearchEnabled);
-    setSelectedFiles([]);
-    setInput('');
-  };
 
   const handleCameraClick = async () => {
     const hasPermission = await bridgeService.checkCameraPermission();
     if (hasPermission) {
-      // Trigger camera input
       cameraInputRef.current?.click();
     } else {
       setPermissionDialog({ isOpen: true, type: 'camera' });
@@ -229,7 +236,6 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
   const handleVoiceClick = async () => {
     const hasPermission = await bridgeService.checkMicrophonePermission();
     if (hasPermission) {
-      // Show native speech recognition floating window
       bridgeService.showSpeechFloatWithAnimation();
     } else {
       setPermissionDialog({ isOpen: true, type: 'microphone' });
@@ -243,7 +249,6 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
     }
   };
 
-  // Auto-resize textarea
   useEffect(() => {
     if (textareaRef.current) {
       if (input === '') {
@@ -265,6 +270,7 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
         {/* Floating Function Bar */}
         <div className="absolute bottom-full left-0 w-full flex justify-center pb-3 z-20 pointer-events-none">
           <div className="flex items-center gap-3 pointer-events-auto">
+            {/* ... (Keep floating buttons same as existing logic, maybe hide for research if needed but ok for now) ... */}
             {!isLoading && !showScrollButton && (
               <button
                 onClick={onNewTopic}
@@ -303,6 +309,7 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
             <div className="flex overflow-x-auto gap-3 px-1 no-scrollbar">
               {selectedFiles.map(file => (
                 <div key={file.id} className="relative flex-shrink-0 w-[220px] bg-white dark:bg-slate-900 rounded-xl p-3 shadow-lg border border-gray-100 dark:border-slate-800 flex items-start gap-3 group">
+                  {/* ... File Card UI ... */}
                   <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-gray-50 dark:bg-slate-800 flex items-center justify-center">
                     {file.type === 'image' && file.preview && !file.preview.startsWith('data') ? (
                       <img src={file.preview} alt="preview" className="w-full h-full object-cover rounded-lg" />
@@ -335,81 +342,84 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
           {/* Left Actions */}
           <div className="flex items-center gap-0.5 pl-2 h-[58px]">
             {/* Hidden Inputs */}
-            <input
-              type="file"
-              ref={imageInputRef}
-              onChange={(e) => handleFileSelect(e, true)}
-              className="hidden"
-              accept="image/*"
-            />
-            <input
-              type="file"
-              ref={docInputRef}
-              onChange={(e) => handleFileSelect(e, false)}
-              className="hidden"
-              multiple
-            />
-            <input
-              type="file"
-              ref={cameraInputRef}
-              onChange={(e) => handleFileSelect(e, true)}
-              className="hidden"
-              accept="image/*"
-              capture="environment"
-            />
+            <input type="file" ref={imageInputRef} onChange={(e) => handleFileSelect(e, true)} className="hidden" accept="image/*" />
+            <input type="file" ref={docInputRef} onChange={(e) => handleFileSelect(e, false)} className="hidden" multiple />
+            <input type="file" ref={cameraInputRef} onChange={(e) => handleFileSelect(e, true)} className="hidden" accept="image/*" capture="environment" />
 
-            {/* Model Selector */}
-            <div className="relative" ref={modelSelectorRef}>
-              <button
-                onClick={() => setShowModelSelector(!showModelSelector)}
-                className={`p-2.5 rounded-full transition-all duration-300 flex-shrink-0 active:scale-95 ${showModelSelector ? 'text-[#4A90E5] bg-blue-50 dark:bg-blue-900/20' : 'text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800'}`}
-                title="Select Model"
-              >
-                <Brain size={20} />
-              </button>
+            {mode === 'chat' && (
+              <>
+                {/* Model Selector */}
+                <div className="relative" ref={modelSelectorRef}>
+                  <button
+                    onClick={() => setShowModelSelector(!showModelSelector)}
+                    className={`p-2.5 rounded-full transition-all duration-300 flex-shrink-0 active:scale-95 ${showModelSelector ? 'text-[#4A90E5] bg-blue-50 dark:bg-blue-900/20' : 'text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800'}`}
+                    title="Select Model"
+                  >
+                    <Brain size={20} />
+                  </button>
 
-              {/* Model Popup Menu */}
-              {showModelSelector && (
-                <div className="absolute bottom-full left-0 mb-2 w-48 bg-white dark:bg-slate-800 rounded-xl shadow-xl border border-gray-100 dark:border-slate-700 py-1 z-30 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-                  <div className="px-3 py-2 text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
-                    选择模型
-                  </div>
-                  {MODELS.map(model => (
-                    <button
-                      key={model.id}
-                      onClick={() => {
-                        setSelectedModel(model.id);
-                        setShowModelSelector(false);
-                      }}
-                      className={`w-full text-left px-4 py-2.5 text-sm flex items-center justify-between hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors
-                             ${selectedModel === model.id ? 'text-[#4A90E5] font-medium bg-blue-50/50 dark:bg-blue-900/10' : 'text-gray-700 dark:text-gray-200'}
-                          `}
-                    >
-                      {model.name}
-                      {selectedModel === model.id && <div className="w-1.5 h-1.5 rounded-full bg-[#4A90E5]" />}
-                    </button>
-                  ))}
+                  {/* Model Popup Menu */}
+                  {showModelSelector && (
+                    <div className="absolute bottom-full left-0 mb-2 w-48 bg-white dark:bg-slate-800 rounded-xl shadow-xl border border-gray-100 dark:border-slate-700 py-1 z-30 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+                      <div className="px-3 py-2 text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
+                        选择模型
+                      </div>
+                      {MODELS.map(model => (
+                        <button
+                          key={model.id}
+                          onClick={() => {
+                            setSelectedModel(model.id);
+                            setShowModelSelector(false);
+                          }}
+                          className={`w-full text-left px-4 py-2.5 text-sm flex items-center justify-between hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors
+                                 ${selectedModel === model.id ? 'text-[#4A90E5] font-medium bg-blue-50/50 dark:bg-blue-900/10' : 'text-gray-700 dark:text-gray-200'}
+                              `}
+                        >
+                          {model.name}
+                          {selectedModel === model.id && <div className="w-1.5 h-1.5 rounded-full bg-[#4A90E5]" />}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
 
-            <button
-              onClick={() => setIsSearchEnabled(!isSearchEnabled)}
-              className={`p-2.5 rounded-full transition-all duration-300 flex-shrink-0 active:scale-95 ${isSearchEnabled ? 'text-blue-500 bg-blue-50 dark:text-blue-400 dark:bg-blue-900/20' : 'text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800'}`}
-              title={isSearchEnabled ? "Web Search Active" : "Enable Web Search"}
-            >
-              <Globe size={20} />
-            </button>
+                <button
+                  onClick={() => onModeChange?.('research')}
+                  className={`p-2.5 rounded-full transition-all duration-300 flex-shrink-0 active:scale-95 text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800`}
+                  title="Switch to Deep Research"
+                >
+                  <Globe size={20} />
+                </button>
 
+                <button
+                  onClick={() => setIsMenuOpen(!isMenuOpen)}
+                  className={`p-2.5 rounded-full transition-all duration-300 flex-shrink-0 active:scale-95 ${isMenuOpen ? 'rotate-45 bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300' : 'text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800'}`}
+                  title="More Actions"
+                >
+                  <Plus size={20} />
+                </button>
+              </>
+            )}
 
+            {mode === 'research' && (
+              <div className="flex items-center gap-0.5" ref={configRef}>
+                <button
+                  onClick={() => setShowConfig(!showConfig)}
+                  className={`p-2.5 rounded-full transition-all duration-300 flex-shrink-0 active:scale-95 ${showConfig ? 'text-[#4A90E5] bg-blue-50 dark:bg-blue-900/20' : 'text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800'}`}
+                  title="Configuration"
+                >
+                  <Settings size={20} />
+                </button>
 
-            <button
-              onClick={() => setIsMenuOpen(!isMenuOpen)}
-              className={`p-2.5 rounded-full transition-all duration-300 flex-shrink-0 active:scale-95 ${isMenuOpen ? 'rotate-45 bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300' : 'text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800'}`}
-              title="More Actions"
-            >
-              <Plus size={20} />
-            </button>
+                <button
+                  onClick={() => onModeChange?.('chat')}
+                  className="p-2.5 rounded-full transition-all duration-300 flex-shrink-0 active:scale-95 text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800"
+                  title="Switch to Chat Mode"
+                >
+                  <MessageSquare size={20} />
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Text Input */}
@@ -422,7 +432,7 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
               onClick={() => setIsMenuOpen(false)}
               onCompositionStart={() => isComposing.current = true}
               onCompositionEnd={() => isComposing.current = false}
-              placeholder={isSearchEnabled ? "Search..." : "Message..."}
+              placeholder={mode === 'research' ? "Enter Research Goal..." : (isSearchEnabled ? "Search..." : "Message...")}
               className="w-full bg-transparent border-none focus:ring-0 outline-none text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 resize-none overflow-y-auto p-0 text-[16px] leading-[24px]"
               style={{ maxHeight: '96px' }}
               rows={1}
@@ -439,7 +449,7 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
                 : 'bg-[#4A90E5] text-white hover:bg-[#4A90E5]/80 shadow-md'
                 }`}
             >
-              <SendHorizontal size={20} />
+              {mode === 'research' ? <Sparkles size={20} /> : <SendHorizontal size={20} />}
             </button>
           </div>
         </div>
@@ -447,7 +457,7 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
         {/* Action Menu Panel */}
         <div className={`w-full bg-white dark:bg-slate-950 backdrop-blur-md bg-white/50 overflow-hidden transition-all duration-300 ease-in-out ${isMenuOpen ? 'h-[122px] opacity-100 border-t border-gray-100 dark:border-slate-800' : 'h-0 opacity-0 border-none'}`}>
           <div className="h-[122px] flex items-center justify-center gap-[46px]">
-            {/* Camera */}
+            {/* ... Keep quick actions ..... */}
             <button className="flex flex-col items-center gap-2 group active:scale-95 transition-transform" onClick={handleCameraClick}>
               <div className="w-[50px] h-[50px] bg-[#E5E5E5] dark:bg-slate-800 rounded-[6px] flex items-center justify-center shadow-sm group-hover:bg-[#C8C8C8] transition-colors">
                 <Camera size={24} className="text-gray-600 dark:text-gray-300" />
@@ -455,7 +465,6 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
               <span className="text-[14px] text-gray-500 dark:text-gray-400 font-medium whitespace-nowrap">拍摄</span>
             </button>
 
-            {/* Album (triggers image input) */}
             <button className="flex flex-col items-center gap-2 group active:scale-95 transition-transform" onClick={handleAlbumClick}>
               <div className="w-[50px] h-[50px] bg-[#E5E5E5] dark:bg-slate-800 rounded-[6px] flex items-center justify-center shadow-sm group-hover:bg-[#C8C8C8] transition-colors">
                 <LucideImage size={24} className="text-gray-600 dark:text-gray-300" />
@@ -463,7 +472,6 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
               <span className="text-[14px] text-gray-500 dark:text-gray-400 font-medium whitespace-nowrap">相册</span>
             </button>
 
-            {/* File (triggers doc input) */}
             <button className="flex flex-col items-center gap-2 group active:scale-95 transition-transform" onClick={() => docInputRef.current?.click()}>
               <div className="w-[50px] h-[50px] bg-[#E5E5E5] dark:bg-slate-800 rounded-[6px] flex items-center justify-center shadow-sm group-hover:bg-[#C8C8C8] transition-colors">
                 <Folder size={24} className="text-gray-600 dark:text-gray-300" />
@@ -471,7 +479,6 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
               <span className="text-[14px] text-gray-500 dark:text-gray-400 font-medium whitespace-nowrap">文件</span>
             </button>
 
-            {/* Voice */}
             <button className="flex flex-col items-center gap-2 group active:scale-95 transition-transform" onClick={handleVoiceClick}>
               <div className="w-[50px] h-[50px] bg-[#E5E5E5] dark:bg-slate-800 rounded-[6px] flex items-center justify-center shadow-sm group-hover:bg-[#C8C8C8] transition-colors">
                 <Mic size={24} className="text-gray-600 dark:text-gray-300" />
@@ -487,6 +494,14 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
         isOpen={permissionDialog.isOpen}
         onClose={() => setPermissionDialog({ isOpen: false, type: null })}
         permissionType={permissionDialog.type || 'camera'}
+      />
+
+      {/* Config Modal */}
+      <ConfigModal
+        isOpen={showConfig}
+        onClose={() => setShowConfig(false)}
+        initialConfig={researchConfig}
+        onSave={(newConfig) => setResearchConfig(newConfig)}
       />
     </div >
   );

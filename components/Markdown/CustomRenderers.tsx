@@ -32,16 +32,16 @@ const CodeBlock = ({ className, children, ...props }: any) => {
       {/* Code Header */}
       <div className="flex items-center justify-between px-4 py-2 bg-[#21252b] border-b border-gray-700">
         <span className="text-xs text-gray-400 uppercase font-mono tracking-wider">{language}</span>
-        <button 
+        <button
           onClick={handleCopy}
           className="flex items-center gap-1 text-gray-400 hover:text-white transition-colors"
           title="Copy code"
         >
-          {copied ? <Check size={14} className="text-green-400" /> : <Copy size={14} />}
+          {copied ? <Check size={14} className="text-[#4A90E5]" /> : <Copy size={14} />}
           <span className="text-[10px] uppercase font-medium">{copied ? 'Copied' : 'Copy'}</span>
         </button>
       </div>
-      
+
       {/* Syntax Highlighter */}
       <SyntaxHighlighter
         {...props}
@@ -62,12 +62,12 @@ export const MarkdownComponents: Components = {
   h1: ({ node, ...props }) => (
     <h1 className="text-3xl font-serif font-bold text-brand-800 dark:text-brand-400 mt-6 mb-4 leading-tight border-b-2 border-brand-100 dark:border-brand-900 pb-4" {...props} />
   ),
-  
+
   // 2. Section Subtitles
   h2: ({ node, ...props }) => (
     <h2 className="text-xl font-bold text-brand-900 dark:text-brand-300 mt-8 mb-3 flex items-center gap-2" {...props} />
   ),
-  
+
   // 3. Standard Text
   p: ({ node, ...props }) => (
     <p className="text-gray-700 dark:text-gray-300 leading-7 mb-4 text-[16px] tracking-wide" {...props} />
@@ -79,9 +79,9 @@ export const MarkdownComponents: Components = {
       <div className="absolute top-0 right-0 w-24 h-24 bg-brand-100 dark:bg-brand-900/20 rounded-full blur-3xl opacity-20 -mr-10 -mt-10"></div>
       <div className="flex gap-4 relative z-10">
         <div className="flex-shrink-0 mt-1">
-           <div className="w-8 h-8 rounded-full bg-brand-100 dark:bg-slate-800 flex items-center justify-center text-brand-600 dark:text-brand-400">
-             <Info size={18} strokeWidth={2.5} />
-           </div>
+          <div className="w-8 h-8 rounded-full bg-brand-100 dark:bg-slate-800 flex items-center justify-center text-brand-600 dark:text-brand-400">
+            <Info size={18} strokeWidth={2.5} />
+          </div>
         </div>
         <div className="text-brand-900 dark:text-brand-100 italic font-medium leading-relaxed flex-1">
           {children}
@@ -121,9 +121,9 @@ export const MarkdownComponents: Components = {
   img: ({ node, ...props }) => (
     <div className="my-6 group">
       <div className="overflow-hidden rounded-2xl shadow-md border border-gray-100 dark:border-slate-800 bg-gray-50 dark:bg-slate-900">
-        <img 
-          className="w-full h-auto object-cover transform group-hover:scale-[1.02] transition-transform duration-700" 
-          {...props} 
+        <img
+          className="w-full h-auto object-cover transform group-hover:scale-[1.02] transition-transform duration-700"
+          {...props}
           alt={props.alt || "AI Generated Content"}
         />
       </div>
@@ -136,7 +136,7 @@ export const MarkdownComponents: Components = {
       )}
     </div>
   ),
-  
+
   // 8. Code Blocks with Syntax Highlighting
   code: CodeBlock
 };
@@ -147,7 +147,7 @@ interface MarkdownRendererProps {
 
 export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content }) => {
   return (
-    <ReactMarkdown 
+    <ReactMarkdown
       remarkPlugins={[remarkGfm]}
       components={MarkdownComponents}
     >

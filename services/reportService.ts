@@ -1,12 +1,13 @@
 
 export interface ReportGenerationOptions {
     model?: string;
-    useSearch?: boolean;
+    useSearch?: boolean; // Kept for interface compatibility, maybe unused in new API or mapped to metadata
     searchType?: 'ai' | 'web';
     prompt?: string;
 }
 
 export type ReportEventType =
+    | 'init'
     | 'search_start'
     | 'search_done'
     | 'generate_start'
@@ -24,19 +25,27 @@ export const generateReport = async (
     query: string,
     file: File | null,
     options: ReportGenerationOptions = {},
+    ticket: string,
     onEvent: (event: ReportEvent) => void
 ) => {
     const formData = new FormData();
     formData.append('query', query);
-    if (options.model) formData.append('model', options.model);
-    if (options.useSearch !== undefined) formData.append('use_search', String(options.useSearch));
-    if (options.searchType) formData.append('search_type', options.searchType);
-    if (options.prompt) formData.append('prompt', options.prompt);
+    formData.append('mode', 'report');
+    formData.append('model', options.model || 'qwen-max');
+    formData.append('message_id', Date.now().toString());
+
+    // If we need to pass extra config, we might need a metadata field, 
+    // but the doc only shows metadata for deepinsight. 
+    // We will stick to the basic fields for now.
+
     if (file) formData.append('file', file);
 
     try {
         const response = await fetch('/agentV2/general-agent/vibe-coding/backend/api/report/generate_v2', {
             method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${ticket}`
+            },
             body: formData,
         });
 
@@ -69,6 +78,8 @@ export const generateReport = async (
                         onEvent({ event: eventType, data });
                     } catch (e) {
                         console.error('Error parsing SSE json data:', e);
+                        // In case of error but we want to show raw text? 
+                        // Usually backend sends valid JSON.
                     }
                 }
             }
