@@ -280,7 +280,7 @@ export function DashboardInfo() {
                   <div className="font-bold text-purple-600">{dashboardData?.totalCalls.ppt.toLocaleString()}</div>
                 </div>
                 <div className="text-center p-2 bg-green-50 rounded-md">
-                  <div className="text-xs text-gray-600">报告助手</div>
+                  <div className="text-xs text-gray-600">聚智快览</div>
                   <div className="font-bold text-green-600">{dashboardData?.totalCalls.report.toLocaleString()}</div>
                 </div>
               </div>

@@ -1082,7 +1082,7 @@ export function AskAI({
             placeholder={
               uploadedReportFile
                 ? "可以输入额外提示词（可选），或直接点击发送重新生成"
-                : "请输入报告主题，或上传文件生成报告"
+                : "请输入快览主题，或上传文件生成快览"
             }
             value={prompt}
             onChange={(e) => {
@@ -1133,7 +1133,7 @@ export function AskAI({
                 </span>
                 {isAiWorking && reportProgress.stage && (
                   <span className="text-xs text-muted-foreground">
-                    ({reportProgress.stage === 'generating' ? '报告生成中' : '完成'})
+                    ({reportProgress.stage === 'generating' ? '快览生成中' : '完成'})
                   </span>
                 )}
               </div>

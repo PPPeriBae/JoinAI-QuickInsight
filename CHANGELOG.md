@@ -6,7 +6,48 @@
 
 ---
 
-## [Unreleased] - 2025-12-19
+## [Unreleased] - 2025-12-22
+
+### 🐛 **修复聚智快览调用量统计失效问题**
+
+**问题背景**：
+- 数据看板中聚智快览调用量一直显示为 10，长期使用后仍不增长
+- 部分前端页面仍显示旧名称"报告助手"
+
+**问题原因**：
+1. **统计记录参数错误**：`report_router_v2.py` 中调用 `record_ai_call("report_v2")`，但 `stats_service` 只接受 `"ui"`, `"ppt"`, `"report"` 三种 mode，导致 `"report_v2"` 被识别为未知模式，统计记录直接失败
+2. **文案遗漏**：部分页面在之前的产品名称更新中被遗漏，仍显示"报告助手"
+
+**修复内容**：
+
+1. **修复统计记录参数**
+   - 🔧 `backend/app/routers/report_router_v2.py` 第 116 行
+   - `"report_v2"` → `"report"`
+   - 修复后每次调用聚智快览都会正确记录统计
+
+2. **统一产品名称文案**
+   - 🔧 `report-front/components/editor/header/dashboard-info.tsx` 第 283 行
+     - `"报告助手"` → `"聚智快览"`
+   - 🔧 `ui-front/components/editor/index.tsx` 第 103、108 行
+     - 跳转确认提示：`"报告助手"` → `"聚智快览"`
+   - 🔧 `report-front/components/editor/ask-ai/index.tsx` 第 1085、1136 行
+     - 输入框 placeholder：`"报告主题"` → `"快览主题"`
+     - 进度提示：`"报告生成中"` → `"快览生成中"`
+
+**修改文件**：
+- `backend/app/routers/report_router_v2.py`
+- `report-front/components/editor/header/dashboard-info.tsx`
+- `ui-front/components/editor/index.tsx`
+- `report-front/components/editor/ask-ai/index.tsx`
+
+**效果**：
+- ✅ 聚智快览调用量统计正常记录
+- ✅ 所有前端页面统一显示"聚智快览"
+- ✅ 数据看板显示正确的产品名称
+
+---
+
+## [2025-12-19]
 
 ### 🔄 **博查搜索接口环境切换功能**
 
