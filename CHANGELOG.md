@@ -8,6 +8,22 @@
 
 ## [Unreleased] - 2025-12-22
 
+### 🎨 **优化报告 HTML 模板结构**
+
+**优化内容**：
+- 将内联的 `.blacklist-btn` 样式迁移到 `report-components.css`
+- 生成的 HTML `<head>` 部分更加干净简洁
+
+**修改文件**：
+- `shared/public/libs/css/report-components.css`：新增图片黑名单按钮样式（`.blacklist-btn`、`.image-wrapper-blacklist`）
+- `report-front/components/editor/ask-ai/index.tsx`：移除内联 `<style>` 标签
+
+**效果**：
+- ✅ 生成的 HTML 文件更简洁（`<head>` 减少约 35 行）
+- ✅ 样式统一管理在 CSS 文件中，便于维护
+
+---
+
 ### 🐛 **修复聚智快览调用量统计失效问题**
 
 **问题背景**：

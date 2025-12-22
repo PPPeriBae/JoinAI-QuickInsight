@@ -266,41 +266,6 @@ function assembleFullHtml(title: string, bodyContent: string): string {
   <base href="${baseUrl}">
   <link rel="stylesheet" href="libs/css/report-components.css">
   <script src="libs/js/lucide.min.js"></script>
-  <style>
-    /* V3.1 新增："拉黑"按钮样式（放在右下角） */
-    .blacklist-btn {
-      position: absolute;
-      bottom: 8px;
-      right: 8px;
-      padding: 6px 12px;
-      background: rgba(220, 38, 38, 0.9);
-      color: white;
-      border: none;
-      border-radius: 4px;
-      font-size: 11px;
-      font-weight: 500;
-      cursor: pointer;
-      opacity: 0;
-      transition: opacity 0.2s ease, background 0.2s ease;
-      z-index: 10;
-      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
-      white-space: nowrap;
-      max-width: calc(100% - 16px);
-    }
-
-    .image-container:hover .blacklist-btn,
-    .image-wrapper-blacklist:hover .blacklist-btn {
-      opacity: 1;
-    }
-
-    .blacklist-btn:hover {
-      background: rgba(185, 28, 28, 1);
-    }
-
-    .blacklist-btn:active {
-      transform: scale(0.95);
-    }
-  </style>
 </head>
 <body>
 ${bodyContent}
