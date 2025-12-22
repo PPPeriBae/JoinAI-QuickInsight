@@ -161,6 +161,19 @@ const App: React.FC = () => {
     }]);
   };
 
+  // Normalize image URL so mobile clients (not on localhost) can fetch backend images
+  const normalizeImageUrl = (rawUrl: string): string => {
+    try {
+      const parsed = new URL(rawUrl);
+      if (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1') {
+        parsed.hostname = window.location.hostname;
+      }
+      return parsed.toString();
+    } catch {
+      return rawUrl;
+    }
+  };
+
   const handleSendMessage = async (text: string, file: File | null = null, attachment?: { mimeType: string; data: string }, useSearch: boolean = false, researchConfig?: AppConfig) => {
     let finalAttachment: Message['attachment'] = attachment;
     if (file) {
@@ -372,9 +385,18 @@ const App: React.FC = () => {
               }
               break;
             case 'image_ready':
-              const { placeholder_id, url } = event.data;
+              const { placeholder_id, url, alt, original_alt, hostpage_name } = event.data;
               if (placeholder_id && url) {
-                newMeta.images = { ...newMeta.images, [placeholder_id]: url };
+                const key = String(placeholder_id);
+                newMeta.images = {
+                  ...newMeta.images,
+                  [key]: {
+                    url: normalizeImageUrl(url), // normalizeImageUrl(url)
+                    alt,
+                    originalAlt: original_alt,
+                    hostpageName: hostpage_name
+                  }
+                };
               }
               break;
             case 'done':

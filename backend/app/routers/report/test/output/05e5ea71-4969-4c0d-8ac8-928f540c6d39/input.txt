@@ -1,0 +1,387 @@
+JoinAI Code 
+1. 核⼼ UML（类图）
+uses
+instantiate
+uses read/search tools
+Extension
++activate(context)
++deactivate()
+HostProvider
++window/workspace/env/diff
++createWebviewProvider(type)
++createDiffViewProvider()
+«abstract»
+WebviewProvider
+-controller: Controller
++getHtmlContent()
++dispose()
++getClientId()
+Controller
++task?: Task
++stateManager: StateManager
++initTask(...)
++postStateToWebview()
++handleWebviewAsk()
+StateManager
++onPersistenceError
++initialize()
++setGlobalState()
++loadTaskSettings()
+Task
++taskState: TaskState
++contextManager
++toolExecutor: ToolExecutor
++api: ApiHandler
++handleWebviewAskResponse()
+TaskState
+ToolExecutor
++execute(block)
++register(handler)
+ProjectAnalyzer
++analyze()
++sendAnalysisMessage()
+JoinAIAnalyzeProjectHandler
+JoinAIGeneratePlanHandler
+«interface»
+ApiHandler
++createMessage(systemPrompt, messages)
+WorkspaceRootManager
+FileChangeAggregator
+说明 
+Extension  是 VSCode ⼊⼝，负责初始化 HostProvider、WebviewProvider 与所有命令。
+HostProvider  抽象宿主 API，WebviewProvider  管理 Webview 实例及与 UI 的通信。
+Controller  作为中枢，协调状态、鉴权、任务、MCP 与 UI 事件。
+Task  负责上下⽂、模型交互与⼯具编排，通过 ToolExecutor  执⾏⼯具。
+JoinAIAnalyzeProjectHandler + ProjectAnalyzer  与 JoinAIGeneratePlanHandler  组成项⽬级智能分析/规划链路。
+2. API 依赖图
+
+External APIs
+Core Services
+UI Layer
+Host Layer
+VSCode API
+gRPC
+window/workspace/env/diff
+postMessage
+HTTPS
+VSCode Terminal API
+Protocol Buffers
+fs
+fs
+Anthropic/OpenRouter/OpenAI/...
+TerminalManager
+GitIntegration
+BrowserSession
+MCPServers
+PostHog
+StateManager
+WorkspaceRootManager
+McpHub
+TelemetryService
+ToolExecutor
+Task
+ContextManager
+ApiHandler
+WebviewUI
+WebviewProvider
+Controller
+VSCode Extension API
+Extension
+HostBridge
+HostProvider
+SharedProto
+Disk
+WorkspaceFS
+说明 
+Webview ↔ Controller：通过 shared/WebviewMessage  + Proto/gRPC 定义的消息协议完成状态同步与事件传递。
+HostBridge gRPC：standalone/hostbridge  或 VSCode 扩展内置客户端为 HostProvider 提供统⼀
+window/workspace/env/diff 接⼝。
+LLM Providers：core/api/providers/*  使⽤策略类向外部 REST/GRPC 模型服务发起请求。
+⼯具依赖：ToolExecutor  驱动终端（VSCode Terminal API）、Git、浏览器、MCP/诊断等整合服务，读取/写⼊⼯作区
+⽂件系统。
+存储与遥测：StateManager 读写磁盘状态（Global/Workspace/Secrets），TelemetryService 发送 PostHog 事件。
+3. API 依赖细表 
+4. 项⽬说明
+4.1 项⽬概览
+src ⽬录实现了 JoinAI VSCode 扩展的全部核⼼逻辑：激活⼊⼝ src/extension.ts （第 1 ⾏）将宿主 VSCode API、
+调⽤⽅
+依赖 API
+作⽤
+Controller
+HostProvider.window/workspace
+UI 提示、打开 Webview、Workspace
+操作
+src/co
+Controller
+StateManager
+缓存/持久化设置、任务历史
+src/co
+Task
+ApiHandler
+流式调⽤ LLM
+(Anthropic/OpenAI/OpenRouter 等)
+src/co
+Task
+ToolExecutor
+调⽤
+read_file/list_files/execute_command
+等⼯具
+src/co
+ToolExecutor
+TerminalManager
+Shell 命令执⾏/监听
+src/in
+JoinAIAnalyzeProjectHandler
+ProjectAnalyzer
+⾃动调⽤只读⼯具进⾏项⽬分析
+src/co
+JoinAIGeneratePlanHandler
+Webview 消息协议
+推送规划卡⽚、审批按钮
+src/co
+McpHub
+MCP Servers
+执⾏外部⼯具
+src/se
+TelemetryService
+PostHog API
+遥测上报
+src/se
+
+React Webview UI、LLM 编排、上下⽂采集、⼯具/终端集成和遥测打通，形成"Webview ↔ Controller ↔ Task Engine
+↔ Services/Integrations"的层次结构。
+业务⽬标集中在"代码智能协助"：从 Webview 接收会话/命令，构建上下⽂、调⽤多家模型、驱动终端/⽂件操作并把结果
+同步回 UI 与历史。
+4.2 ⽬录结构与模块职责 
+src/core：扩展核⼼（webview 管理、Controller、Task 引擎、上下⽂/提示词/忽略规则/存储/⼯作区管理等）。
+src/core/controller/index.ts （第 1 ⾏）和 src/core/task/index.ts （第 1 ⾏）是数据流的关键。
+src/services：跨平台服务（账号/鉴权、遥测、Feature Flag、搜索、dictation、MCP、ripgrep 等）。如
+src/services/telemetry/index.ts （第 1 ⾏）提供懒加载的遥测代理。
+src/integrations：具体⼯具集成（终端、Git、Diagnostics、通知、MCP Checkpoints、浏览器等）；例如
+src/integrations/terminal/TerminalManager.ts （第 1 ⾏）封装 VSCode Terminal Shell Integration。
+src/shared：前后端共享协议、类型、⼯具（Proto、Webview 消息、storage 定义等）。配合同⽬录 generated/ 下的
+gRPC/Proto 代码（grpc-js, nice-grpc) 保证跨进程通信的契约。
+src/hosts & src/generated/hosts：HostProvider 抽象、VSCode 适配层、HostBridge gRPC 客户端，向上提供
+window/workspace/env API ( src/hosts/host-provider.ts  第 1 ⾏)。
+src/webview、webview-ui：Webview React UI（src/webview/components/TaskPlanning.tsx  第 1 ⾏是示例⾃定义组
+件）。借助 core/webview/WebviewProvider.ts（第 1 ⾏）输出 HTML 并注⼊ window.joinaiClientId。
+src/common.ts（第 1 ⾏）：不同宿主复⽤的初始化/清理逻辑（迁移数据、Telemetry 初始化、公告提示等）。
+其它：
+src/api（LLM Provider 策略表 src/core/api/index.ts  第 1 ⾏）
+src/standalone（独⽴ hostbridge 和 protobus 服务）
+src/exports（开放 API）
+src/dev（开发命令）
+src/test（端到端、场景和任务测试）
+src/utils（FS/Path/Env 帮助）
+4.3 架构图 
+4.4 核⼼模块说明
+宿主桥接层：HostProvider 封装 VSCode/Standalone Host，通过 gRPC 客户端向统⼀接⼝暴露 window/workspace/diff
+能⼒，并提供 Webview/Diff Provider ⼯⼚（src/hosts/host-provider.ts  第 1 ⾏）。任何平台差异都集中在此，增强
+可扩展性。
+Webview层：core/webview/WebviewProvider.ts（第 1 ⾏）负责实例管理（Sidebar/Tab）、CSP、静态资源路径、
+[VSCode Host APIs]
+        |
+        v
+HostBridge gRPC  <--->  HostProvider facade (`src/hosts/host-provider.ts:1`)
+        |
+        +--> WebviewProvider (Sidebar/Tab) -> React Webview UI (postMessage)
+        |
+        +--> Controller (`src/core/controller/index.ts:1`)
+                |-- StateManager <--> Disk/Secrets (`src/core/storage/StateManager.ts:1`)
+                |-- Auth/Account/OCA services
+                |-- McpHub + FeatureFlags + Telemetry
+                |-- WorkspaceRootManager (`src/core/workspace/WorkspaceRootManager.ts:1`)
+                |-- Task Engine (`src/core/task/index.ts:1`)
+                          |-- ContextManager / PromptRegistry
+                          |-- ApiHandler Strategy (`src/core/api/index.ts:1`)
+                          |-- ToolExecutor -> Integrations (Terminal/Git/Browser/Notifications)
+                          |-- FileChangeAggregator / Checkpoints / FocusChain
+                |
+                +--> Webview UI subscriptions (`src/core/controller/ui/*`)
+
+clientId 分发和全局 dispose。Webview UI 的事件通过 subscribeTo*.ts 注册
+( src/core/controller/ui/initializeWebview.ts  第 1 ⾏等) 回传 Controller。
+Controller：src/core/controller/index.ts （第 1 ⾏）是业务中枢。职责包括：状态持久化、鉴权账户恢复、MCP
+Hub 初始化、Workspace Root 检测、⽂件变更聚合、历史更新、Telemetry、UI 事件处理。它根据 UI 请求构建/重建
+Task，处理模式切换、按钮事件等。
+Task Engine：src/core/task/index.ts （第 1 ⾏）组合上下⽂采集、提示词⽣成、Slash 指令解析、⼯具执⾏、模型流
+式响应解析、⾃动审批、终端控制、Checkpoints、Focus Chain 等。它通过 ApiHandler (Strategy) 调⽤不同模型，利⽤
+ToolExecutor 调⽤ integrations（终端、Git、Browser、Diff、Notifications 等）实现⾃动化迭代。
+StateManager & Storage：src/core/storage/StateManager.ts （第 1 ⾏）提供内存缓存 + 延迟写⼊ + chokidar 监视
++ Secret 管理 + Task Setting Filter，确保 UI 状态（ExtensionState）与磁盘⼀致，并在异常时⾃动恢复。
+Services & Integrations：src/integrations/terminal/TerminalManager.ts （第 1 ⾏）、
+src/services/browser/UrlContentFetcher.ts 、src/services/feature-flags 、src/services/telemetry/index.ts
+（第 1 ⾏）等封装对外依赖（终端、浏览器抓取、PostHog、Feature Flag、Dictation、Ripgrep 搜索、Tree-sitter
+AST）。
+Shared/Generated：src/shared/proto  与 src/generated/grpc-js  提供 Proto 定义与 gRPC stub，
+src/shared/WebviewMessage.ts 、src/shared/ExtensionMessage.ts  定义 UI/Extension 消息契约，保证类型安全。
+Workspace/Context：WorkspaceRootManager ( src/core/workspace/WorkspaceRootManager.ts  第 1 ⾏) 处理多根⼯
+作区、VCS 检测；ContextManager（位于 src/core/context）负责⽂件/诊断/规则上下⽂；JoinAICodeIgnoreController
+处理忽略列表；Prompt 系列 ( src/core/prompts ) 构建系统提示。
+UI 交互：src/core/controller/ui/initializeWebview.ts （第 1 ⾏）在 Webview 启动时推送模型/公告并刷新
+provider；subscribeTo* ⽂件将 UI 事件译成 Controller 或 Host 调⽤，形成 Observer 模式。
+4.5 关键业务流程图 
+附加数据流： 
+StateManager 监听 taskHistory.json 外部修改并实时同步 UI ( src/core/storage/StateManager.ts  第 1 ⾏)。
+MCP Marketplace、模型清单等通过 UI 订阅在初始化时推送 ( src/core/controller/ui/initializeWebview.ts  第 1
+⾏)。
+终端 shell integration 输出实时流向 Task/Telemetry ( src/integrations/terminal/TerminalManager.ts  第 1 ⾏)，⽤于
+Auto-approval 及错误检测。
+4.6 技术栈与设计模式
+⽤户发起⼀次 AI 会话/任务
+[Webview React UI] 
+   --postMessage-->  Controller.handleWebviewAsk (`src/core/controller/index.ts:1`)
+        |
+        +--> StateManager 读取当前模式/设置
+        +--> WorkspaceRootManager & ContextManager 收集上下⽂ (⽂件、git、诊断、rules)
+        +--> Task Engine 初始化/复⽤ (`src/core/task/index.ts:1`)
+                 |
+                 +--> PromptRegistry + parseSlashCommands + Mentions
+                 +--> ApiHandler (Strategy) 建⽴流式请求 -> LLM
+                 +--> Streaming parser -> MessageStateHandler -> sendPartialMessageEvent
+                 +--> 根据模型建议触发 ToolExecutor
+                           |
+                           +--> TerminalManager 运⾏命令 (`src/integrations/terminal/TerminalManager.ts:1`)
+                           +--> DiffViewProvider/Git/Browser/... (integrations services)
+                 +--> FileChangeAggregator 把结果写⼊ state/history
+        |
+        +--> Controller.sendStateUpdate -> Webview (via shared proto)
+        +--> History/Telemetry 更新, 任务缓存持久化
+
+语⾔/框架：TypeScript + Node APIs、VSCode Extension API、React Webview（VSCode Webview UI Toolkit）、
+gRPC (nice-grpc, grpc-js)、Protocol Buffers、Axios、Execa。
+AI/后端：多家 LLM Provider (Anthropic/OpenAI/OpenRouter/Groq/Qwen 等) 通过 Strategy 模式封装
+( src/core/api/index.ts  第 1 ⾏)，⽀持思维链、Deep Thinking。
+宿主集成：VSCode commands/webview/terminal API、Shell Integration、Clipboard、DiffView、Workspace
+Filesystem。
+遥测/分析：PostHog、Feature Flags、⾃研 TelemetryService Proxy ( src/services/telemetry/index.ts  第 1 ⾏)。
+设计模式：
+Singleton：HostProvider, TelemetryService, JoinAIAccountService, McpHub。
+Strategy：ApiHandler 针对不同 Provider；WorkspaceRootManager.detectVcs 针对 VCS。
+Observer/Publisher：Webview UI 订阅 (subscribeTo... ⽂件)、StateManager debounce + watcher。
+Factory：HostProvider 创建 Webview/Diff Provider；TelemetryProviderFactory。
+Facade：Controller 将⼤量服务统⼀暴露给 UI。
+Proxy：Telemetry 懒加载代理 ( src/services/telemetry/index.ts  第 1 ⾏)。
+Command：VSCode commands 注册 ( src/extension.ts  第 1 ⾏ plus core/controller/commands/*)。
+5. 项⽬级代码⽣成 
+5.1 项⽬级代码⽣成的整体流程 
+"项⽬级代码⽣成"可以理解为三段链路：
+5.1.1 项⽬分析（只读阶段） 
+触发⽅式：LLM 在 JoinAI 模式下调⽤⼯具 joinai_analyze_project 。
+路由与⼊⼝：
+Task 中的 ToolExecutor 收到 ToolUse，通过 ToolExecutorCoordinator 路由到 JoinAIAnalyzeProjectHandler
+（src/core/task/tools/handlers/JoinAIAnalyzeProjectHandler.ts  第 23 ⾏）。
+Handler 创建 ProjectAnalyzer 实例（src/core/task/tools/analyzers/ProjectAnalyzer.ts  第 47 ⾏），并调⽤
+analyze() 。
+分析器内部流程：
+使⽤ getAnalysisPlanningSystemPrompt  构造"项⽬分析规划"系统提示词
+（src/core/task/tools/analyzers/analysis-planning-prompt.ts  第 23 ⾏），引导 LLM 输出⼀组只读⼯具调⽤
+计划（JSON 数组，包含 read_file / list_files / search_files ）。
+按迭代执⾏计划中的⼯具调⽤（通过 TaskConfig ⾥的 coordinator 和通⽤⼯具 handler）：
+list_files  → ListFilesToolHandler  等
+read_file  → ReadFileToolHandler
+search_files  → SearchFilesToolHandler
+不断累积：
+toolCallHistory （执⾏历史）
+fileContentsMap （⽂件完整内容）
+detectedTechnologies  / architectureInsights  等分析信息
+同时更新 taskState （isAnalyzingProject 、analysisSubToolCalls 、currentAnalysisPhase  等），通过
+postStateToWebview  把"分析卡⽚"实时同步到 UI。
+5.1.2 ⽣成项⽬级执⾏计划（规划阶段）
+分析成功后，LLM 会⽤⼯具 joinai_generate_plan  给出带 <todolist>  与 <buttons>  的规划⽂本。
+路由：
+
+仍由 ToolExecutor → ToolExecutorCoordinator 路由到 JoinAIGeneratePlanHandler
+（src/core/task/tools/handlers/JoinAIGeneratePlanHandler.ts  第 33 ⾏）。
+规划 Handler ⼯作：
+从 block.params.generated_plan  取出原始规划，解析掉按钮块后，调⽤：
+normalizePlanTextToChecklist  / sanitizeChecklistFormatting  等⼯具，⽣成标准 Markdown checklist（- [ ] 
+... ）。
+更新 taskState  中的⼀系列字段，例如：
+joinaiPlanToolState （状态/进度）
+pendingJoinAIPlanContent  / pendingJoinAIPlanChecklist  / pendingJoinAIPlanButtons
+isAwaitingPlanApproval  / isAwaitingPlanResponse  等
+通过 uiHelpers.say  + postStateToWebview  把规划卡⽚推给 Webview，并等待⽤户"批准/修改/拒绝"。
+5.1.3 执⾏计划并⽣成代码（执⾏阶段）
+⽤户在 UI 中批准 checklist 后，前端通过 Webview 消息告诉 Controller，Controller 会：
+切换任务模式为执⾏态（togglePlanActMode("act", ...) ，src/core/controller/index.ts  第 304 ⾏）；
+更新 TaskState.isPlanApprovedAndExecuting  等字段。
+后续每个 checklist 项 对应的实际动作由 LLM 继续输出 tool call（write_to_file  / execute_command  /
+replace_in_file  等），在 ToolExecutor.registerToolHandlers()  中可以看到所有可⽤⼯具：
+src/core/task/ToolExecutor.ts  第 274 ⾏起：
+写⽂件/规则：WriteToFileToolHandler  + SharedToolHandler  映射到
+JoinAIDefaultTool.FILE_NEW / FILE_EDIT / NEW_RULE
+执⾏命令：ExecuteCommandToolHandler
+搜索/读⽂件：SearchFilesToolHandler  / ReadFileToolHandler
+这些⼯具 handler 最终驱动：
+VSCode 终端（TerminalManager ，src/integrations/terminal/TerminalManager.ts  第 1 ⾏）
+⽂件系统（通过 fs/vscode.workspace 等）
+Git/浏览器/MCP 其他集成
+FileChangeAggregator  与 TaskHistory  会记录变更和执⾏结果，更新到状态与历史。
+⼩结：“项⽬级代码⽣成”= JoinAI 模式下的“项⽬分析⼯具 + 规划⼯具 + 通⽤⽂件/终端⼯具”组成的⼯作流，核⼼⼊⼝是
+JoinAIAnalyzeProjectHandler 、ProjectAnalyzer  和 JoinAIGeneratePlanHandler ，真正写⽂件/跑命令仍通过通⽤
+⼯具完成。
+5.2 实现路径总览（代码位置） 
+⼯具注册与调度：
+src/core/task/ToolExecutor.ts （第 274 ⾏）：registerToolHandlers()  注册 JoinAI 专⽤⼯具 + 通⽤⼯具
+src/core/task/tools/ToolExecutorCoordinator.ts （第 58 ⾏）：⼯具协调器
+src/shared/tools.ts （第 1 ⾏）：⼯具枚举 JoinAIDefaultTool
+项⽬分析：
+src/core/task/tools/handlers/JoinAIAnalyzeProjectHandler.ts （第 23 ⾏）
+src/core/task/tools/analyzers/ProjectAnalyzer.ts （第 47 ⾏）
+src/core/task/tools/analyzers/analysis-planning-prompt.ts （第 23 ⾏）：分析阶段 system prompt
+规划与执⾏：
+src/core/task/tools/handlers/JoinAIGeneratePlanHandler.ts （第 33 ⾏）
+src/core/task/tools/handlers/JoinAIQuickExecuteHandler.ts （第 63 ⾏）
+src/core/task/focus-chain/*  & TaskState ：规划 checklist、执⾏进度
+5.3 修改/优化⼊⼿点
+可以按以下顺序动⼿：
+1. 先理解当前⾏为（只读调研阶段）
+
+按上述路径阅读⼏遍：
+JoinAIAnalyzeProjectHandler  → ProjectAnalyzer.analyze()
+analysis-planning-prompt.ts  的提示词（控制每次分析调⽤哪些只读⼯具）
+JoinAIGeneratePlanHandler.execute()  看它如何解析 generated_plan  并写⼊ TaskState
+同时看 ToolExecutor.registerToolHandlers() ，建⽴对"⼯具名 → handler"的整体认识
+2. 明确你想改的维度
+常⻅需求：
+分析阶段太慢/不够智能 → 调整分析策略/缓存
+规划不符合你想要的 checklist 结构 → 调整 JoinAIGeneratePlanHandler  和相关 Utils
+想要更强的"项⽬级⽣成 API" → 在 Host 或 Service 层再包⼀层，对外暴露更直接的⼊⼝
+根据⽬标选择对应模块：
+分析策略 → 改 ProjectAnalyzer  + analysis-planning-prompt.ts
+规划格式/按钮逻辑 → 改 JoinAIGeneratePlanHandler  + focus-chain/utils
+执⾏策略（并发/顺序/安全） → 改 Task 内对⼯具调⽤的顺序/约束，或扩展 ToolExecutor
+5.4 修改示例思路
+1. 如果想让"项⽬分析更快、更可控"
+在 ProjectAnalyzer  中：
+调整 maxIterations  的默认值与配置来源
+利⽤ fileContentsMap  和 analyzedFiles  做更 aggressive 的去重与缓存
+把 fullContext （尤其是 fileContents  和 projectStructure ）持久化到 StateManager ，供后续任务复⽤
+在 analysis-planning-prompt.ts ：
+细化三阶段建议（⽐如限制递归层级、限定搜索⽬录、根据项⽬类型切换策略）
+为你的场景增加强约束，例如优先分析 src/core  或特定 domain ⽬录
+2. 如果想让"⽣成计划更适合代码⽣成"
+在 JoinAIGeneratePlanHandler.execute()  中：
+收紧对 <todolist>  解析的规则，让每⼀项都包含更多结构信息（模块名/⽂件路径/操作类型）
+把 planBundle  中的 checklist 转成更结构化的 TaskState  字段（⽐如 plannedOperations: {type, file, 
+description}[] ），⽅便后续⼯具直接消费
+必要时调整系统提示（在 system prompt 中强化"每⼀项都要落到具体⽂件/操作"的约束）
+3. 增加或调整外部⼊⼝（可选）
+如果你希望在 Host 层（⽐如 services/ai ) 有⼀个更直接的"项⽬级代码⽣成接⼝"：
+实现 src/services/ai/handlers/CodeGenerationHandler.ts （第 3 ⾏）⾥的空壳，让它：
+通过已有 API 触发 Task/ToolExecutor 中的 joinai_analyze_project  + joinai_generate_plan
+或者直接复⽤ ProjectAnalyzer  + ⼀个简化版的规划⽣成逻辑，对外暴露为
+generateProjectCode(request)
+同时在 Controller 或 exports ⾥加⼀个⼊⼝⽅法调⽤这个 Handler
+5.5 验证与回归
+1. 单元测试
+src/core/task/tools/__tests__  下已有⼀些 JoinAI ⼯具测试，可以仿照添加覆盖
+为 ProjectAnalyzer 、JoinAIGeneratePlanHandler  添加针对你改动的测试⽤例（例如：新提示词下的⼯具序列⻓
+度、规划 checklist 格式）
+2. 集成/场景测试
+
+src/test/scenarios 、src/test/task  ⾥加⼀个"项⽬级⽣成"场景，模拟从分析→规划→执⾏整个流程
+3. ⼿动测试
+在 VSCode 中启动扩展（你这边可以 F5 打开 Extension Host），切到 JoinAI 模式，触发项⽬分析和规划，看 UI 卡
+⽚与代码变更是否符合预期

@@ -34,7 +34,7 @@ REPORT_GENERATE_SYSTEM_PROMPT = """你是一名专业的内容研究员和网页
 TITLE: 【15字以内的标题】
 
 <div class="title-group">
-  <span class="title-tag">聚智速览 · 基于AI搜索生成</span>
+  <span class="title-tag">聚智快览 · 基于AI搜索生成</span>
   <h1 class="title-group-main">【与TITLE相同】</h1>
   <hr class="title-hr">
 </div>
@@ -67,6 +67,27 @@ TITLE: 【15字以内的标题】
 
 ### 2. 段落
 `<p>段落内容，可使用<strong>加粗</strong>强调</p>`
+
+### 2.1 引用标记（重要！用于追踪内容来源）
+- **每个段落**（<p>）的内容末尾，添加引用标记标注信息来源
+- **格式**：`<span class="cite-ref" data-refs="来源编号">[来源编号]</span>`
+- **来源编号**：对应搜索结果中 [1]、[2]、[3] 的序号，多个来源用逗号分隔
+- **位置**：紧跟在段落文字后，`</p>` 标签之前
+
+**示例**：
+```html
+<!-- 内容主要来自来源[1] -->
+<p>这是一段内容<span class="cite-ref" data-refs="1">[1]</span></p>
+
+<!-- 内容综合了来源[1]和来源[3] -->
+<p>这是另一段内容<span class="cite-ref" data-refs="1,3">[1,3]</span></p>
+```
+
+**规则**：
+- 只有使用了搜索结果中的信息时才添加引用标记
+- 如果段落内容来自多个来源，列出所有相关来源编号
+- 不要在标题（h1, h2, h3）中添加引用标记
+- 引用标记会显示为蓝色的上标数字，用户可以点击查看来源详情
 
 ### 3. 列表
 ```html
@@ -159,6 +180,7 @@ REPORT_GENERATE_USER_PROMPT_TEMPLATE = """请基于以下搜索结果，生成�
 - [ ] 列表组件（ul/ol）：1-3个 ✓
 - [ ] 表格组件（table）：1-2个 ✓
 - [ ] 图片占位符：1-2张 ✓
+- [ ] 引用标记（cite-ref）：每个段落都要标注来源 ✓
 
 ### 4. 输出格式
 - 第一行：`TITLE: 标题`
@@ -185,14 +207,4 @@ def get_report_prompt(query: str, search_context: str) -> tuple[str, str]:
         search_context=search_context
     )
     return REPORT_GENERATE_SYSTEM_PROMPT, user_prompt
-
-
-# 兼容旧接口
-def get_prompt(content: str) -> str:
-    """
-    兼容旧的 Markdown → HTML 接口
-    如果传入的是 Markdown 内容，仍然可以使用
-    """
-    from .prompt import MARKDOWN_TO_HTML_PROMPT
-    return MARKDOWN_TO_HTML_PROMPT.replace("{{ content }}", content)
 

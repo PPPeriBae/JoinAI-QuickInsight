@@ -96,6 +96,13 @@ export interface NodeData {
   timestamp_completed: string | null;
 }
 
+export interface ImageMeta {
+  url: string;
+  alt?: string;
+  originalAlt?: string;
+  hostpageName?: string;
+}
+
 export interface AllNodes {
   [key: string]: NodeData;
 }
@@ -156,7 +163,7 @@ export interface Message {
     sourceCount?: number;
     responseTime?: string;
     searchResults?: SearchResult[];
-    images?: Record<string, string>;
+    images?: Record<string, ImageMeta>;
     steps?: Step[];
     backendId?: string;
     researchState?: ApiResponse; // Store full research project state here

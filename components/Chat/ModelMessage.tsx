@@ -4,7 +4,7 @@ import { Sparkles, Globe, LinkIcon, Check, Aperture } from '../UI/Icons';
 import { getIcon } from './HeroIcon';
 import { MarkdownRenderer } from '../Markdown/CustomRenderers';
 import { MessageActions } from './MessageActions';
-import { SearchResult, StepSource } from '../../types';
+import { SearchResult, StepSource, ImageMeta } from '../../types';
 import { StepsIndicator, Step } from '../UI/StepsIndicator';
 import './report.css';
 
@@ -16,7 +16,7 @@ interface ModelMessageProps {
   searchResults?: SearchResult[];
   onRegenerate?: () => void;
   steps?: Step[];
-  images?: Record<string, string>;
+  images?: Record<string, ImageMeta>;
 }
 
 export const ModelMessage: React.FC<ModelMessageProps> = ({
@@ -36,29 +36,14 @@ export const ModelMessage: React.FC<ModelMessageProps> = ({
 
     let processed = content;
 
-    // 1. Replace entire <img> tags with placeholders if the image isn't ready.
-    // This regex looks for <img ... src="IMAGE_PLACEHOLDER_id" ... />
-    // It captures attributes before and after src to ensure we match the whole tag.
-    // Note: This relies on the format being somewhat standard HTML.
-    processed = processed.replace(/<img[^>]+src=["']IMAGE_PLACEHOLDER_(\d+)["'][^>]*>/g, (match, id) => {
-      if (images && images[id]) {
-        // Image is ready, replace just the SRC in the original match (preserving other attributes if needed)
-        // Or simpler: return a standard clean image tag with the new URL.
-        // Using a reconstruction assumes we don't need original attributes like width/height if they weren't set.
-        // But let's try to be safe: replace the src inside the match.
-        return match.replace(/IMAGE_PLACEHOLDER_\d+/, images[id]);
+    // 1. Image Placeholders
+    // Replace placeholder strings with either real image (if ready) or loading SVG + hash for tracking.
+    processed = processed.replace(/IMAGE_PLACEHOLDER_(\d+)/g, (match, pid) => {
+      const imgInfo = images?.[pid];
+      if (imgInfo?.url) {
+        return imgInfo.url;
       }
-      // Image not ready: Return a nice DIV placeholder
-      return `
-            <div class="image-gen-placeholder">
-                <div class="placeholder-icon">
-                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" class="animate-pulse" stroke="currentColor" stroke-width="2">
-                       <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
-                    </svg>
-                </div>
-                <div class="placeholder-text">Generating Image...</div>
-            </div>
-    `;
+      return `${LOADING_PLACEHOLDER}#id=${pid}`;
     });
 
     // 2. Citation Badges: Convert [n] or [n, m] to interactive badges
@@ -85,17 +70,10 @@ export const ModelMessage: React.FC<ModelMessageProps> = ({
       return svg || match; // Fallback to original if icon not found
     });
 
-    // 3. Fallback: If strict regex didn't match (e.g. non-standard HTML attributes), 
-    // run the simple text replacement just in case, using the old SVG data URI.
-    processed = processed.replace(/IMAGE_PLACEHOLDER_(\d+)/g, (match, id) => {
-      if (images && images[id]) {
-        return images[id];
-      }
-      return LOADING_PLACEHOLDER;
-    });
+    // 3. Fallback: Replaced logic merged into Step 1.
 
     return processed;
-  }, [content]); // Removed 'images' dependency to avoid re-renders causing flicker
+  }, [content, images]); // depend on images so we can swap to real URL on next render
 
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [selectedSources, setSelectedSources] = useState<StepSource[]>([]);
@@ -106,29 +84,50 @@ export const ModelMessage: React.FC<ModelMessageProps> = ({
     const container = document.getElementById(`message-content-${id}`);
     if (!container) return;
 
-    Object.entries(images).forEach(([placeholderId, realUrl]) => {
-      // Find by data attribute
-      const img = container.querySelector(`img[data-placeholder-id="${placeholderId}"]`);
-      if (img) {
-        const imgEl = img as HTMLImageElement;
-        // Check src to avoid redundant updates
-        if (imgEl.getAttribute('src') !== realUrl) {
-          imgEl.setAttribute('src', realUrl);
-          imgEl.removeAttribute('data-placeholder-id');
-          imgEl.classList.remove('img-loading', 'img-placeholder', 'animate-pulse');
+    const replaceOne = (placeholderId: string, info: ImageMeta) => {
+      if (!info?.url) return;
 
-          const wrapper = imgEl.closest('.image-wrapper');
-          if (wrapper) wrapper.classList.remove('loading');
-
-          const caption = wrapper?.querySelector('.img-caption');
-          if (caption) {
-            caption.textContent = '生成完成';
-            setTimeout(() => caption.remove(), 2000);
+      // 优先通过 data-placeholder-id（兼容 iframe 版本的占位符）
+      const byDataId = container.querySelector(`img[data-placeholder-id="${placeholderId}"]`) as HTMLImageElement | null;
+      if (byDataId) {
+        if (byDataId.src !== info.url) byDataId.src = info.url;
+        if (info.alt || info.originalAlt) {
+          byDataId.alt = info.alt || info.originalAlt || byDataId.alt;
+          const caption = byDataId.nextElementSibling;
+          if (caption && caption.classList.contains('img-caption')) {
+            caption.textContent = info.alt || info.originalAlt || caption.textContent || '';
           }
         }
+        byDataId.classList.remove('img-loading', 'img-placeholder', 'animate-pulse');
+        byDataId.removeAttribute('data-placeholder-id');
+        return;
       }
-    });
-  }, [images, id]);
+
+      // 兼容 src 中的占位符（带 hash 的 data-uri 或直接 IMAGE_PLACEHOLDER_X）
+      const imgs = container.querySelectorAll('img');
+      imgs.forEach(img => {
+        let rawSrc = img.getAttribute('src') || '';
+        try { rawSrc = decodeURIComponent(rawSrc); } catch {}
+        const hashMatch = rawSrc.match(/#id=(\d+)/);
+        const placeholderMatch = rawSrc.match(/IMAGE_P[LA]*CE?H?O?L?DER_(\d+)/i);
+        const matchedId = hashMatch?.[1] || placeholderMatch?.[1];
+        if (matchedId && matchedId === placeholderId) {
+          if (img.src !== info.url) img.src = info.url;
+          if (info.alt || info.originalAlt) {
+            img.alt = info.alt || info.originalAlt || img.alt;
+            const caption = img.nextElementSibling;
+            if (caption && caption.classList.contains('img-caption')) {
+              caption.textContent = info.alt || info.originalAlt || caption.textContent || '';
+            }
+          }
+          img.classList.remove('img-loading', 'img-placeholder', 'animate-pulse');
+          img.removeAttribute('data-placeholder-id');
+        }
+      });
+    };
+
+    Object.entries(images).forEach(([pid, info]) => replaceOne(pid, info));
+  }, [images, id, content]); // include content so late-arriving placeholders get replaced when HTML streams in
 
   // Citation Click Handling
   useEffect(() => {

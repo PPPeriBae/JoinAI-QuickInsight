@@ -1,6 +1,20 @@
+"""
+博查图片搜索器
+
+支持公网/内网环境切换：
+- BOCHA_ENV=dev: 使用公网接口（Bearer Token）
+- BOCHA_ENV=prod: 使用内网接口（盘智，自定义 Header）
+"""
 import requests
 import json
 import logging
+import base64
+import hashlib
+import math
+import time
+import uuid
+
+from app.config import settings
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
@@ -8,54 +22,108 @@ handler = logging.StreamHandler()
 handler.setFormatter(logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(message)s'))
 logger.addHandler(handler)
 
+
 class BochaImageSearcher:
     """
-    博查图片搜索器 - 使用 AI Search API
+    博查图片搜索器 - 支持公网/内网环境切换
 
     优势：
     1. 自动过滤音频/音乐相关内容
     2. 返回 hostPage 的 name 和 summary，可用于内容验证
     3. 图片来源更多样化，不受域名白名单限制
+    4. 支持公网/内网环境切换
     """
-    def __init__(self, api_key, url="https://api.bocha.cn/v1/ai-search"):
-        self.api_key = api_key
-        # 使用 AI Search API（不再使用 Web Search）
-        self.url = url.replace("web-search", "ai-search")  # 自动转换
-        logger.info(f"[BOCHA-IMAGE-SEARCH] 初始化，使用 AI Search API: {self.url}")
+    def __init__(self, api_key=None, url=None):
+        # 根据环境变量决定使用哪个接口
+        self._env = settings.bocha_env.lower()
+
+        if self._env == "prod":
+            # 内网模式（盘智）
+            self._app_key = settings.bocha_panzhi_app_key
+            self._app_id = settings.bocha_panzhi_app_id
+            self._url = settings.bocha_panzhi_url
+
+            if not all([self._app_key, self._app_id, self._url]):
+                logger.warning("[BOCHA-IMAGE-SEARCH] 内网配置不完整，回退到公网")
+                self._env = "dev"
+                self._init_public(api_key, url)
+            else:
+                logger.info(f"[BOCHA-IMAGE-SEARCH] 使用内网接口: {self._url}")
+        else:
+            self._init_public(api_key, url)
+
+    def _init_public(self, api_key, url):
+        """初始化公网模式"""
+        self._env = "dev"
+        self.api_key = api_key or settings.bocha_api_key
+        self.url = (url or settings.bocha_ai_search_url).replace("web-search", "ai-search")
+        logger.info(f"[BOCHA-IMAGE-SEARCH] 使用公网接口: {self.url}")
+
+    def _get_internal_headers(self):
+        """生成内网接口认证 Header"""
+        capabilityname = "semantic0000000000000000"
+        _uuid = "".join(str(uuid.uuid4()).split("-"))
+
+        xServerParam = {
+            "appid": self._app_id,
+            "csid": self._app_id + capabilityname + _uuid
+        }
+        xCurTime = str(math.floor(time.time()))
+        xServerParam_encoded = str(
+            base64.b64encode(json.dumps(xServerParam).encode("utf-8")),
+            encoding="utf8"
+        )
+        xCheckSum = hashlib.md5(
+            bytes(self._app_key + xCurTime + xServerParam_encoded, encoding="utf8")
+        ).hexdigest()
+
+        return {
+            "X-Server-Param": xServerParam_encoded,
+            "X-CurTime": xCurTime,
+            "X-CheckSum": xCheckSum,
+            "Content-Type": "application/json"
+        }
+
+    @property
+    def is_internal(self):
+        """是否使用内网接口"""
+        return self._env == "prod"
 
     def search(self, query, category="all", count=10):
         """
-        使用 AI Search API 搜索图片
+        搜索图片（自动选择公网/内网接口）
 
         :param query: 搜索关键词
         :param category: 类别（已废弃，保留参数兼容性）
         :param count: 返回数量 (1-50)
-        :return: [{"title": "标题", "url": "图片URL", "hostpage_name": "页面标题", "hostpage_summary": "页面摘要", ...}]
+        :return: [{"title": "标题", "url": "图片URL", ...}]
         """
-
         # 优化 Query：添加"图片"关键词，提高图片搜索准确性
         optimized_query = f"{query} 图片"
+        logger.info(f"[BOCHA-IMAGE-SEARCH] 搜索词='{optimized_query}' (环境: {self._env})")
 
-        logger.info(f"[BOCHA-IMAGE-SEARCH] 搜索词='{optimized_query}'")
-
-        headers = {
-            "Authorization": f"Bearer {self.api_key}",
-            "Content-Type": "application/json"
-        }
-
-        # AI Search API 的 Payload（不支持 include 参数）
         payload = {
             "query": optimized_query,
-            "freshness": "noLimit",  # 不限制时间范围
-            "answer": False,         # 不需要 AI 生成答案
-            "stream": False          # 非流式响应
+            "freshness": "noLimit",
+            "answer": False,
+            "count": count
         }
 
         try:
-            logger.info(f"[BOCHA-IMAGE-SEARCH] 发送请求...payload={payload}")
-            response = requests.post(self.url, headers=headers, json=payload, timeout=15)
+            if self.is_internal:
+                # 内网请求
+                headers = self._get_internal_headers()
+                logger.info(f"[BOCHA-IMAGE-SEARCH] 内网请求...payload={payload}")
+                response = requests.post(self._url, headers=headers, json=payload, timeout=15)
+            else:
+                # 公网请求
+                headers = {
+                    "Authorization": f"Bearer {self.api_key}",
+                    "Content-Type": "application/json"
+                }
+                logger.info(f"[BOCHA-IMAGE-SEARCH] 公网请求...payload={payload}")
+                response = requests.post(self.url, headers=headers, json=payload, timeout=15)
 
-            # 检查 HTTP 状态码
             if response.status_code != 200:
                 logger.error(f"[BOCHA-IMAGE-SEARCH] 请求失败 (状态码 {response.status_code}): {response.text}")
                 return []

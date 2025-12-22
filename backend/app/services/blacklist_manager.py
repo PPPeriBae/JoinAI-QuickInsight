@@ -35,7 +35,7 @@ class BlacklistManager:
         ("qiantucdn.com", "anti_hotlink", "千图网，有防盗链"),
         ("nximg.cn", "anti_hotlink", "宁夏图片网，有防盗链（302 重定向）"),
         ("dtstatic.com", "anti_hotlink", "凤凰网 CDN，有防盗链（403 Forbidden，x-error-info: RefererWhite）"),
-        ("csdnimg.cn", "anti_hotlink", "CSDN 图床，有防盗链（403 Forbidden）"),
+        # ("csdnimg.cn", "anti_hotlink", "CSDN 图床，有防盗链（403 Forbidden）"),  # 已移除：代理方案可以 100% 绕过
 
         # 广告内容多的域名
         ("itc.cn", "advertisement", "搜狐号，广告内容多"),

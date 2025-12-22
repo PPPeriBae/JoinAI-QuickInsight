@@ -21,12 +21,19 @@ from pathlib import Path
 from typing import Optional, List, Dict, Any, Tuple
 
 from fastapi import APIRouter, HTTPException, File, UploadFile, Form
-from fastapi.responses import StreamingResponse
+from fastapi.responses import StreamingResponse, Response
+import httpx
 
 from .juzhi_llm_api import create_openai_client
 from .report.file_utils import extract_text_and_images, get_file_title, validate_file_extension
 from .report.models import SSEEventType
 from .report.prompt.prompt_v3 import get_report_prompt as get_report_prompt_v3
+from .report.error_handler import (
+    ReportError,
+    ReportErrorCode,
+    ReportErrorSeverity,
+    get_error_config,
+)
 
 from app.database import get_database
 from app.services.bocha_search import (
@@ -108,7 +115,15 @@ async def generate_report_v2(
             stats_service = StatsService(db)
             await stats_service.record_ai_call("report_v2")
     except Exception as e:
-        logger.warning(f"[REPORT-V2][SID:{session_id}] 统计记录失败: {e}")
+        # 统计记录失败不影响主流程，仅记录日志
+        error_config = get_error_config(ReportErrorCode.STATS_RECORD_FAILED)
+        ReportError.log_error(
+            session_id=session_id,
+            error_code=ReportErrorCode.STATS_RECORD_FAILED,
+            severity=error_config["severity"],
+            message="统计记录失败",
+            exception=e
+        )
 
     # ✅ 在返回 StreamingResponse 之前先读取文件内容
     # 避免在生成器内部读取时请求上下文已关闭导致 "read of closed file" 错误
@@ -190,10 +205,23 @@ async def generate_report_v2(
                             images=search_result.images,
                         )
                         
+                        # 构建来源列表供前端显示
+                        sources = [
+                            {
+                                "id": idx,
+                                "title": page.title,
+                                "url": page.url,
+                                "snippet": page.snippet or page.summary or "",
+                                "site_name": page.site_name or ""
+                            }
+                            for idx, page in enumerate(search_result.web_pages, start=1)
+                        ]
+
                         yield _format_sse(SSEEventType.SEARCH_DONE, {
                             "message": f"搜索完成，找到 {len(search_result.web_pages)} 条结果",
                             "type": "search",
-                            "result_count": len(search_result.web_pages)
+                            "result_count": len(search_result.web_pages),
+                            "sources": sources
                         })
                         
                         logger.info(f"[REPORT-V2][SID:{session_id}] 搜索完成: {len(search_result.web_pages)} 条结果")
@@ -205,11 +233,20 @@ async def generate_report_v2(
                         })
                         
                 except BochaSearchError as e:
-                    logger.error(f"[REPORT-V2][SID:{session_id}] 搜索失败: {e}")
-                    yield _format_sse(SSEEventType.ERROR, {
-                        "message": f"搜索失败: {str(e)}",
-                        "stage": "search"
-                    })
+                    # 搜索失败是严重错误，需要终止流程
+                    error_config = get_error_config(ReportErrorCode.SEARCH_FAILED)
+                    ReportError.log_error(
+                        session_id=session_id,
+                        error_code=ReportErrorCode.SEARCH_FAILED,
+                        severity=error_config["severity"],
+                        message="搜索服务调用失败",
+                        exception=e
+                    )
+                    yield _format_sse(SSEEventType.ERROR, ReportError.format_sse_error(
+                        error_code=ReportErrorCode.SEARCH_FAILED,
+                        message=error_config["user_message"],
+                        stage="search"
+                    ))
                     return
             
             # 检查是否有素材
@@ -265,11 +302,12 @@ async def generate_report_v2(
                     )
 
                     if result:
-                        url = result.get("url")
+                        url = result.get("url")  # 代理 URL（用于前端显示）
+                        original_url = result.get("original_url")  # 原始 URL（用于去重）
                         hostpage_name = result.get("hostpage_name", "")
 
-                        if url:
-                            used_urls.add(url)  # 添加到已使用集合，避免重复
+                        if original_url:
+                            used_urls.add(original_url)  # ✅ 使用原始 URL 去重，避免重复选中相同图片
 
                             # 保留 LLM 原始描述，hostPage 信息只用于评分和筛选
                             # 不再用 hostPage name 替换描述
@@ -277,7 +315,7 @@ async def generate_report_v2(
 
                             return {
                                 "placeholder_id": placeholder_id,
-                                "url": url,
+                                "url": url,  # 返回代理 URL
                                 "alt": alt_text,  # 直接使用 LLM 原始描述
                                 "original_alt": alt_text,
                                 "hostpage_name": hostpage_name  # 保留用于日志（可选）
@@ -290,7 +328,16 @@ async def generate_report_v2(
                         "failed": True
                     }
                 except Exception as e:
-                    logger.warning(f"[REPORT-V3][SID:{session_id}] 图片{placeholder['id']}搜索异常: {e}")
+                    # 图片搜索失败不影响主流程，仅记录日志
+                    error_config = get_error_config(ReportErrorCode.IMAGE_SEARCH_FAILED)
+                    ReportError.log_error(
+                        session_id=session_id,
+                        error_code=ReportErrorCode.IMAGE_SEARCH_FAILED,
+                        severity=error_config["severity"],
+                        message=f"图片{placeholder['id']}搜索异常",
+                        exception=e,
+                        extra={"placeholder_id": placeholder['id'], "alt": placeholder.get('alt')}
+                    )
                     return {
                         "placeholder_id": placeholder['id'],
                         "failed": True
@@ -340,7 +387,15 @@ async def generate_report_v2(
                                     sent_image_ids.add(result['placeholder_id'])
                                     logger.info(f"[REPORT-V3][SID:{session_id}] 图片实时发送: id={result['placeholder_id']}, url={result['url'][:50]}...")
                         except Exception as e:
-                            logger.warning(f"[REPORT-V3][SID:{session_id}] 图片搜索任务异常: {e}")
+                            # 图片搜索任务异常，不影响主流程
+                            error_config = get_error_config(ReportErrorCode.IMAGE_SEARCH_FAILED)
+                            ReportError.log_error(
+                                session_id=session_id,
+                                error_code=ReportErrorCode.IMAGE_SEARCH_FAILED,
+                                severity=error_config["severity"],
+                                message="图片搜索任务异常（流式阶段）",
+                                exception=e
+                            )
 
             logger.info(f"[REPORT-V3][SID:{session_id}] HTML生成完成，流式过程中已启动 {len(pending_search_tasks)} 个搜索任务")
 
@@ -375,7 +430,15 @@ async def generate_report_v2(
                                 sent_image_ids.add(result['placeholder_id'])
                                 logger.info(f"[REPORT-V3][SID:{session_id}] 图片补发: id={result['placeholder_id']}, url={result['url'][:50]}...")
                     except Exception as e:
-                        logger.warning(f"[REPORT-V3][SID:{session_id}] 图片搜索任务异常: {e}")
+                        # 图片搜索任务异常（补发阶段），不影响主流程
+                        error_config = get_error_config(ReportErrorCode.IMAGE_SEARCH_FAILED)
+                        ReportError.log_error(
+                            session_id=session_id,
+                            error_code=ReportErrorCode.IMAGE_SEARCH_FAILED,
+                            severity=error_config["severity"],
+                            message="图片搜索任务异常（补发阶段）",
+                            exception=e
+                        )
 
             # ========== 完成 ==========
             yield _format_sse(SSEEventType.DONE, {
@@ -386,11 +449,20 @@ async def generate_report_v2(
             logger.info(f"[REPORT-V3][SID:{session_id}] 报告生成完成")
             
         except Exception as e:
-            logger.error(f"[REPORT-V2][SID:{session_id}] 生成失败: {e}", exc_info=True)
-            yield _format_sse(SSEEventType.ERROR, {
-                "message": f"生成失败: {str(e)}",
-                "stage": "unknown"
-            })
+            # 兜底错误处理：捕获所有未处理的异常
+            error_config = get_error_config(ReportErrorCode.UNKNOWN_ERROR)
+            ReportError.log_error(
+                session_id=session_id,
+                error_code=ReportErrorCode.UNKNOWN_ERROR,
+                severity=error_config["severity"],
+                message="报告生成过程中发生未知错误",
+                exception=e
+            )
+            yield _format_sse(SSEEventType.ERROR, ReportError.format_sse_error(
+                error_code=ReportErrorCode.UNKNOWN_ERROR,
+                message=error_config["user_message"],
+                stage="unknown"
+            ))
     
     return StreamingResponse(
         generate_stream(),
@@ -480,8 +552,19 @@ async def _generate_html_stream_v3(
         logger.info(f"[REPORT-V3][SID:{session_id}] HTML 生成完成，耗时: {llm_duration:.0f}ms, 字符数: {len(full_content)}")
 
     except Exception as e:
-        logger.error(f"[REPORT-V3][SID:{session_id}] HTML 生成失败: {e}", exc_info=True)
-        yield f"<html><body><h1>生成失败</h1><p>{str(e)}</p></body></html>"
+        # LLM生成失败是严重错误，但不应返回HTML错误页面
+        # 应该通过SSE ERROR事件通知前端
+        error_config = get_error_config(ReportErrorCode.LLM_FAILED)
+        ReportError.log_error(
+            session_id=session_id,
+            error_code=ReportErrorCode.LLM_FAILED,
+            severity=error_config["severity"],
+            message="HTML生成失败",
+            exception=e
+        )
+        # 注意：这里不能 yield ERROR事件，因为这是在生成器函数内部
+        # 错误会被外层的 try-except 捕获并处理
+        raise
 
 
 def _extract_image_placeholders_from_html(html_chunk: str) -> List[Dict[str, Any]]:
@@ -1434,9 +1517,20 @@ async def _search_with_multiple_words(
             )
             logger.debug(f"[IMAGE-SEARCH] 已启动异步防盗链检测任务: {selected_url[:60]}...")
 
+        # 1.8 包装成代理 URL（绕过防盗链，用于报告生成和保存长图）
+        from urllib.parse import quote
+        import os
+
+        # 从环境变量获取后端地址（与前端配置保持一致）
+        # NEXT_PUBLIC_API_URL 格式：http://localhost:8079/agentV2/general-agent/vibe-coding/backend
+        api_url = os.getenv("NEXT_PUBLIC_API_URL", "http://localhost:8079/agentV2/general-agent/vibe-coding/backend")
+        proxy_url = f"{api_url}/api/report/proxy-image?url={quote(selected_url)}"
+        logger.info(f"[IMAGE-SEARCH] 返回代理 URL: {proxy_url[:80]}...")
+
         return {
             "title": display_title,
-            "url": selected_url,
+            "url": proxy_url,  # 返回代理 URL
+            "original_url": selected_url,  # 保留原始 URL（用于日志和调试）
             "hostpage_name": best_candidate.get("hostpage_name", ""),
             "hostpage_summary": best_candidate.get("hostpage_summary", "")
         }
@@ -1528,3 +1622,85 @@ async def _process_image_placeholders(
     processed_content = _replace_image_placeholders(markdown_content, images, max_replace=2)
 
     return processed_content, len(images)
+
+
+@router.get("/proxy-image")
+async def proxy_image(url: str):
+    """
+    代理图片，绕过防盗链
+    用于报告生成和保存长图
+
+    解决两个问题：
+    1. 防盗链问题：通过伪造 Referer 头绕过防盗链检测
+    2. CORS 问题：添加 CORS 头，允许前端读取图片像素数据
+
+    Args:
+        url: 原始图片 URL
+
+    Returns:
+        图片内容，带 CORS 头和缓存头
+    """
+    try:
+        logger.info(f"[PROXY-IMAGE] 代理图片: {url}")
+
+        # 从 URL 中提取域名，设置为 Referer（绕过防盗链）
+        from urllib.parse import urlparse
+        parsed = urlparse(url)
+        referer = f"{parsed.scheme}://{parsed.netloc}/"
+
+        async with httpx.AsyncClient(timeout=10.0, follow_redirects=True) as client:
+            response = await client.get(
+                url,
+                headers={
+                    "Referer": referer,  # 伪造 Referer，绕过防盗链
+                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+                }
+            )
+            response.raise_for_status()
+
+            logger.info(f"[PROXY-IMAGE] 代理成功: {url}, 大小: {len(response.content)} bytes")
+
+            return Response(
+                content=response.content,
+                media_type=response.headers.get("content-type", "image/jpeg"),
+                headers={
+                    "Access-Control-Allow-Origin": "*",  # 允许跨域
+                    "Cache-Control": "public, max-age=3600",  # 浏览器缓存 1 小时
+                }
+            )
+    except httpx.HTTPStatusError as e:
+        # HTTP错误：使用统一日志，但保持HTTPException（因为这是REST API）
+        error_config = get_error_config(ReportErrorCode.IMAGE_PROXY_FAILED)
+        ReportError.log_error(
+            session_id="proxy",  # 代理接口没有session_id
+            error_code=ReportErrorCode.IMAGE_PROXY_FAILED,
+            severity=error_config["severity"],
+            message=f"图片代理HTTP错误: {e.response.status_code}",
+            exception=e,
+            extra={"url": url[:100], "status_code": e.response.status_code}
+        )
+        raise HTTPException(status_code=e.response.status_code, detail=f"图片代理失败: HTTP {e.response.status_code}")
+    except httpx.TimeoutException as e:
+        # 超时错误
+        error_config = get_error_config(ReportErrorCode.IMAGE_PROXY_FAILED)
+        ReportError.log_error(
+            session_id="proxy",
+            error_code=ReportErrorCode.IMAGE_PROXY_FAILED,
+            severity=error_config["severity"],
+            message="图片代理超时",
+            exception=e,
+            extra={"url": url[:100]}
+        )
+        raise HTTPException(status_code=504, detail="图片代理超时")
+    except Exception as e:
+        # 其他错误
+        error_config = get_error_config(ReportErrorCode.IMAGE_PROXY_FAILED)
+        ReportError.log_error(
+            session_id="proxy",
+            error_code=ReportErrorCode.IMAGE_PROXY_FAILED,
+            severity=error_config["severity"],
+            message="图片代理失败",
+            exception=e,
+            extra={"url": url[:100]}
+        )
+        raise HTTPException(status_code=500, detail=f"图片代理失败: {str(e)}")

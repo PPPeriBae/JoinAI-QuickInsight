@@ -31,10 +31,19 @@ class Settings(BaseSettings):
     offline_mode: bool = False  # 禁用离线模式，使用真实AI API
     
     # BoCha搜索配置
+    # 环境切换：dev=公网, prod=内网（盘智）
+    bocha_env: str = "prod"  # 默认使用内网
+
+    # 公网配置
     bocha_api_key: str = "sk-1e44df1508b04172a8bb161f3a9b2d3d"
     bocha_ai_search_url: str = "https://api.bocha.cn/v1/ai-search"
     bocha_web_search_url: str = "https://api.bocha.cn/v1/web_search"
     bocha_search_timeout: int = 30
+
+    # 内网配置（盘智）
+    bocha_panzhi_app_key: str = ""
+    bocha_panzhi_app_id: str = ""
+    bocha_panzhi_url: str = ""
 
     # 模型配置
     # SiliconFlow API配置
@@ -57,8 +66,9 @@ class Settings(BaseSettings):
         return [origin.strip() for origin in self.allowed_origins.split(",")]
     
     class Config:
-        env_file = ".env"
+        env_file = "../.env"  # 项目根目录的 .env 文件
         case_sensitive = False
+        extra = "ignore"  # 忽略 .env 中未定义的字段
 
 
 # 全局设置实例

@@ -98,18 +98,72 @@ ${content}
     if (!element) return;
 
     try {
+      // Helper: Wait for images to load
+      const waitForImages = (el: HTMLElement): Promise<void> => {
+        const images = Array.from(el.querySelectorAll('img'));
+        const promises = images.map((img) => {
+          if (img.complete && img.naturalWidth > 0) return Promise.resolve();
+          return new Promise<void>((resolve) => {
+            img.onload = () => resolve();
+            img.onerror = () => resolve();
+            // Timeout to prevent hanging
+            setTimeout(resolve, 3000);
+          });
+        });
+        return Promise.all(promises).then(() => { });
+      };
+
+      // Unwrap images from overflow-hidden containers to prevent clipping during capture
+      // (Specifically targets MarkdownRenderer style wrappers)
+      const containerInfo: Array<{
+        container: HTMLElement;
+        parent: Node;
+        nextSibling: Node | null;
+        img: HTMLImageElement;
+      }> = [];
+
+      element.querySelectorAll('div.overflow-hidden, .image-wrapper').forEach((container) => {
+        const img = container.querySelector('img');
+        if (img && container.parentNode) {
+          containerInfo.push({
+            container: container as HTMLElement,
+            parent: container.parentNode,
+            nextSibling: container.nextSibling,
+            img: img as HTMLImageElement,
+          });
+
+          // Move img out and remove container temporarily
+          container.parentNode.insertBefore(img, container);
+          container.remove();
+        }
+      });
+
+      // Wait for images to be ready
+      await waitForImages(element);
+
+      // Capture
       const canvas = await html2canvas(element, {
-        scale: 2, // High resolution for Retina displays
-        useCORS: true, // Handle cross-origin images
-        backgroundColor: getComputedStyle(document.body).getPropertyValue('--bg-primary') || null, // Optional: match theme
+        scale: 2, // Retina support
+        useCORS: true,
+        allowTaint: true,
+        backgroundColor: getComputedStyle(document.body).getPropertyValue('--bg-primary') || '#ffffff',
         logging: false,
+      });
+
+      // Restore wrappers
+      containerInfo.forEach((info) => {
+        if (info.nextSibling) {
+          info.parent.insertBefore(info.container, info.nextSibling);
+        } else {
+          info.parent.appendChild(info.container);
+        }
+        info.container.appendChild(info.img);
       });
 
       const dataUrl = canvas.toDataURL("image/png");
 
-      // Check for Hybrid App Bridge (moaBridge)
+      // Hybrid App Bridge Support
       if ((window as any).moaBridge) {
-        // Define permission check promise
         const checkAlbumPermission = (): Promise<boolean> => {
           return new Promise((resolve) => {
             const cbName = `onGotAlbumAuthority_${Date.now()}`;
@@ -138,6 +192,7 @@ ${content}
           alert('请开启相册权限以保存图片');
         }
       } else {
+        // Browser Download
         const link = document.createElement('a');
         link.download = `juzhi-capture-${Date.now()}.png`;
         link.href = dataUrl;
@@ -147,6 +202,7 @@ ${content}
       }
     } catch (err) {
       console.error("Failed to save image", err);
+      alert("保存图片失败，请重试");
     }
   };
 
