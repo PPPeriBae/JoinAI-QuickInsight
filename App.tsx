@@ -70,6 +70,8 @@ const App: React.FC = () => {
       if (res.success) {
         setIsAuthorized(true);
         ticketRef.current = ticket;
+        // Clean URL after success
+        window.history.replaceState(null, '', window.location.pathname);
       }
       setIsLoadingAuth(false);
     });
@@ -306,24 +308,53 @@ const App: React.FC = () => {
                 const durationText = duration >= 60
                   ? `${Math.floor(duration / 60)}分${duration % 60}秒`
                   : `${duration}秒`;
-                newSteps[0] = {
-                  ...newSteps[0],
-                  status: 'done',
-                  description: `已完成资料搜索 (耗时 ${durationText})`,
-                  timestamp: Date.now(), // This timestamp is completion time, but standard usually expects start for duration. 
-                  // However, we added 'duration' field. StepsIndicator uses 'timestamp' for loading start.
-                  // When done, it uses 'duration'. 
-                  duration: duration
-                };
 
-                // Map backend results to frontend SearchResult type
-                if (event.data.result && Array.isArray(event.data.result)) {
+                let sourceCount = 0;
+                let stepSources: any[] = [];
+
+                if (event.data.sources && Array.isArray(event.data.sources)) {
+                  sourceCount = event.data.sources.length;
+
+                  // Full Metadata
+                  newMeta.searchResults = event.data.sources.map((item: any) => ({
+                    id: item.id,
+                    name: item.title,
+                    url: item.url,
+                    snippet: item.snippet,
+                    siteName: item.site_name
+                  }));
+
+                  // Step Sources
+                  stepSources = event.data.sources.map((item: any) => ({
+                    title: item.title,
+                    url: item.url,
+                    snippet: item.snippet
+                  }));
+
+                } else if (event.data.result && Array.isArray(event.data.result)) {
+                  sourceCount = event.data.result.length;
+
                   newMeta.searchResults = event.data.result.map((item: any) => ({
                     name: item.title,
                     url: item.url,
                     snippet: item.summary
                   }));
+
+                  stepSources = event.data.result.map((item: any) => ({
+                    title: item.title,
+                    url: item.url,
+                    snippet: item.summary
+                  }));
                 }
+
+                newSteps[0] = {
+                  ...newSteps[0],
+                  status: 'done',
+                  description: `已完成资料搜索，找到 ${sourceCount} 条结果 (耗时 ${durationText})`,
+                  timestamp: Date.now(),
+                  duration: duration,
+                  sources: stepSources
+                };
               }
               break;
             case 'generate_start':
@@ -414,16 +445,26 @@ const App: React.FC = () => {
 
   if (!isAuthorized) {
     return (
-      <div className="h-screen w-full flex items-center justify-center bg-[#f8fafc] dark:bg-slate-950 text-gray-500">
-        <div className="flex flex-col items-center gap-4 max-w-sm text-center px-4">
-          <div className="p-4 bg-red-50 dark:bg-red-900/20 rounded-full text-red-500">
-            <span className="text-2xl font-bold">!</span>
+      <div className="h-screen w-full flex items-center justify-center bg-[#f8fafc] dark:bg-slate-950">
+        <div className="flex flex-col items-center gap-6 max-w-sm text-center px-4 animate-fade-in">
+          <div className="w-16 h-16 bg-blue-100 dark:bg-blue-900/30 rounded-2xl flex items-center justify-center mb-2 shadow-sm">
+            <Sparkles className="w-8 h-8 text-blue-600 dark:text-blue-400" />
           </div>
-          <h2 className="text-lg font-bold text-gray-900 dark:text-white">Access Denied</h2>
-          <p className="text-sm">Please access this page through the authorized application.</p>
-          {/* Demo backdoor */}
-          <button onClick={() => setIsAuthorized(true)} className="mt-4 text-xs text-blue-500 underline opacity-50 hover:opacity-100">
-            [Demo] Enter Anyway
+          <div>
+            <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">聚智速览</h1>
+            <p className="text-gray-500 dark:text-gray-400 text-sm">
+              企业级智能助手，助您高效办公
+            </p>
+          </div>
+
+          <button
+            onClick={() => {
+              const ticket = 'ticket-' + Math.random().toString(36).substring(2) + Date.now();
+              window.location.search = `?ticket=${ticket}`;
+            }}
+            className="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-3 px-6 rounded-xl transition-all shadow-lg hover:shadow-blue-500/25 flex items-center justify-center gap-2 active:scale-95"
+          >
+            <span>进入应用 (模拟SSO)</span>
           </button>
         </div>
       </div>
@@ -436,8 +477,8 @@ const App: React.FC = () => {
       style={{ background: !isDarkMode ? 'radial-gradient(ellipse 120% 25% at 50% 0%, #D9E9FF 0%, #E8E7FF 50%, #ffffff 100%)' : undefined }}
     >
       {/* Header */}
-      <Header title={mode === 'research' ? "深度研究" : "聚智速览"} onBack={() => window.history.back()} isDarkMode={isDarkMode} onToggleTheme={toggleTheme} mode={mode} onToggleMode={handleToggleMode} />
-
+      {/* <Header title={mode === 'research' ? "深度研究" : "聚智速览"} onBack={() => window.history.back()} isDarkMode={isDarkMode} onToggleTheme={toggleTheme} mode={mode} onToggleMode={handleToggleMode} /> */}
+      <Header title="聚智速览" onBack={() => window.history.back()} isDarkMode={isDarkMode} onToggleTheme={toggleTheme} onToggleMode={handleToggleMode} />
       {/* Content Wrapper */}
       <div className="flex-1 flex flex-col pt-[44px] overflow-hidden relative w-full">
         {/* Feature Intro Bar */}

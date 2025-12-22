@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
 import { Copy, ThumbsUp, ThumbsDown, Check, X, Mail, RefreshCw, Download } from '../UI/Icons';
+import { Image as ImageIcon } from 'lucide-react';
+import html2canvas from 'html2canvas';
 
 interface MessageActionsProps {
   content: string;
   onRegenerate?: () => void;
+  messageId?: string;
 }
 
-export const MessageActions: React.FC<MessageActionsProps> = ({ content, onRegenerate }) => {
+export const MessageActions: React.FC<MessageActionsProps> = ({ content, onRegenerate, messageId }) => {
   const [copied, setCopied] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
   const [feedback, setFeedback] = useState<'up' | 'down' | null>(null);
@@ -89,6 +92,64 @@ ${content}
     }
   };
 
+  const handleSaveImage = async () => {
+    if (!messageId) return;
+    const element = document.getElementById(`message-content-${messageId}`);
+    if (!element) return;
+
+    try {
+      const canvas = await html2canvas(element, {
+        scale: 2, // High resolution for Retina displays
+        useCORS: true, // Handle cross-origin images
+        backgroundColor: getComputedStyle(document.body).getPropertyValue('--bg-primary') || null, // Optional: match theme
+        logging: false,
+      });
+
+      const dataUrl = canvas.toDataURL("image/png");
+
+      // Check for Hybrid App Bridge (moaBridge)
+      if ((window as any).moaBridge) {
+        // Define permission check promise
+        const checkAlbumPermission = (): Promise<boolean> => {
+          return new Promise((resolve) => {
+            const cbName = `onGotAlbumAuthority_${Date.now()}`;
+            (window as any)[cbName] = (state: any) => {
+              delete (window as any)[cbName];
+              resolve(String(state) === 'true' || state === true);
+            };
+            try {
+              (window as any).moaBridge.getAlbumAuthorityState({ callback: cbName });
+            } catch (e) {
+              console.error("Bridge Permission Check Failed", e);
+              resolve(false);
+            }
+          });
+        };
+
+        const hasPermission = await checkAlbumPermission();
+        if (hasPermission) {
+          const base64Content = dataUrl.split(',')[1];
+          (window as any).moaBridge.download({
+            fileName: `juzhi-capture-${Date.now()}.png`,
+            base64: base64Content
+          });
+          alert('图片已保存到相册');
+        } else {
+          alert('请开启相册权限以保存图片');
+        }
+      } else {
+        const link = document.createElement('a');
+        link.download = `juzhi-capture-${Date.now()}.png`;
+        link.href = dataUrl;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      }
+    } catch (err) {
+      console.error("Failed to save image", err);
+    }
+  };
+
   const copyToClipboardModal = async () => {
     let success = false;
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -137,17 +198,28 @@ ${content}
         <button
           onClick={handleCopy}
           className="p-2.5 text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-full transition-colors relative active:scale-95"
-          title="Copy"
+          title="复制内容"
         >
           {copied ? <Check size={18} className="text-green-500" /> : <Copy size={18} />}
         </button>
         <button
           onClick={handleDownload}
           className="p-2.5 text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-full transition-colors active:scale-95"
-          title="下载HTML"
+          title="下载 HTML"
         >
           <Download size={18} />
         </button>
+
+        {messageId && (
+          <button
+            onClick={handleSaveImage}
+            className="p-2.5 text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-full transition-colors active:scale-95"
+            title="保存为图片"
+          >
+            <ImageIcon size={18} />
+          </button>
+        )}
+
         <div className="flex-1"></div>
         <button
           onClick={handleThumbsUp}

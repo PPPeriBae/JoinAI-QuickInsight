@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { ChevronDown, ChevronUp, Loader2, Check, X, FileText, Clock } from 'lucide-react';
+import { SourceDrawer } from '../Chat/SourceDrawer';
 
 export interface StepSource {
     title: string;
@@ -201,66 +202,12 @@ export const StepsIndicator: React.FC<StepsIndicatorProps> = ({ steps, defaultOp
                 )}
             </div>
 
-            {/* Sources Modal */}
-            {showSourcesModal && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in">
-                    <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-2xl w-full max-h-[80vh] overflow-hidden animate-scale-in">
-                        {/* Modal Header */}
-                        <div className="px-6 py-4 border-b border-gray-200 dark:border-slate-700 flex items-center justify-between">
-                            <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
-                                引用来源 ({selectedSources.length})
-                            </h3>
-                            <button
-                                onClick={() => setShowSourcesModal(false)}
-                                className="p-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 rounded-full hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors"
-                            >
-                                <X size={20} />
-                            </button>
-                        </div>
-
-                        {/* Modal Content */}
-                        <div className="p-6 overflow-y-auto max-h-[calc(80vh-80px)]">
-                            <div className="space-y-4">
-                                {selectedSources.map((source, index) => (
-                                    <div
-                                        key={index}
-                                        className="p-4 bg-gray-50 dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 hover:border-[#4A90E5] dark:hover:border-[#4A90E5] transition-colors"
-                                    >
-                                        <div className="flex items-start gap-3">
-                                            <div className="flex-shrink-0 w-8 h-8 bg-[#4A90E5]/10 rounded-lg flex items-center justify-center">
-                                                <FileText size={16} className="text-[#4A90E5]" />
-                                            </div>
-                                            <div className="flex-1 min-w-0">
-                                                <a
-                                                    href={source.url}
-                                                    target="_blank"
-                                                    rel="noopener noreferrer"
-                                                    className="text-sm font-medium text-gray-900 dark:text-gray-100 hover:text-[#4A90E5] transition-colors line-clamp-2"
-                                                >
-                                                    {source.title}
-                                                </a>
-                                                {source.snippet && (
-                                                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 line-clamp-2">
-                                                        {source.snippet}
-                                                    </p>
-                                                )}
-                                                <a
-                                                    href={source.url}
-                                                    target="_blank"
-                                                    rel="noopener noreferrer"
-                                                    className="text-xs text-[#4A90E5] hover:underline mt-1 inline-block truncate max-w-full"
-                                                >
-                                                    {source.url}
-                                                </a>
-                                            </div>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            )}
+            {/* Sources Drawer */}
+            <SourceDrawer
+                isOpen={showSourcesModal}
+                onClose={() => setShowSourcesModal(false)}
+                sources={selectedSources}
+            />
         </>
     );
 };

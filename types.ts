@@ -5,9 +5,11 @@ export enum Role {
 }
 
 export interface SearchResult {
+  id?: string | number;
   name: string;
   url: string;
   snippet: string;
+  siteName?: string;
   icon?: string;
   dateLastCrawled?: string;
 }

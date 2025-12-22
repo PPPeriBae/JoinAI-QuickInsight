@@ -348,6 +348,14 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
 
             {mode === 'chat' && (
               <>
+                <button
+                  onClick={() => onModeChange?.('research')}
+                  className={`p-2.5 rounded-full transition-all duration-300 flex-shrink-0 active:scale-95 text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800`}
+                  title="Switch to Deep Research"
+                >
+                  <Globe size={20} />
+                </button>
+
                 {/* Model Selector */}
                 <div className="relative" ref={modelSelectorRef}>
                   <button
@@ -383,13 +391,7 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
                   )}
                 </div>
 
-                <button
-                  onClick={() => onModeChange?.('research')}
-                  className={`p-2.5 rounded-full transition-all duration-300 flex-shrink-0 active:scale-95 text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800`}
-                  title="Switch to Deep Research"
-                >
-                  <Globe size={20} />
-                </button>
+
 
                 <button
                   onClick={() => setIsMenuOpen(!isMenuOpen)}
@@ -404,6 +406,14 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
             {mode === 'research' && (
               <div className="flex items-center gap-0.5" ref={configRef}>
                 <button
+                  onClick={() => onModeChange?.('chat')}
+                  className={`p-2.5 rounded-full transition-all duration-300 flex-shrink-0 active:scale-95 text-[#4A90E5] bg-blue-50 dark:bg-blue-900/20`}
+                  title="Deep Research Mode Active"
+                >
+                  <Globe size={20} />
+                </button>
+
+                <button
                   onClick={() => setShowConfig(!showConfig)}
                   className={`p-2.5 rounded-full transition-all duration-300 flex-shrink-0 active:scale-95 ${showConfig ? 'text-[#4A90E5] bg-blue-50 dark:bg-blue-900/20' : 'text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800'}`}
                   title="Configuration"
@@ -411,13 +421,7 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
                   <Settings size={20} />
                 </button>
 
-                <button
-                  onClick={() => onModeChange?.('chat')}
-                  className="p-2.5 rounded-full transition-all duration-300 flex-shrink-0 active:scale-95 text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800"
-                  title="Switch to Chat Mode"
-                >
-                  <MessageSquare size={20} />
-                </button>
+
               </div>
             )}
           </div>

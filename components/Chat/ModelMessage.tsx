@@ -108,7 +108,10 @@ export const ModelMessage: React.FC<ModelMessageProps> = ({
       )}
 
       {/* Content Card */}
-      <div className="bg-[#f8fafc] dark:bg-slate-950 text-black dark:text-gray-100 rounded-2xl px-[12px] py-3 transition-colors duration-300">
+      <div
+        id={`message-content-${id}`}
+        className="bg-[#f8fafc] dark:bg-slate-950 text-black dark:text-gray-100 rounded-2xl px-[12px] py-3 transition-colors duration-300"
+      >
         <div className={`prose prose-slate dark:prose-invert max-w-none prose-p:text-[16px] prose-p:leading-[1.5] prose-headings:font-serif ${isHtmlReport ? 'report-html-content' : ''}`}>
           {isHtmlReport ? (
             <div dangerouslySetInnerHTML={{ __html: displayContent }} />
@@ -124,7 +127,7 @@ export const ModelMessage: React.FC<ModelMessageProps> = ({
       </div>
 
       {/* Footer Actions */}
-      {!isStreaming && <MessageActions content={content} onRegenerate={onRegenerate} />}
+      {!isStreaming && <MessageActions content={content} onRegenerate={onRegenerate} messageId={id} />}
     </div>
   );
 };
