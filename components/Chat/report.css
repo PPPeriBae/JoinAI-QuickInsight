@@ -481,3 +481,56 @@ html:not(.dark) .report-html-content .footer-icon-pulse {
         opacity: 1;
     }
 }
+
+/* ===== New Reference & Image Styles (V3) ===== */
+
+.report-html-content .citation-badge,
+.report-html-content .cite-ref {
+    color: var(--accent);
+    cursor: pointer;
+    font-size: 0.75em;
+    font-weight: bold;
+    margin-left: 2px;
+    vertical-align: super;
+    text-decoration: none;
+    user-select: none;
+    padding: 0 2px;
+}
+
+.report-html-content .citation-badge:hover,
+.report-html-content .cite-ref:hover {
+    text-decoration: underline;
+    opacity: 0.8;
+}
+
+.report-html-content .image-wrapper {
+    position: relative;
+    display: block;
+    max-width: 100%;
+    margin: 1rem auto;
+    text-align: center;
+}
+
+.report-html-content .image-wrapper.loading {
+    min-height: 240px;
+    background: var(--bg-primary);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+.report-html-content .img-placeholder {
+    max-width: 100px !important;
+    margin: 0 0 16px 0 !important;
+    box-shadow: none !important;
+}
+
+.report-html-content .img-caption {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    margin-top: 8px;
+}

@@ -101,7 +101,7 @@ export const StepsIndicator: React.FC<StepsIndicatorProps> = ({ steps, defaultOp
                 {/* Header */}
                 <button
                     onClick={() => setIsOpen(!isOpen)}
-                    className="w-full px-4 py-3 flex items-center justify-between hover:bg-gray-100 dark:hover:bg-slate-700/50 transition-colors"
+                    className="steps-indicator-header w-full px-4 py-3 flex items-center justify-between hover:bg-gray-100 dark:hover:bg-slate-700/50 transition-colors"
                 >
                     <div className="flex items-center gap-3">
                         <div className="text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -113,7 +113,7 @@ export const StepsIndicator: React.FC<StepsIndicatorProps> = ({ steps, defaultOp
                     </div>
                     <div className="flex items-center gap-3">
                         {/* Total Sources */}
-                        {totalSources > 0 && (
+                        {/* {totalSources > 0 && (
                             <button
                                 onClick={(e) => {
                                     e.stopPropagation();
@@ -125,7 +125,7 @@ export const StepsIndicator: React.FC<StepsIndicatorProps> = ({ steps, defaultOp
                                 <FileText size={14} />
                                 {totalSources} 个来源
                             </button>
-                        )}
+                        )} */}
                         {/* Progress Bar */}
                         <div className="w-24 h-1.5 bg-gray-200 dark:bg-slate-700 rounded-full overflow-hidden">
                             <div
@@ -183,8 +183,8 @@ export const StepsIndicator: React.FC<StepsIndicatorProps> = ({ steps, defaultOp
                                                     onClick={() => handleShowSources(step.sources!)}
                                                     className="flex items-center gap-1 px-2 py-0.5 text-xs text-[#4A90E5] hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded transition-colors"
                                                 >
-                                                    <FileText size={12} />
-                                                    {step.sources.length}
+                                                    <FileText size={14} />
+                                                    {step.sources.length}个来源
                                                 </button>
                                             )}
                                         </div>

@@ -1,9 +1,10 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useEffect, useState } from 'react';
+import { SourceDrawer } from './SourceDrawer';
 import { Sparkles, Globe, LinkIcon, Check, Aperture } from '../UI/Icons';
 import { getIcon } from './HeroIcon';
 import { MarkdownRenderer } from '../Markdown/CustomRenderers';
 import { MessageActions } from './MessageActions';
-import { SearchResult } from '../../types';
+import { SearchResult, StepSource } from '../../types';
 import { StepsIndicator, Step } from '../UI/StepsIndicator';
 import './report.css';
 
@@ -57,8 +58,12 @@ export const ModelMessage: React.FC<ModelMessageProps> = ({
                 </div>
                 <div class="placeholder-text">Generating Image...</div>
             </div>
-        `;
+    `;
     });
+
+    // 2. Citation Badges: Convert [n] or [n, m] to interactive badges
+    // Matches [1], [1, 2], [1,2,3] etc.
+    processed = processed.replace(/\[\s*((?:\d+\s*,\s*)*\d+)\s*\]/g, '<sup class="citation-badge cursor-pointer text-blue-600 hover:text-blue-800" data-id="$1">[$1]</sup>');
 
     // 2. Replace <i class="mini-icon" data-lucide="iconName"></i> with actual SVG
     // Regex matches the i tag and captures the icon name
@@ -90,7 +95,87 @@ export const ModelMessage: React.FC<ModelMessageProps> = ({
     });
 
     return processed;
-  }, [content, images]);
+  }, [content]); // Removed 'images' dependency to avoid re-renders causing flicker
+
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [selectedSources, setSelectedSources] = useState<StepSource[]>([]);
+
+  // Imperative Image Update Effect to prevent flickering
+  useEffect(() => {
+    if (!images) return;
+    const container = document.getElementById(`message-content-${id}`);
+    if (!container) return;
+
+    Object.entries(images).forEach(([placeholderId, realUrl]) => {
+      // Find by data attribute
+      const img = container.querySelector(`img[data-placeholder-id="${placeholderId}"]`);
+      if (img) {
+        const imgEl = img as HTMLImageElement;
+        // Check src to avoid redundant updates
+        if (imgEl.getAttribute('src') !== realUrl) {
+          imgEl.setAttribute('src', realUrl);
+          imgEl.removeAttribute('data-placeholder-id');
+          imgEl.classList.remove('img-loading', 'img-placeholder', 'animate-pulse');
+
+          const wrapper = imgEl.closest('.image-wrapper');
+          if (wrapper) wrapper.classList.remove('loading');
+
+          const caption = wrapper?.querySelector('.img-caption');
+          if (caption) {
+            caption.textContent = '生成完成';
+            setTimeout(() => caption.remove(), 2000);
+          }
+        }
+      }
+    });
+  }, [images, id]);
+
+  // Citation Click Handling
+  useEffect(() => {
+    const container = document.getElementById(`message-content-${id}`);
+    if (!container) return;
+
+    const handleCitationClick = (e: Event) => {
+      const target = e.target as HTMLElement;
+      // Support both my generated .citation-badge and upstream .cite-ref
+      const badge = target.closest('.citation-badge, .cite-ref');
+      if (badge) {
+        e.stopPropagation();
+        // data-id from my regex, data-refs from upstream HTML
+        const indexStr = badge.getAttribute('data-id') || badge.getAttribute('data-refs');
+        if (indexStr) {
+          // Split by comma and trim
+          const ids = indexStr.split(/[,\s]+/).map(s => s.trim()).filter(Boolean);
+
+          // Find candidates. Prefer searchResults which have canonical IDs.
+          // Cast steps sources to any to access potentially existing ID at runtime, or rely on searchResults.
+          let candidates: any[] = searchResults || [];
+          if (candidates.length === 0 && steps) {
+            candidates = steps.flatMap(s => s.sources || []);
+          }
+
+          // Filter
+          const matched = candidates.filter(s => ids.includes(String(s.id)));
+
+          if (matched.length > 0) {
+            // Map to StepSource format for Drawer
+            const drawerSources: StepSource[] = matched.map(s => ({
+              title: s.name || s.title || 'Unknown Source',
+              url: s.url,
+              snippet: s.snippet
+            }));
+            setSelectedSources(drawerSources);
+            setIsDrawerOpen(true);
+          } else {
+            console.warn('No sources found for IDs:', ids);
+          }
+        }
+      }
+    };
+
+    container.addEventListener('click', handleCitationClick);
+    return () => container.removeEventListener('click', handleCitationClick);
+  }, [id, searchResults, steps]);
 
   // If content looks like HTML (starts with <div, <p, etc, or mainly tags), treat as HTML.
   // Or if we specifically know it comes from the report API.
@@ -128,6 +213,13 @@ export const ModelMessage: React.FC<ModelMessageProps> = ({
 
       {/* Footer Actions */}
       {!isStreaming && <MessageActions content={content} onRegenerate={onRegenerate} messageId={id} />}
+
+      {/* Source Drawer */}
+      <SourceDrawer
+        isOpen={isDrawerOpen}
+        onClose={() => setIsDrawerOpen(false)}
+        sources={selectedSources}
+      />
     </div>
   );
 };
