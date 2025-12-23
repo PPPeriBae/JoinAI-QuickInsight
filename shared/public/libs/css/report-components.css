@@ -392,8 +392,10 @@ body img {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='4 14 10 14 10 20'%3E%3C/polyline%3E%3Cpolyline points='20 10 14 10 14 4'%3E%3C/polyline%3E%3Cline x1='14' y1='10' x2='21' y2='3'%3E%3C/line%3E%3Cline x1='3' y1='21' x2='10' y2='14'%3E%3C/line%3E%3C/svg%3E");
 }
 
-/* ===== 图片黑名单按钮（V3.1） ===== */
+/* ===== 图片黑名单按钮（V3.1）===== */
+/* 注意：已隐藏，因为后端自动检测防盗链并加入黑名单，搜索失败时直接不显示图片 */
 .blacklist-btn {
+  display: none; /* 隐藏按钮 */
   position: absolute;
   bottom: 8px;
   right: 8px;

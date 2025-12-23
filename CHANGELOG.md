@@ -6,7 +6,75 @@
 
 ---
 
-## [Unreleased] - 2025-12-22
+## [Unreleased] - 2025-12-23
+
+### 🎨 **优化 Report 模式对话框布局**
+
+**优化内容**：
+- 移除"编辑模式"按钮（Report 模式不需要此功能）
+- "文件上传"按钮左移到第一个位置
+
+**修改文件**：
+- `report-front/components/editor/ask-ai/index.tsx`：删除编辑模式按钮及其 Tooltip（-29 行）
+
+**效果**：
+- ✅ 对话框布局更简洁
+- ✅ 文件上传按钮位置更显眼
+
+---
+
+### 🐛 **修复检查点切换不更新预览的问题**
+
+**问题描述**：
+- 点击检查点"选择"按钮后，左侧 HTML 代码更新，但右侧预览内容不变
+
+**问题根源**：
+- Preview 组件在 Report 模式下使用流式渲染（`document.write()`），不使用 `srcDoc`
+- `srcDoc` 永远是 `undefined`，不会响应 `html` prop 的变化
+- 只有 AI 生成时才通过 `writeFullHtmlToIframe()` 更新 iframe
+
+**修改文件**：
+- `report-front/components/editor/preview/index.tsx`：添加 `useEffect` 监听 `html` 变化，非 AI 生成时调用 `writeFullHtmlToIframe()`
+
+**效果**：
+- ✅ 检查点切换后，右侧预览立即更新
+- ✅ 手动编辑 HTML 后，右侧预览同步更新
+- ✅ 不影响 AI 生成时的流式渲染
+
+---
+
+### 🐛 **修复生成进度时间累加问题**
+
+**问题描述**：
+- 未刷新页面连续生成多次快览时，"搜索资料"和"生成快览"的耗时会累加
+- 例如：第一次 5s，第二次显示 10s（实际只用了 5s）
+
+**问题根源**：
+- `DEFAULT_TASKS` 是常量对象，使用 `[...DEFAULT_TASKS]` 只是浅拷贝
+- 第一次生成后 `task.startTime` 被修改，第二次仍然使用旧的时间戳
+
+**修改文件**：
+- `report-front/components/editor/ask-ai/index.tsx`：使用深拷贝 `DEFAULT_TASKS.map(task => ({ ...task }))`
+
+**效果**：
+- ✅ 每次生成都会重置任务时间，耗时计算正确
+
+---
+
+### 🎨 **隐藏图片"拉黑"按钮**
+
+**原因**：
+- 后端已实现自动检测防盗链并加入黑名单（`detect_and_blacklist()`）
+- 图片搜索失败时直接移除占位符，不显示破损图片
+- 手动拉黑场景很少，按钮影响视觉效果
+
+**修改文件**：
+- `shared/public/libs/css/report-components.css`：`.blacklist-btn` 添加 `display: none`
+- `report-front/components/editor/preview/index.tsx`：隐藏按钮样式并移除相关脚本
+
+**注意**：代码保留，如需恢复只需移除 `display: none`
+
+---
 
 ### 🎨 **优化报告 HTML 模板结构**
 

@@ -131,59 +131,11 @@ export const Preview = ({
       height: auto;
     }
 
-    /* "拉黑"按钮样式（放在右下角） */
+    /* "拉黑"按钮样式 - 已隐藏（后端自动检测防盗链，搜索失败时直接不显示图片） */
     .blacklist-btn {
-      position: absolute;
-      bottom: 8px;
-      right: 8px;
-      padding: 6px 12px;
-      background: rgba(220, 38, 38, 0.9);
-      color: white;
-      border: none;
-      border-radius: 4px;
-      font-size: 11px;
-      font-weight: 500;
-      cursor: pointer;
-      opacity: 0;
-      transition: opacity 0.2s ease, background 0.2s ease;
-      z-index: 10;
-      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
-      white-space: nowrap;
-      max-width: calc(100% - 16px);
-    }
-
-    .image-wrapper:hover .blacklist-btn {
-      opacity: 1;
-    }
-
-    .blacklist-btn:hover {
-      background: rgba(185, 28, 28, 1);
-    }
-
-    .blacklist-btn:active {
-      transform: scale(0.95);
+      display: none;
     }
   </style>
-  <script>
-    // 监听"拉黑"按钮点击事件
-    document.addEventListener('click', function(e) {
-      if (e.target && e.target.classList.contains('blacklist-btn')) {
-        const imageUrl = e.target.getAttribute('data-image-url');
-        if (imageUrl) {
-          // 发送消息到父窗口
-          window.parent.postMessage({
-            type: 'blacklist_image',
-            url: imageUrl
-          }, '*');
-
-          // 按钮反馈
-          e.target.textContent = '已添加到黑名单';
-          e.target.style.background = 'rgba(107, 114, 128, 0.9)';
-          e.target.disabled = true;
-        }
-      }
-    });
-  <\/script>
 </head>
 <body>
   <div id="report-content-container"></div>
@@ -428,6 +380,20 @@ export const Preview = ({
       });
     }
   }, [isMounted, onReportIframeReady, initializeReportIframe, updateIframeContent, setIframeTitle, isIframeReady, writeFullHtmlToIframe, replaceImagePlaceholder, removeImagePlaceholder]);
+
+  // 监听 html prop 变化，非 AI 生成时更新 iframe（用于检查点切换、手动编辑等场景）
+  useEffect(() => {
+    // 只有在以下条件都满足时才更新 iframe：
+    // 1. 不是 AI 生成中（避免干扰流式渲染）
+    // 2. html 有内容
+    // 3. html 发生了变化（与上次不同）
+    // 4. iframe 已经初始化过（避免在初始化前更新）
+    if (!isAiWorking && html && html !== prevHtml.current && isReportIframeInitializedRef.current) {
+      console.log('[Preview] 检测到 html 变化，更新 iframe（检查点切换或手动编辑）');
+      writeFullHtmlToIframe(html);
+      prevHtml.current = html;
+    }
+  }, [html, isAiWorking, writeFullHtmlToIframe]);
 
   const scrollToBottom = () => {
     if (!iframeRef?.current) return;

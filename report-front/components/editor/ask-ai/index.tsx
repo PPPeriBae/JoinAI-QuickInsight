@@ -593,7 +593,7 @@ export function AskAI({
 
     setisAiWorking(true);
     setShowTaskCard(true);
-    setReportTasks([...DEFAULT_TASKS]);
+    setReportTasks(DEFAULT_TASKS.map(task => ({ ...task }))); // 深拷贝，避免时间累加
     setReportOutline(null);
     setReportProgress({ stage: 'searching', progress: 0 });
     setReportSessionId(null);
@@ -1141,35 +1141,6 @@ export function AskAI({
 
         <div className="flex items-center justify-between gap-2 px-4 pb-3">
           <div className="flex-1 flex items-center justify-start gap-1.5">
-            {/* 编辑模式按钮 */}
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  size="xs"
-                  variant={isEditableModeEnabled ? "default" : "outline"}
-                  onClick={() => {
-                    const newEditableMode = !isEditableModeEnabled;
-                    setIsEditableModeEnabled?.(newEditableMode);
-                    if (newEditableMode) {
-                      setIsFollowUp(true);
-                    }
-                  }}
-                  className={classNames("h-[28px]", {
-                    "!text-muted-foreground hover:!text-foreground !border-border !hover:!border-ring":
-                      !isEditableModeEnabled,
-                  })}
-                >
-                  <SquareMousePointer className="size-4" />
-                  编辑模式
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent
-                align="start"
-                className="bg-popover text-xs text-popover-foreground py-1 px-2 rounded-md -translate-y-0.5"
-              >
-                选择您想修改的元素，或直接说明需求。
-              </TooltipContent>
-            </Tooltip>
             {/* 文件上传按钮 */}
             <FileUpload
               mode="report"
