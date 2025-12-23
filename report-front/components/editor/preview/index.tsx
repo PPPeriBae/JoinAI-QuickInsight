@@ -647,7 +647,12 @@ export const Preview = ({
           const anchor = (target as HTMLElement).closest("a[href]") as HTMLAnchorElement | null;
           if (!anchor) return;
 
-          // 拦截所有 a 标签的默认跳转
+          // 排除 target="_blank" 的链接（如引用链接），允许在新标签页打开
+          if (anchor.target === '_blank') {
+            return;
+          }
+
+          // 拦截其他 a 标签的默认跳转
           e.preventDefault();
           e.stopPropagation();
 
