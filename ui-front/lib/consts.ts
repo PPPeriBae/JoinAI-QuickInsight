@@ -443,7 +443,7 @@ export const defaultHTML = `<!DOCTYPE html>
         <div class="logo-container fade-in">
             <img class="logo" src="/agentV2/general-agent/vibe-coding/logo.png" alt="聚智 Logo">
             <div class="title">
-                <h1>聚智｜氛围编程UI设计助手</h1>
+                <h1>聚智｜VibeDesign UI设计助手</h1>
                 <p class="subtitle fade-in delay-1">自然语言交互·实时生成预览·局部编辑修改</p>
             </div>
         </div>

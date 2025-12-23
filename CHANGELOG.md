@@ -8,6 +8,52 @@
 
 ## [Unreleased] - 2025-12-23
 
+### ✨ **优化聚智快览按钮状态管理**
+
+**功能优化**：
+- 首次进入或显示欢迎页面时，隐藏"保存长图"和主题切换按钮
+- AI 生成中，按钮显示但置灰禁用，Tooltip 提示"AI 生成中，请稍候..."
+- 生成完成后，按钮恢复可用状态
+
+**修改文件**：
+- `report-front/components/editor/preview/index.tsx`：
+  - 第 1-9 行：导入 `defaultHTML` 用于判断是否为欢迎页面
+  - 第 784-845 行：添加按钮状态判断逻辑
+    - `hasRealContent = html !== defaultHTML`：判断是否有真实内容
+    - `isButtonEnabled = hasRealContent && !isAiWorking`：判断按钮是否可用
+    - 欢迎页面时隐藏按钮，生成中置灰禁用，完成后可用
+
+**效果**：
+- ✅ 首次进入：按钮隐藏，避免误操作
+- ✅ AI 生成中：按钮置灰，提示等待
+- ✅ 生成完成：按钮可用，功能正常
+
+---
+
+### 🐛 **修复首次进入时右侧预览空白的问题**
+
+**问题描述**：
+- 首次进入聚智快览或重置后，左侧显示默认欢迎页面 HTML，但右侧 iframe 空白
+
+**问题根源**：
+- iframe 的 `srcDoc` 从 `EMPTY_IFRAME_CONTENT` 变为 `undefined` 时会触发 iframe 重新加载
+- 重新加载会清空之前通过 `document.write()` 写入的内容
+- 导致首次加载时右侧 iframe 显示空白
+
+**修改文件**：
+- `report-front/components/editor/preview/index.tsx`：
+  - 第 87 行：`prevHtml.current` 初始值从 `html` 改为 `''`（空字符串）
+  - 第 384-394 行：移除 `isReportIframeInitializedRef.current` 条件判断
+  - 第 570-584 行：在 `handleIframeLoad` 中添加首次加载检测，直接写入 HTML
+  - 第 735-740 行：**关键修复**：`finalSrcDoc` 始终返回 `undefined`，避免 srcDoc 变化导致 iframe 重新加载
+
+**效果**：
+- ✅ 首次进入时，右侧正常显示欢迎页面
+- ✅ 重置后，右侧正常显示欢迎页面
+- ✅ 不影响 AI 生成、检查点切换等其他场景
+
+---
+
 ### 🎨 **优化 Report 模式对话框布局**
 
 **优化内容**：

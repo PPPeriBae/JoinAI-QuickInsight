@@ -443,8 +443,8 @@ export const defaultHTML = `<!DOCTYPE html>
         <div class="logo-container fade-in">
             <img class="logo" src="/agentV2/general-agent/report/logo.png" alt="聚智 Logo">
             <div class="title">
-                <h1>聚智｜氛围编程助手</h1>
-                <p class="subtitle fade-in delay-1">现在就开始您的智能编程之旅</p>
+                <h1>聚智｜VibeDesign 聚智快览</h1>
+                <p class="subtitle fade-in delay-1">联网搜索·AI智能编排·多模态呈现</p>
             </div>
         </div>
     </header>
@@ -464,7 +464,7 @@ export const defaultHTML = `<!DOCTYPE html>
                 
                 <div class="carousel-item fade-in delay-3">
                     <img src="/agentV2/general-agent/report/report.jpg" alt="报告生成助手">
-                    <div class="image-label">报告生成助手</div>
+                    <div class="image-label">聚智快览</div>
                 </div>
             </div>
         </div>

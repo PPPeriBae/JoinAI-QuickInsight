@@ -6,6 +6,7 @@ import { TbSun, TbMoon } from "react-icons/tb";
 import { Download } from "lucide-react";
 import html2canvas from "html2canvas";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { defaultHTML } from "@/lib/consts";
 
 // API基础URL - 用于后端API调用
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || '/agentV2/general-agent/vibe-coding/backend';
@@ -84,7 +85,7 @@ export const Preview = ({
   // Report 主题状态：'dark' | 'light'（默认浅色主题）
   const [reportTheme, setReportTheme] = useState<'dark' | 'light'>('light');
   const isManualRefresh = useRef(false);
-  const prevHtml = useRef(html);
+  const prevHtml = useRef('');  // 初始化为空字符串，确保首次加载时能触发 writeFullHtmlToIframe
 
   // Report 模式：iframe 是否已初始化为流式模式（使用 useRef 避免闭包问题，同步更新）
   const isReportIframeInitializedRef = useRef(false);
@@ -381,15 +382,13 @@ export const Preview = ({
     }
   }, [isMounted, onReportIframeReady, initializeReportIframe, updateIframeContent, setIframeTitle, isIframeReady, writeFullHtmlToIframe, replaceImagePlaceholder, removeImagePlaceholder]);
 
-  // 监听 html prop 变化，非 AI 生成时更新 iframe（用于检查点切换、手动编辑等场景）
+  // 监听 html prop 变化，非 AI 生成时更新 iframe（用于首次加载、检查点切换、手动编辑等场景）
   useEffect(() => {
     // 只有在以下条件都满足时才更新 iframe：
     // 1. 不是 AI 生成中（避免干扰流式渲染）
     // 2. html 有内容
     // 3. html 发生了变化（与上次不同）
-    // 4. iframe 已经初始化过（避免在初始化前更新）
-    if (!isAiWorking && html && html !== prevHtml.current && isReportIframeInitializedRef.current) {
-      console.log('[Preview] 检测到 html 变化，更新 iframe（检查点切换或手动编辑）');
+    if (!isAiWorking && html && html !== prevHtml.current) {
       writeFullHtmlToIframe(html);
       prevHtml.current = html;
     }
@@ -573,6 +572,14 @@ export const Preview = ({
   const handleIframeLoad = () => {
     if (iframeRef?.current?.contentWindow?.document?.body) {
       const iframeWindow = iframeRef.current.contentWindow as Window;
+      const iframeDoc = iframeRef.current.contentDocument;
+
+      // 首次加载：如果 iframe 未初始化且有 html 内容，写入内容
+      if (iframeDoc && !isReportIframeInitializedRef.current && html && !isAiWorking) {
+        writeFullHtmlToIframe(html);
+        prevHtml.current = html;
+        return;
+      }
 
       // Report 模式滚动逻辑
       const isHtmlChanged = prevHtml.current !== html;
@@ -727,11 +734,11 @@ export const Preview = ({
   };
   
   // Report 模式：完全不使用 srcDoc，所有内容通过 document.write() 直接操作 DOM
+  // 始终返回 undefined，避免 srcDoc 变化导致 iframe 重新加载
   const finalSrcDoc = useMemo(() => {
-    if (!isMounted || !isClient) return EMPTY_IFRAME_CONTENT;
-    // Report 模式返回 undefined，由 initializeReportIframe 通过 document.write() 初始化
+    // Report 模式始终返回 undefined，由 document.write() 直接操作 DOM
     return undefined;
-  }, [isMounted, isClient]);
+  }, []);
 
   
 
@@ -775,43 +782,67 @@ export const Preview = ({
       />
 
       {/* Report 模式工具栏 - 主题切换按钮 + 保存长图按钮 */}
-      {html && (
-        <div className="absolute bottom-3 lg:bottom-5 right-3 lg:right-5 flex gap-2 z-20">
-          <TooltipProvider>
-            {/* 保存长图按钮 */}
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  className="bg-card shadow-md text-card-foreground text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border border-border hover:brightness-150 transition-all duration-100 cursor-pointer"
-                  onClick={saveAsLongImage}
-                >
-                  <Download className="w-4 h-4" />
-                  保存长图
-                </button>
-              </TooltipTrigger>
-              <TooltipContent align="end" className="bg-popover text-xs text-popover-foreground py-1 px-2 rounded-md -translate-y-0.5">
-                <p>保存为 JPG 长图</p>
-              </TooltipContent>
-            </Tooltip>
+      {(() => {
+        // 判断是否有真实内容（不是欢迎页面）
+        const hasRealContent = html && html !== defaultHTML;
+        // 按钮是否可用（有真实内容且不在生成中）
+        const isButtonEnabled = hasRealContent && !isAiWorking;
 
-            {/* 主题切换按钮 */}
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  className="bg-card shadow-md text-card-foreground text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border border-border hover:brightness-150 transition-all duration-100 cursor-pointer"
-                  onClick={toggleReportTheme}
-                >
-                  {reportTheme === 'dark' ? <TbSun /> : <TbMoon />}
-                  {reportTheme === 'dark' ? '浅色' : '深色'}
-                </button>
-              </TooltipTrigger>
-              <TooltipContent align="end" className="bg-popover text-xs text-popover-foreground py-1 px-2 rounded-md -translate-y-0.5">
-                <p>切换到{reportTheme === 'dark' ? '浅色' : '深色'}主题</p>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-        </div>
-      )}
+        // 只有在有真实内容时才显示按钮
+        if (!hasRealContent) return null;
+
+        return (
+          <div className="absolute bottom-3 lg:bottom-5 right-3 lg:right-5 flex gap-2 z-20">
+            <TooltipProvider>
+              {/* 保存长图按钮 */}
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    disabled={!isButtonEnabled}
+                    className={classNames(
+                      "bg-card shadow-md text-card-foreground text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border border-border transition-all duration-100",
+                      {
+                        "hover:brightness-150 cursor-pointer": isButtonEnabled,
+                        "opacity-50 cursor-not-allowed": !isButtonEnabled,
+                      }
+                    )}
+                    onClick={isButtonEnabled ? saveAsLongImage : undefined}
+                  >
+                    <Download className="w-4 h-4" />
+                    保存长图
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent align="end" className="bg-popover text-xs text-popover-foreground py-1 px-2 rounded-md -translate-y-0.5">
+                  <p>{isButtonEnabled ? '保存为 JPG 长图' : 'AI 生成中，请稍候...'}</p>
+                </TooltipContent>
+              </Tooltip>
+
+              {/* 主题切换按钮 */}
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    disabled={!isButtonEnabled}
+                    className={classNames(
+                      "bg-card shadow-md text-card-foreground text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border border-border transition-all duration-100",
+                      {
+                        "hover:brightness-150 cursor-pointer": isButtonEnabled,
+                        "opacity-50 cursor-not-allowed": !isButtonEnabled,
+                      }
+                    )}
+                    onClick={isButtonEnabled ? toggleReportTheme : undefined}
+                  >
+                    {reportTheme === 'dark' ? <TbSun /> : <TbMoon />}
+                    {reportTheme === 'dark' ? '浅色' : '深色'}
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent align="end" className="bg-popover text-xs text-popover-foreground py-1 px-2 rounded-md -translate-y-0.5">
+                  <p>{isButtonEnabled ? `切换到${reportTheme === 'dark' ? '浅色' : '深色'}主题` : 'AI 生成中，请稍候...'}</p>
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          </div>
+        );
+      })()}
     </div>
   );
 };

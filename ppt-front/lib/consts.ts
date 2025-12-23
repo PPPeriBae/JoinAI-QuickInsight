@@ -454,8 +454,8 @@ export const defaultHTML = `<!DOCTYPE html>
         <div class="logo-container fade-in">
             <img class="logo" src="/agentV2/general-agent/ppt/logo.png" alt="聚智 Logo">
             <div class="title">
-                <h1>聚智｜氛围编程PPT助手</h1>
-                <p class="p-subtitle fade-in delay-1">专属模板·智能编排·多模态呈现</p>
+                <h1>聚智｜VibeDesign PPT助手</h1>
+                <p class="p-subtitle fade-in delay-1">专属模板·AI智能编排·多模态呈现</p>
             </div>
         </div>
     </header>
