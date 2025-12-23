@@ -12,7 +12,7 @@ interface HeaderProps {
 
 export const Header: React.FC<HeaderProps> = ({ title, onBack, isDarkMode, onToggleTheme, mode, onToggleMode }) => {
     return (
-        <header className="fixed top-0 left-0 right-0 z-40 bg-[#4A90E5] dark:bg-slate-900 border-b border-white/10 dark:border-slate-800 transition-all duration-300 safe-area-top">
+        <header className="fixed top-0 left-0 right-0 z-40 bg-primary dark:bg-slate-900 border-b border-white/10 dark:border-slate-800 transition-all duration-300 safe-area-top">
             <div className="max-w-3xl mx-auto px-4 h-[44px] flex items-center justify-between relative">
                 <button
                     onClick={onBack}

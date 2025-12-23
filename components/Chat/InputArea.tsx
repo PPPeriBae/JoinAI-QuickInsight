@@ -276,7 +276,7 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
                 onClick={onNewTopic}
                 className="h-[38px] px-4 bg-white dark:bg-slate-800 rounded-full shadow-[0_2px_8px_rgba(0,0,0,0.08)] border border-gray-100 dark:border-slate-700 flex items-center gap-2 text-[16px] font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors active:scale-95"
               >
-                <Sparkles size={18} className="text-[#4A90E5]" />
+                <Sparkles size={18} className="text-primary" />
                 开启新问题
               </button>
             )}
@@ -294,7 +294,7 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
             {showScrollButton && (
               <button
                 onClick={onScrollToBottom}
-                className="h-[38px] px-4 bg-white dark:bg-slate-800 rounded-full shadow-[0_2px_8px_rgba(0,0,0,0.08)] border border-gray-100 dark:border-slate-700 flex items-center gap-2 text-[16px] font-medium text-[#4A90E5] hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors active:scale-95"
+                className="h-[38px] px-4 bg-white dark:bg-slate-800 rounded-full shadow-[0_2px_8px_rgba(0,0,0,0.08)] border border-gray-100 dark:border-slate-700 flex items-center gap-2 text-[16px] font-medium text-primary hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors active:scale-95"
               >
                 回到最新消息
                 <ArrowDown size={18} />
@@ -360,7 +360,7 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
                 <div className="relative" ref={modelSelectorRef}>
                   <button
                     onClick={() => setShowModelSelector(!showModelSelector)}
-                    className={`p-2.5 rounded-full transition-all duration-300 flex-shrink-0 active:scale-95 ${showModelSelector ? 'text-[#4A90E5] bg-blue-50 dark:bg-blue-900/20' : 'text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800'}`}
+                    className={`p-2.5 rounded-full transition-all duration-300 flex-shrink-0 active:scale-95 ${showModelSelector ? 'text-primary bg-blue-50 dark:bg-blue-900/20' : 'text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800'}`}
                     title="Select Model"
                   >
                     <Brain size={20} />
@@ -380,11 +380,11 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
                             setShowModelSelector(false);
                           }}
                           className={`w-full text-left px-4 py-2.5 text-sm flex items-center justify-between hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors
-                                 ${selectedModel === model.id ? 'text-[#4A90E5] font-medium bg-blue-50/50 dark:bg-blue-900/10' : 'text-gray-700 dark:text-gray-200'}
+                                 ${selectedModel === model.id ? 'text-primary font-medium bg-blue-50/50 dark:bg-blue-900/10' : 'text-gray-700 dark:text-gray-200'}
                               `}
                         >
                           {model.name}
-                          {selectedModel === model.id && <div className="w-1.5 h-1.5 rounded-full bg-[#4A90E5]" />}
+                          {selectedModel === model.id && <div className="w-1.5 h-1.5 rounded-full bg-primary" />}
                         </button>
                       ))}
                     </div>
@@ -407,7 +407,7 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
               <div className="flex items-center gap-0.5" ref={configRef}>
                 <button
                   onClick={() => onModeChange?.('chat')}
-                  className={`p-2.5 rounded-full transition-all duration-300 flex-shrink-0 active:scale-95 text-[#4A90E5] bg-blue-50 dark:bg-blue-900/20`}
+                  className={`p-2.5 rounded-full transition-all duration-300 flex-shrink-0 active:scale-95 text-primary bg-blue-50 dark:bg-blue-900/20`}
                   title="Deep Research Mode Active"
                 >
                   <Globe size={20} />
@@ -415,7 +415,7 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
 
                 <button
                   onClick={() => setShowConfig(!showConfig)}
-                  className={`p-2.5 rounded-full transition-all duration-300 flex-shrink-0 active:scale-95 ${showConfig ? 'text-[#4A90E5] bg-blue-50 dark:bg-blue-900/20' : 'text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800'}`}
+                  className={`p-2.5 rounded-full transition-all duration-300 flex-shrink-0 active:scale-95 ${showConfig ? 'text-primary bg-blue-50 dark:bg-blue-900/20' : 'text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800'}`}
                   title="Configuration"
                 >
                   <Settings size={20} />
@@ -450,7 +450,7 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
               disabled={isLoading || (!input.trim() && selectedFiles.length === 0)}
               className={`p-2.5 rounded-full transition-all duration-300 active:scale-95 ${isLoading || (!input.trim() && selectedFiles.length === 0)
                 ? 'bg-gray-200 dark:bg-slate-700 text-gray-400 cursor-not-allowed'
-                : 'bg-[#4A90E5] text-white hover:bg-[#4A90E5]/80 shadow-md'
+                : 'bg-primary text-white hover:bg-primary/80 shadow-md'
                 }`}
             >
               {mode === 'research' ? <Sparkles size={20} /> : <SendHorizontal size={20} />}

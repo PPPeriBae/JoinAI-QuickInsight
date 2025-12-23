@@ -31,7 +31,7 @@ export const ResearchView: React.FC<ResearchViewProps> = ({ data, isStreaming })
         : null;
 
     return (
-        <div className="w-full bg-slate-50 rounded-xl border border-slate-200 overflow-hidden shadow-sm my-2">
+        <div className="w-full bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm my-2">
 
             {/* Header */}
             {/* <div className="bg-blue-600 text-white px-4 py-3 shadow-md flex justify-between items-center">
@@ -47,8 +47,8 @@ export const ResearchView: React.FC<ResearchViewProps> = ({ data, isStreaming })
             {/* Main Content */}
             <div className="p-4">
                 {/* Progress Overview */}
-                <div className="mb-4 flex items-center justify-between text-xs text-slate-500 font-medium px-1">
-                    <span>Goal: <span className="text-slate-700">{data?.project.goal}</span></span>
+                <div className="mb-4 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 font-medium px-1">
+                    <span>Goal: <span className="text-slate-700 dark:text-slate-300">{data?.project.goal}</span></span>
                     <span>{childNodes.filter(n => n.status === 'DONE').length} / {childNodes.length || '?'} Steps</span>
                 </div>
 
@@ -63,7 +63,7 @@ export const ResearchView: React.FC<ResearchViewProps> = ({ data, isStreaming })
                 {childNodes.length > 0 && (
                     <CollapsibleSection title="Execution Stream" icon={Activity} count={childNodes.length} defaultOpen={!finalReport || isStreaming}>
                         <div className="relative">
-                            <div className="absolute left-6 top-4 bottom-4 w-0.5 bg-slate-200 z-0 hidden sm:block"></div>
+                            <div className="absolute left-6 top-4 bottom-4 w-0.5 bg-slate-200 dark:bg-slate-700 z-0 hidden sm:block"></div>
                             <div className="space-y-4">
                                 {childNodes.map((node) => (
                                     <NodeCard key={node.task_id} node={node} />
@@ -79,7 +79,7 @@ export const ResearchView: React.FC<ResearchViewProps> = ({ data, isStreaming })
 
             {/* Footer Status */}
             {isStreaming && data?.project.completion_status === 'running' && (
-                <div className="bg-slate-100 px-4 py-2 border-t border-slate-200 flex items-center justify-center gap-2 text-xs text-blue-600 font-medium animate-pulse">
+                <div className="bg-slate-100 dark:bg-slate-800 px-4 py-2 border-t border-slate-200 dark:border-slate-700 flex items-center justify-center gap-2 text-xs text-blue-600 dark:text-blue-400 font-medium animate-pulse">
                     <Activity className="w-3 h-3 animate-spin" />
                     Processing...
                 </div>

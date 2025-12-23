@@ -458,7 +458,7 @@ const App: React.FC = () => {
     return (
       <div className="h-screen w-full flex items-center justify-center bg-[#f8fafc] dark:bg-slate-950 text-gray-500">
         <div className="flex flex-col items-center gap-2">
-          <div className="w-6 h-6 border-2 border-[#4A90E5] border-t-transparent rounded-full animate-spin"></div>
+          <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin"></div>
           <span>Verifying access...</span>
         </div>
       </div>
@@ -495,8 +495,7 @@ const App: React.FC = () => {
 
   return (
     <div
-      className="h-[100dvh] w-full dark:bg-slate-950 text-gray-900 dark:text-gray-100 font-sans flex flex-col transition-colors duration-300 overflow-hidden"
-      style={{ background: !isDarkMode ? 'radial-gradient(ellipse 120% 25% at 50% 0%, #D9E9FF 0%, #E8E7FF 50%, #ffffff 100%)' : undefined }}
+      className="h-[100dvh] w-full dark:bg-slate-950 text-gray-900 dark:text-gray-100 font-sans flex flex-col transition-colors duration-300 overflow-hidden bg-app-gradient"
     >
       {/* Header */}
       {/* <Header title={mode === 'research' ? "深度研究" : "聚智速览"} onBack={() => window.history.back()} isDarkMode={isDarkMode} onToggleTheme={toggleTheme} mode={mode} onToggleMode={handleToggleMode} /> */}

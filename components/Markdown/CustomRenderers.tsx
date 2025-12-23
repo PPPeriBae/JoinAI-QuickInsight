@@ -28,16 +28,16 @@ const CodeBlock = ({ className, children, ...props }: any) => {
   }
 
   return (
-    <div className="my-6 rounded-xl overflow-hidden border border-gray-200 dark:border-slate-800 shadow-sm bg-[#282c34]">
+    <div className="my-6 rounded-xl overflow-hidden border border-gray-200 dark:border-slate-800 shadow-sm bg-code-bg">
       {/* Code Header */}
-      <div className="flex items-center justify-between px-4 py-2 bg-[#21252b] border-b border-gray-700">
+      <div className="flex items-center justify-between px-4 py-2 bg-code-header border-b border-gray-700">
         <span className="text-xs text-gray-400 uppercase font-mono tracking-wider">{language}</span>
         <button
           onClick={handleCopy}
           className="flex items-center gap-1 text-gray-400 hover:text-white transition-colors"
           title="Copy code"
         >
-          {copied ? <Check size={14} className="text-[#4A90E5]" /> : <Copy size={14} />}
+          {copied ? <Check size={14} className="text-primary" /> : <Copy size={14} />}
           <span className="text-[10px] uppercase font-medium">{copied ? 'Copied' : 'Copy'}</span>
         </button>
       </div>
@@ -60,17 +60,17 @@ const CodeBlock = ({ className, children, ...props }: any) => {
 export const MarkdownComponents: Components = {
   // 1. The Big Editorial Title
   h1: ({ node, ...props }) => (
-    <h1 className="text-3xl font-serif font-bold text-brand-800 dark:text-brand-400 mt-6 mb-4 leading-tight border-b-2 border-brand-100 dark:border-brand-900 pb-4" {...props} />
+    <h1 className="text-2xl font-bold text-primary mt-6 mb-4 leading-tight pb-2 border-b border-gray-200 dark:border-gray-800" {...props} />
   ),
 
   // 2. Section Subtitles
   h2: ({ node, ...props }) => (
-    <h2 className="text-xl font-bold text-brand-900 dark:text-brand-300 mt-8 mb-3 flex items-center gap-2" {...props} />
+    <h2 className="text-[1.4rem] font-bold text-primary mt-8 mb-4 border-b border-gray-100 dark:border-gray-800 pb-2" {...props} />
   ),
 
   // 3. Standard Text
   p: ({ node, ...props }) => (
-    <p className="text-gray-700 dark:text-gray-300 leading-7 mb-4 text-[16px] tracking-wide" {...props} />
+    <p className="text-gray-700 dark:text-gray-300 leading-relaxed mb-4 text-[0.95rem]" {...props} />
   ),
 
   // 4. The "Summary/Insight Card" (Blockquote)
@@ -92,10 +92,10 @@ export const MarkdownComponents: Components = {
 
   // 5. Lists
   ul: ({ node, ...props }) => (
-    <ul className="list-disc list-outside ml-5 space-y-2 mb-6 text-gray-700 dark:text-gray-300 marker:text-brand-500" {...props} />
+    <ul className="list-disc list-outside ml-6 space-y-1.5 mb-4 text-gray-700 dark:text-gray-300 marker:text-primary text-[0.95rem]" {...props} />
   ),
   ol: ({ node, ...props }) => (
-    <ol className="list-decimal list-outside ml-5 space-y-2 mb-6 text-gray-700 dark:text-gray-300 marker:text-brand-500 font-medium" {...props} />
+    <ol className="list-decimal list-outside ml-6 space-y-1.5 mb-4 text-gray-700 dark:text-gray-300 marker:text-primary font-medium text-[0.95rem]" {...props} />
   ),
 
   // 6. Rich Tables
@@ -114,7 +114,7 @@ export const MarkdownComponents: Components = {
     <tr className="bg-white dark:bg-slate-950 even:bg-gray-50 dark:even:bg-slate-900 hover:bg-brand-50 dark:hover:bg-slate-800 transition-colors" {...props} />
   ),
   td: ({ node, ...props }) => (
-    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600 dark:text-gray-300" {...props} />
+    <td className="px-6 py-3 whitespace-nowrap text-sm text-gray-600 dark:text-gray-300 border-t border-gray-100 dark:border-slate-800" {...props} />
   ),
 
   // 7. Images with polished styling

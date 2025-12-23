@@ -23,12 +23,19 @@
         extend: {
           colors: {
             brand: {
-              50: '#f0f9fa',
-              100: '#dcfce7', // Light mint
-              500: '#14b8a6', // Teal
-              600: '#0d9488',
-              800: '#115e59', // Dark Teal text
-              900: '#134e4a',
+              50: 'rgb(var(--brand-50) / <alpha-value>)',
+              100: 'rgb(var(--brand-100) / <alpha-value>)',
+              500: 'rgb(var(--brand-500) / <alpha-value>)',
+              600: 'rgb(var(--brand-600) / <alpha-value>)',
+              800: 'rgb(var(--brand-800) / <alpha-value>)',
+              900: 'rgb(var(--brand-900) / <alpha-value>)',
+            },
+            primary: {
+              DEFAULT: 'rgb(var(--primary-main) / <alpha-value>)',
+            },
+            code: {
+              bg: 'rgb(var(--code-bg) / <alpha-value>)',
+              header: 'rgb(var(--code-header) / <alpha-value>)',
             }
           },
           fontFamily: {

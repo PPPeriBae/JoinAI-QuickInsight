@@ -41,7 +41,7 @@ export const StepsIndicator: React.FC<StepsIndicatorProps> = ({ steps, defaultOp
     const getStepIcon = (status: Step['status']) => {
         switch (status) {
             case 'loading':
-                return <Loader2 size={16} className="text-[#4A90E5] animate-spin" />;
+                return <Loader2 size={16} className="text-primary animate-spin" />;
             case 'done':
                 return <Check size={16} className="text-green-500" />;
             case 'error':
@@ -55,7 +55,7 @@ export const StepsIndicator: React.FC<StepsIndicatorProps> = ({ steps, defaultOp
     const getStepTextColor = (status: Step['status']) => {
         switch (status) {
             case 'loading':
-                return 'text-[#4A90E5] font-medium';
+                return 'text-primary font-medium';
             case 'done':
                 return 'text-gray-700 dark:text-gray-300';
             case 'error':
@@ -129,7 +129,7 @@ export const StepsIndicator: React.FC<StepsIndicatorProps> = ({ steps, defaultOp
                         {/* Progress Bar */}
                         <div className="w-24 h-1.5 bg-gray-200 dark:bg-slate-700 rounded-full overflow-hidden">
                             <div
-                                className="h-full bg-[#4A90E5] transition-all duration-300"
+                                className="h-full bg-primary transition-all duration-300"
                                 style={{ width: `${progressPercent}%` }}
                             />
                         </div>
@@ -181,7 +181,7 @@ export const StepsIndicator: React.FC<StepsIndicatorProps> = ({ steps, defaultOp
                                             {step.sources && step.sources.length > 0 && (
                                                 <button
                                                     onClick={() => handleShowSources(step.sources!)}
-                                                    className="flex items-center gap-1 px-2 py-0.5 text-xs text-[#4A90E5] hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded transition-colors"
+                                                    className="flex items-center gap-1 px-2 py-0.5 text-xs text-primary hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded transition-colors"
                                                 >
                                                     <FileText size={14} />
                                                     {step.sources.length}个来源

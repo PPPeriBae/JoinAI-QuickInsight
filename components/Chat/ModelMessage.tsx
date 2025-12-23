@@ -107,7 +107,7 @@ export const ModelMessage: React.FC<ModelMessageProps> = ({
       const imgs = container.querySelectorAll('img');
       imgs.forEach(img => {
         let rawSrc = img.getAttribute('src') || '';
-        try { rawSrc = decodeURIComponent(rawSrc); } catch {}
+        try { rawSrc = decodeURIComponent(rawSrc); } catch { }
         const hashMatch = rawSrc.match(/#id=(\d+)/);
         const placeholderMatch = rawSrc.match(/IMAGE_P[LA]*CE?H?O?L?DER_(\d+)/i);
         const matchedId = hashMatch?.[1] || placeholderMatch?.[1];
@@ -206,7 +206,7 @@ export const ModelMessage: React.FC<ModelMessageProps> = ({
 
         {/* Blinking Cursor during streaming */}
         {isStreaming && (
-          <span className="inline-block w-2 h-4 ml-1 bg-[#4A90E5] animate-pulse rounded-full align-middle"></span>
+          <span className="inline-block w-2 h-4 ml-1 bg-primary animate-pulse rounded-full align-middle"></span>
         )}
       </div>
 

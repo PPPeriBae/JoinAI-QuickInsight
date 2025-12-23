@@ -1,0 +1,49 @@
+:root {
+    /* --- Brand Colors (Teal) --- */
+    /* Defined as RGB functionality for Tailwind opacity support */
+    --brand-50: 240 249 250;
+    /* #f0f9fa */
+    --brand-100: 220 252 231;
+    /* #dcfce7 */
+    --brand-500: 20 184 166;
+    /* #14b8a6 */
+    --brand-600: 13 148 136;
+    /* #0d9488 */
+    --brand-800: 17 94 89;
+    /* #115e59 */
+    --brand-900: 19 78 74;
+    /* #134e4a */
+
+    /* --- Primary Colors (Blue) --- */
+    --primary-main: 74 144 229;
+    /* #4A90E5 */
+
+    /* --- Code Blocks --- */
+    --code-bg: 40 44 52;
+    /* #282c34 */
+    --code-header: 33 37 43;
+    /* #21252b */
+
+    /* --- Semantic Backgrounds --- */
+    --bg-app-light: radial-gradient(ellipse 120% 25% at 50% 0%, #D9E9FF 0%, #E8E7FF 50%, #ffffff 100%);
+    --bg-app-dark: #020617;
+}
+
+.dark {
+    /* Dark Mode Overrides */
+    --brand-50: 2 6 23;
+    /* Slate 950 essentially */
+    /* You can map brand colors to differ in dark mode if desired */
+
+    --bg-app-light: none;
+    /* Disable light gradient */
+}
+
+/* Utility to use the gradient variable */
+.bg-app-gradient {
+    background: var(--bg-app-light);
+}
+
+.dark .bg-app-gradient {
+    background: var(--bg-app-dark);
+}

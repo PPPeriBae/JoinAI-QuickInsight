@@ -21,7 +21,7 @@ export const SuggestionCard: React.FC<SuggestionCardProps> = ({ onSelect }) => {
                         <button
                             key={index}
                             onClick={() => onSelect(suggestion)}
-                            className="text-left w-full px-[12px] py-3 bg-[#f0f5ff] dark:bg-slate-800 text-[#4A90E5] dark:text-blue-400 rounded-lg text-[16px] hover:bg-blue-50 dark:hover:bg-slate-700 transition-colors truncate"
+                            className="text-left w-full px-[12px] py-3 bg-blue-50 dark:bg-slate-800 text-primary dark:text-blue-400 rounded-lg text-[16px] hover:bg-blue-50 dark:hover:bg-slate-700 transition-colors truncate"
                         >
                             <span className="mr-2 text-blue-300">•</span>
                             {suggestion}
