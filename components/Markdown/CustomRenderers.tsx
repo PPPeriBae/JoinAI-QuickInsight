@@ -60,7 +60,7 @@ const CodeBlock = ({ className, children, ...props }: any) => {
 export const MarkdownComponents: Components = {
   // 1. The Big Editorial Title
   h1: ({ node, ...props }) => (
-    <h1 className="text-2xl font-bold text-primary mt-6 mb-4 leading-tight pb-2 border-b border-gray-200 dark:border-gray-800" {...props} />
+    <h1 className="text-2xl font-bold text-center text-primary mt-6 mb-4 leading-tight pb-2 border-b border-gray-200 dark:border-gray-800" {...props} />
   ),
 
   // 2. Section Subtitles
@@ -74,20 +74,8 @@ export const MarkdownComponents: Components = {
   ),
 
   // 4. The "Summary/Insight Card" (Blockquote)
-  blockquote: ({ node, children, ...props }) => (
-    <div className="my-8 bg-gradient-to-br from-brand-50 to-white dark:from-slate-900 dark:to-slate-900 rounded-2xl p-6 border border-brand-100 dark:border-slate-800 shadow-[0_2px_15px_-3px_rgba(0,0,0,0.05)] dark:shadow-none relative overflow-hidden group hover:shadow-md transition-shadow duration-300">
-      <div className="absolute top-0 right-0 w-24 h-24 bg-brand-100 dark:bg-brand-900/20 rounded-full blur-3xl opacity-20 -mr-10 -mt-10"></div>
-      <div className="flex gap-4 relative z-10">
-        <div className="flex-shrink-0 mt-1">
-          <div className="w-8 h-8 rounded-full bg-brand-100 dark:bg-slate-800 flex items-center justify-center text-brand-600 dark:text-brand-400">
-            <Info size={18} strokeWidth={2.5} />
-          </div>
-        </div>
-        <div className="text-brand-900 dark:text-brand-100 italic font-medium leading-relaxed flex-1">
-          {children}
-        </div>
-      </div>
-    </div>
+  blockquote: ({ node, ...props }) => (
+    <blockquote className="my-4 pl-4 py-4 border-l-2 border-primary bg-gray-50 dark:bg-slate-800 text-gray-600 dark:text-gray-300 text-[0.9rem]" {...props} />
   ),
 
   // 5. Lists
@@ -100,21 +88,21 @@ export const MarkdownComponents: Components = {
 
   // 6. Rich Tables
   table: ({ node, ...props }) => (
-    <div className="overflow-x-auto my-6 rounded-lg border border-gray-200 dark:border-slate-800 shadow-sm">
-      <table className="min-w-full divide-y divide-gray-200 dark:divide-slate-800" {...props} />
+    <div className="overflow-x-auto my-4 rounded-lg border border-gray-200 dark:border-slate-800 shadow-sm bg-white dark:bg-slate-900">
+      <table className="min-w-full divide-y divide-gray-200 dark:divide-slate-800 border-separate border-spacing-0" {...props} />
     </div>
   ),
   thead: ({ node, ...props }) => (
     <thead className="bg-gray-50 dark:bg-slate-900" {...props} />
   ),
   th: ({ node, ...props }) => (
-    <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider" {...props} />
+    <th className="px-4 py-3 text-left text-sm font-bold text-primary bg-gray-50 dark:bg-slate-900 border-b border-gray-200 dark:border-slate-800" {...props} />
   ),
   tr: ({ node, ...props }) => (
     <tr className="bg-white dark:bg-slate-950 even:bg-gray-50 dark:even:bg-slate-900 hover:bg-brand-50 dark:hover:bg-slate-800 transition-colors" {...props} />
   ),
   td: ({ node, ...props }) => (
-    <td className="px-6 py-3 whitespace-nowrap text-sm text-gray-600 dark:text-gray-300 border-t border-gray-100 dark:border-slate-800" {...props} />
+    <td className="px-4 py-3 text-[0.9rem] text-gray-700 dark:text-gray-300 border-t border-gray-100 dark:border-slate-800 border-b border-gray-50 dark:border-transparent" {...props} />
   ),
 
   // 7. Images with polished styling
