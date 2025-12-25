@@ -1,9 +1,12 @@
 
 import React, { useState, useRef, useEffect } from 'react';
+
 import { Message, Role, AppConfig, NodeData } from './types';
 
 import { searchWeb } from './services/bochaService';
-import { generateReport, ReportEvent } from './services/reportService';
+// import { generateReport, ReportEvent } from './services/reportService';
+import { sendChatRequest, ChatEvent, getChatHistory } from './services/chatServices';
+import { startProject, fetchProjectData } from './services/deepResearchService';
 import { ModelMessage } from './components/Chat/ModelMessage';
 import { UserMessage } from './components/Chat/UserMessage';
 import { InputArea } from './components/Chat/InputArea';
@@ -13,7 +16,6 @@ import { SquarePen, Sun, Moon, ChevronDown, Sparkles } from './components/UI/Ico
 import { Header } from './components/Layout/Header';
 import { verifyTicket } from './services/authService';
 import { ResearchView } from './components/DeepResearch/ResearchView';
-import { fetchProjectData, startProject } from './services/deepResearchService';
 
 
 const INITIAL_MESSAGE: Message = {
@@ -34,13 +36,6 @@ I'll format my responses beautifully for you with images, cards, and tables.`,
   meta: { sourceCount: 0 }
 };
 
-const FAKE_HISTORY: Message[] = [
-  { id: 'h1', role: Role.USER, content: 'Hi, can you help me write an email?', timestamp: Date.now() - 100000 },
-  { id: 'h2', role: Role.MODEL, content: 'Of course! I can help you draft a professional email. detailed requirements?', timestamp: Date.now() - 99000 },
-  { id: 'h3', role: Role.USER, content: 'It is for a meeting invitation.', timestamp: Date.now() - 98000 },
-  { id: 'h4', role: Role.MODEL, content: 'Got it. Here is a template for a meeting invitation...', timestamp: Date.now() - 97000 },
-];
-
 const App: React.FC = () => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [historyMessages, setHistoryMessages] = useState<Message[]>([]);
@@ -48,13 +43,31 @@ const App: React.FC = () => {
   // Auth & UI State
   const [isAuthorized, setIsAuthorized] = useState(false);
   const [isLoadingAuth, setIsLoadingAuth] = useState(true);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [userInfo, setUserInfo] = useState<{ name?: string; staffCode: string; deputyNumber?: string } | null>(null);
+  const [historyStatus, setHistoryStatus] = useState<'idle' | 'loading' | 'loaded' | 'error'>('idle');
   const [isDarkMode, setIsDarkMode] = useState(false);
-  const [historyLoaded, setHistoryLoaded] = useState(false);
   const [showScrollBottom, setShowScrollBottom] = useState(false);
   const [mode, setMode] = useState<'chat' | 'research'>('chat');
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLElement>(null);
-  const ticketRef = useRef<string>('');
+  const staffCodeRef = useRef<string>('');
+
+  const loadHistory = async (code: string) => {
+    if (!code) return;
+    setHistoryStatus('loading');
+    try {
+      const history = await getChatHistory(code);
+      setHistoryMessages(history);
+      setHistoryStatus('loaded');
+      if (history.length > 0) {
+        setShowScrollBottom(true);
+      }
+    } catch (err) {
+      console.error("Failed to load history", err);
+      setHistoryStatus('error');
+    }
+  };
 
   // Auth Check
   useEffect(() => {
@@ -63,15 +76,27 @@ const App: React.FC = () => {
 
     if (!ticket) {
       setIsLoadingAuth(false);
+      setAuthError('缺少灵犀助手跳转的ticket，请从灵犀助手进入或使用下方按钮模拟。');
       return;
     }
 
-    verifyTicket(ticket).then((res) => {
-      if (res.success) {
+    setAuthError(null);
+    setHistoryStatus('idle');
+
+    verifyTicket(ticket).then(async (res) => {
+      if (res.success && res.user?.staffCode) {
         setIsAuthorized(true);
-        ticketRef.current = ticket;
+        staffCodeRef.current = res.user.staffCode;
+        setUserInfo(res.user);
+        setMessages([]);
+
+        await loadHistory(res.user.staffCode);
+
         // Clean URL after success
         window.history.replaceState(null, '', window.location.pathname);
+      } else {
+        setIsAuthorized(false);
+        setAuthError(res.error || '单点登录校验失败');
       }
       setIsLoadingAuth(false);
     });
@@ -111,8 +136,6 @@ const App: React.FC = () => {
   const handleNewChat = () => {
     if (isLoading) return; // Prevent resetting while generating
     setMessages([INITIAL_MESSAGE]);
-    setHistoryMessages([]);
-    setHistoryLoaded(false);
   };
 
   const scrollToBottom = () => {
@@ -123,13 +146,10 @@ const App: React.FC = () => {
     scrollToBottom();
   }, [messages]);
 
-  const handleLoadHistory = () => {
-    // Simulate loading delay
-    setTimeout(() => {
-      setHistoryMessages(FAKE_HISTORY);
-      setHistoryLoaded(true);
-      setShowScrollBottom(true); // Show "Back to latest" when history is loaded (simulation)
-    }, 500);
+  const handleReloadHistory = () => {
+    if (staffCodeRef.current) {
+      loadHistory(staffCodeRef.current);
+    }
   };
 
   const handleStopGeneration = () => {
@@ -174,7 +194,17 @@ const App: React.FC = () => {
     }
   };
 
-  const handleSendMessage = async (text: string, file: File | null = null, attachment?: { mimeType: string; data: string }, useSearch: boolean = false, researchConfig?: AppConfig) => {
+  const handleSendMessage = async (text: string, file: File | null = null, attachment?: { mimeType: string; data: string }, useSearch: boolean = false, researchConfig?: AppConfig, model?: string) => {
+    if (!staffCodeRef.current) {
+      setMessages(prev => [...prev, {
+        id: Date.now().toString(),
+        role: Role.SYSTEM,
+        content: '请先通过灵犀助手完成单点登录。',
+        timestamp: Date.now()
+      }]);
+      return;
+    }
+
     let finalAttachment: Message['attachment'] = attachment;
     if (file) {
       const formatSize = (bytes: number) => {
@@ -291,7 +321,13 @@ const App: React.FC = () => {
       // Track start times for each step
       const stepStartTimes: Record<number, number> = {};
 
-      await generateReport(text, file, { useSearch: true }, ticketRef.current, (event: ReportEvent) => {
+      await sendChatRequest({
+        query: text,
+        mode: 'report',
+        model: model,
+        file: file,
+        use_search: true
+      }, staffCodeRef.current, (event: ChatEvent) => {
         setMessages(prev => prev.map(msg => {
           if (msg.id !== modelMsgId) return msg;
 
@@ -300,7 +336,10 @@ const App: React.FC = () => {
           let newContent = msg.content;
           let newIsStreaming = msg.isStreaming;
 
-          switch (event.event) {
+          // Normalize event type to lowercase to match existing logic
+          const eventType = event.event.toLowerCase();
+
+          switch (eventType) {
             case 'init':
               if (event.data.message_id) {
                 newMeta.backendId = event.data.message_id;
@@ -358,7 +397,12 @@ const App: React.FC = () => {
                     url: item.url,
                     snippet: item.summary
                   }));
+                } else if (event.data.type === 'search' && !event.data.result && !event.data.sources) {
+                  // Handle search_done without explicit results (e.g. from new router)
+                  // If result_count is present, use it.
+                  sourceCount = event.data.result_count || 0;
                 }
+
 
                 newSteps[0] = {
                   ...newSteps[0],
@@ -449,6 +493,13 @@ const App: React.FC = () => {
     }
   };
 
+  const handleSimulateLingxiJump = () => {
+    const mockTicket = `mock-ticket-${Date.now()}`;
+    const url = new URL(window.location.href);
+    url.searchParams.set('ticket', mockTicket);
+    window.location.href = url.toString();
+  };
+
   const handleRegenerate = async (messageId: string) => {
     // TODO: Implement regenerate using the new backend service
     console.log("Regenerate feature pending implementation for new backend");
@@ -468,25 +519,28 @@ const App: React.FC = () => {
   if (!isAuthorized) {
     return (
       <div className="h-screen w-full flex items-center justify-center bg-[#f8fafc] dark:bg-slate-950">
-        <div className="flex flex-col items-center gap-6 max-w-sm text-center px-4 animate-fade-in">
+        <div className="flex flex-col items-center gap-4 max-w-sm text-center px-4 animate-fade-in">
           <div className="w-16 h-16 bg-blue-100 dark:bg-blue-900/30 rounded-2xl flex items-center justify-center mb-2 shadow-sm">
             <Sparkles className="w-8 h-8 text-blue-600 dark:text-blue-400" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">聚智速览</h1>
+            <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">灵犀助手 · SSO</h1>
             <p className="text-gray-500 dark:text-gray-400 text-sm">
-              企业级智能助手，助您高效办公
+              点击下方按钮模拟灵犀助手携带 ticket 跳转至聚智快览 H5
             </p>
           </div>
 
+          {authError && (
+            <p className="text-sm text-red-500 bg-red-50 dark:bg-red-900/30 dark:text-red-200 rounded-lg px-3 py-2 w-full">
+              {authError}
+            </p>
+          )}
+
           <button
-            onClick={() => {
-              const ticket = 'ticket-' + Math.random().toString(36).substring(2) + Date.now();
-              window.location.search = `?ticket=${ticket}`;
-            }}
+            onClick={handleSimulateLingxiJump}
             className="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-3 px-6 rounded-xl transition-all shadow-lg hover:shadow-blue-500/25 flex items-center justify-center gap-2 active:scale-95"
           >
-            <span>进入应用 (模拟SSO)</span>
+            <span>模拟灵犀助手携带ticket进入</span>
           </button>
         </div>
       </div>
@@ -498,8 +552,8 @@ const App: React.FC = () => {
       className="h-[100dvh] w-full dark:bg-slate-950 text-gray-900 dark:text-gray-100 font-sans flex flex-col transition-colors duration-300 overflow-hidden bg-app-gradient"
     >
       {/* Header */}
-      {/* <Header title={mode === 'research' ? "深度研究" : "聚智速览"} onBack={() => window.history.back()} isDarkMode={isDarkMode} onToggleTheme={toggleTheme} mode={mode} onToggleMode={handleToggleMode} /> */}
-      <Header title="聚智速览" onBack={() => window.history.back()} isDarkMode={isDarkMode} onToggleTheme={toggleTheme} onToggleMode={handleToggleMode} />
+      {/* <Header title={mode === 'research' ? "深度研究" : "聚智快览"} onBack={() => window.history.back()} isDarkMode={isDarkMode} onToggleTheme={toggleTheme} mode={mode} onToggleMode={handleToggleMode} /> */}
+      <Header title="聚智快览" onBack={() => window.history.back()} isDarkMode={isDarkMode} onToggleTheme={toggleTheme} onToggleMode={handleToggleMode} />
       {/* Content Wrapper */}
       <div className="flex-1 flex flex-col pt-[44px] overflow-hidden relative w-full">
         {/* Feature Intro Bar */}
@@ -512,23 +566,44 @@ const App: React.FC = () => {
         >
           {/* Container for messages with bottom padding to avoid input overlap */}
           <div className="w-full pb-4 pt-0">
-
-            {!historyLoaded ? (
-              <div
-                onClick={handleLoadHistory}
-                className="w-full flex items-center justify-center py-[10px] cursor-pointer active:opacity-70"
-              >
-                <div className="h-[1px] flex-1 bg-gray-200 dark:bg-slate-800 mx-4"></div>
-                <span className="text-[10px] text-[#a2a2a2] flex items-center gap-1">
-                  下拉查看历史消息
-                </span>
-                <div className="h-[1px] flex-1 bg-gray-200 dark:bg-slate-800 mx-4"></div>
+            {/* {userInfo?.staffCode && (
+              <div className="px-4 pt-2 text-[12px] text-gray-500 dark:text-gray-400">
+                已通过单点登录，当前工号：{userInfo.staffCode}
               </div>
-            ) : (
+            )} */}
+
+            {historyStatus === 'loading' && (
+              <div className="w-full flex items-center justify-center py-[10px] text-[12px] text-[#a2a2a2]">
+                正在同步历史消息...
+              </div>
+            )}
+
+            {historyStatus === 'error' && (
+              <div className="w-full flex flex-col items-center justify-center gap-2 py-[10px] text-[12px] text-[#a2a2a2]">
+                <span>历史消息加载失败</span>
+                <button
+                  onClick={handleReloadHistory}
+                  className="px-3 py-1 rounded-lg bg-blue-600 text-white text-xs active:scale-95"
+                >
+                  重新加载
+                </button>
+              </div>
+            )}
+
+            {historyStatus === 'loaded' && historyMessages.length > 0 && (
               <>
                 {historyMessages.map((msg) => (
                   msg.role === Role.MODEL ? (
-                    <ModelMessage key={msg.id} id={msg.id} content={msg.content} />
+                    <ModelMessage
+                      key={msg.id}
+                      id={msg.id}
+                      content={msg.content}
+                      mode={msg.mode}
+                      steps={msg.meta?.steps}
+                      images={msg.meta?.images}
+                      searchResults={msg.meta?.searchResults}
+                      sourceCount={msg.meta?.sourceCount}
+                    />
                   ) : (
                     <UserMessage key={msg.id} content={msg.content} />
                   )

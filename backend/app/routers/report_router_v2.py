@@ -113,7 +113,7 @@ async def generate_report_v2(
         db = get_database()
         if db is not None:
             stats_service = StatsService(db)
-            await stats_service.record_ai_call("report_v2")
+            await stats_service.record_ai_call("report")
     except Exception as e:
         # 统计记录失败不影响主流程，仅记录日志
         error_config = get_error_config(ReportErrorCode.STATS_RECORD_FAILED)

@@ -48,7 +48,7 @@ export const ResearchView: React.FC<ResearchViewProps> = ({ data, isStreaming })
             <div className="p-4">
                 {/* Progress Overview */}
                 <div className="mb-4 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 font-medium px-1">
-                    <span>Goal: <span className="text-slate-700 dark:text-slate-300">{data?.project.goal}</span></span>
+                    <span>研究目标: <span className="text-slate-700 dark:text-slate-300">{data?.project.goal}</span></span>
                     <span>{childNodes.filter(n => n.status === 'DONE').length} / {childNodes.length || '?'} Steps</span>
                 </div>
 

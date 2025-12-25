@@ -99,7 +99,7 @@ export const NodeCard: React.FC<NodeCardProps> = ({ node, isRoot = false }) => {
                         </div>
                     ) : (
                         <div className="flex items-center gap-1 text-xs text-blue-600 dark:text-blue-400 font-bold uppercase tracking-wider group-hover:text-blue-700 dark:group-hover:text-blue-300">
-                            <ChevronDown className="w-3 h-3" /> View Result & Details
+                            <ChevronDown className="w-3 h-3" /> 查看更多
                         </div>
                     )}
                 </div>

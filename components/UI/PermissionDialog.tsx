@@ -50,7 +50,7 @@ export const PermissionDialog: React.FC<PermissionDialogProps> = ({ isOpen, onCl
 
                 {/* Description */}
                 <p className="text-sm text-gray-600 dark:text-gray-400 text-center mb-6 leading-relaxed">
-                    请在系统设置中允许"聚智速览"访问您的{permissionName}，以便使用此功能。
+                    请在系统设置中允许"聚智快览"访问您的{permissionName}，以便使用此功能。
                 </p>
 
                 {/* Steps */}
@@ -58,7 +58,7 @@ export const PermissionDialog: React.FC<PermissionDialogProps> = ({ isOpen, onCl
                     <p className="text-xs font-medium text-gray-700 dark:text-gray-300 mb-2">设置步骤：</p>
                     <ol className="text-xs text-gray-600 dark:text-gray-400 space-y-1 list-decimal list-inside">
                         <li>打开手机"设置"</li>
-                        <li>找到"聚智速览"应用</li>
+                        <li>找到"聚智快览"应用</li>
                         <li>点击"权限管理"</li>
                         <li>开启"{permissionName}"权限</li>
                     </ol>

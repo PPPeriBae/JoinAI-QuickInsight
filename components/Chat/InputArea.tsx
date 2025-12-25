@@ -1,3 +1,4 @@
+
 import React, { useState, useRef, useEffect } from 'react';
 import { SendHorizontal, Mic, Plus, Globe, X, Camera, FileText, FileSpreadsheet, File as FileIcon, FileCode, Square, ArrowDown, Sparkles } from '../UI/Icons';
 import { Folder, Image as LucideImage, FileDigit, FileType, Brain, Settings, MessageSquare } from 'lucide-react';
@@ -5,9 +6,10 @@ import { bridgeService } from '../../services/bridgeService';
 import { PermissionDialog } from '../UI/PermissionDialog';
 import { AppConfig } from '../../types';
 import { ConfigModal } from '../../components/DeepResearch/ConfigModal';
+import { SUPPORTED_MODELS, DEFAULT_MODEL } from '../../services/modelList';
 
 interface InputAreaProps {
-  onSend: (message: string, file?: File | null, attachment?: { mimeType: string; data: string }, useSearch?: boolean, researchConfig?: AppConfig) => void;
+  onSend: (message: string, file?: File | null, attachment?: { mimeType: string; data: string }, useSearch?: boolean, researchConfig?: AppConfig, model?: string) => void;
   isLoading: boolean;
   onStopGeneration?: () => void;
   onNewTopic?: () => void;
@@ -26,12 +28,6 @@ interface SelectedFile {
   preview?: string;
 }
 
-const MODELS = [
-  { id: 'qwen-max', name: '通义千问 Max' },
-  { id: 'deepseek-v3', name: 'DeepSeek V3' },
-  { id: 'gpt-4o', name: 'GPT-4o' }
-];
-
 const DEFAULT_RESEARCH_CONFIG: AppConfig = {
   llm: { provider: 'openai', model: 'gpt-4', temperature: 0.7, timeout: 30, max_retries: 3 },
   execution: { max_concurrent_nodes: 6, max_execution_steps: 100, max_recursion_depth: 2, task_timeout_seconds: 300 },
@@ -42,7 +38,7 @@ const DEFAULT_RESEARCH_CONFIG: AppConfig = {
 export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopGeneration, onNewTopic, onScrollToBottom, showScrollButton, mode = 'chat', onModeChange }) => {
   const [input, setInput] = useState('');
   const [isSearchEnabled, setIsSearchEnabled] = useState(false);
-  const [selectedModel, setSelectedModel] = useState(MODELS[0].id);
+  const [selectedModel, setSelectedModel] = useState<string>(DEFAULT_MODEL);
   const [showModelSelector, setShowModelSelector] = useState(false);
   const [selectedFiles, setSelectedFiles] = useState<SelectedFile[]>([]);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -75,7 +71,6 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
     };
   }, []);
 
-  // ... (Keep existing bridgeService useEffects)
   // Initialize speech recognition floating window
   useEffect(() => {
     bridgeService.initSpeechFloating((data) => {
@@ -162,7 +157,7 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
         };
       }
 
-      onSend(textToSend, fileToSend, attachmentData, isSearchEnabled, finalResearchConfig);
+      onSend(textToSend, fileToSend, attachmentData, isSearchEnabled, finalResearchConfig, selectedModel);
 
       setInput('');
       setSelectedFiles([]);
@@ -270,7 +265,7 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
         {/* Floating Function Bar */}
         <div className="absolute bottom-full left-0 w-full flex justify-center pb-3 z-20 pointer-events-none">
           <div className="flex items-center gap-3 pointer-events-auto">
-            {/* ... (Keep floating buttons same as existing logic, maybe hide for research if needed but ok for now) ... */}
+            {/* ... (Keep floating buttons same as existing logic) ... */}
             {!isLoading && !showScrollButton && (
               <button
                 onClick={onNewTopic}
@@ -309,7 +304,6 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
             <div className="flex overflow-x-auto gap-3 px-1 no-scrollbar">
               {selectedFiles.map(file => (
                 <div key={file.id} className="relative flex-shrink-0 w-[220px] bg-white dark:bg-slate-900 rounded-xl p-3 shadow-lg border border-gray-100 dark:border-slate-800 flex items-start gap-3 group">
-                  {/* ... File Card UI ... */}
                   <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-gray-50 dark:bg-slate-800 flex items-center justify-center">
                     {file.type === 'image' && file.preview && !file.preview.startsWith('data') ? (
                       <img src={file.preview} alt="preview" className="w-full h-full object-cover rounded-lg" />
@@ -368,30 +362,28 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
 
                   {/* Model Popup Menu */}
                   {showModelSelector && (
-                    <div className="absolute bottom-full left-0 mb-2 w-48 bg-white dark:bg-slate-800 rounded-xl shadow-xl border border-gray-100 dark:border-slate-700 py-1 z-30 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-                      <div className="px-3 py-2 text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
+                    <div className="absolute bottom-full left-0 mb-2 w-48 bg-white dark:bg-slate-800 rounded-xl shadow-xl border border-gray-100 dark:border-slate-700 py-1 z-30 overflow-hidden animate-in fade-in zoom-in-95 duration-200 max-h-64 overflow-y-auto custom-scrollbar">
+                      <div className="px-3 py-2 text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider sticky top-0 bg-white dark:bg-slate-800 z-10">
                         选择模型
                       </div>
-                      {MODELS.map(model => (
+                      {SUPPORTED_MODELS.map(model => (
                         <button
-                          key={model.id}
+                          key={model}
                           onClick={() => {
-                            setSelectedModel(model.id);
+                            setSelectedModel(model);
                             setShowModelSelector(false);
                           }}
                           className={`w-full text-left px-4 py-2.5 text-sm flex items-center justify-between hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors
-                                 ${selectedModel === model.id ? 'text-primary font-medium bg-blue-50/50 dark:bg-blue-900/10' : 'text-gray-700 dark:text-gray-200'}
+                                 ${selectedModel === model ? 'text-primary font-medium bg-blue-50/50 dark:bg-blue-900/10' : 'text-gray-700 dark:text-gray-200'}
                               `}
                         >
-                          {model.name}
-                          {selectedModel === model.id && <div className="w-1.5 h-1.5 rounded-full bg-primary" />}
+                          <span className="truncate">{model}</span>
+                          {selectedModel === model && <div className="w-1.5 h-1.5 rounded-full bg-primary flex-shrink-0 ml-2" />}
                         </button>
                       ))}
                     </div>
                   )}
                 </div>
-
-
 
                 <button
                   onClick={() => setIsMenuOpen(!isMenuOpen)}
@@ -420,8 +412,6 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
                 >
                   <Settings size={20} />
                 </button>
-
-
               </div>
             )}
           </div>
@@ -453,7 +443,7 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
                 : 'bg-primary text-white hover:bg-primary/80 shadow-md'
                 }`}
             >
-              {mode === 'research' ? <Sparkles size={20} /> : <SendHorizontal size={20} />}
+              <SendHorizontal size={20} />
             </button>
           </div>
         </div>
@@ -461,7 +451,6 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
         {/* Action Menu Panel */}
         <div className={`w-full bg-white dark:bg-slate-950 backdrop-blur-md bg-white/50 overflow-hidden transition-all duration-300 ease-in-out ${isMenuOpen ? 'h-[122px] opacity-100 border-t border-gray-100 dark:border-slate-800' : 'h-0 opacity-0 border-none'}`}>
           <div className="h-[122px] flex items-center justify-center gap-[46px]">
-            {/* ... Keep quick actions ..... */}
             <button className="flex flex-col items-center gap-2 group active:scale-95 transition-transform" onClick={handleCameraClick}>
               <div className="w-[50px] h-[50px] bg-[#E5E5E5] dark:bg-slate-800 rounded-[6px] flex items-center justify-center shadow-sm group-hover:bg-[#C8C8C8] transition-colors">
                 <Camera size={24} className="text-gray-600 dark:text-gray-300" />

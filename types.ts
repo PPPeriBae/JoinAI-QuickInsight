@@ -157,6 +157,7 @@ export interface Message {
   id: string;
   role: Role;
   content: string;
+  mode?: string;
   timestamp: number;
   isStreaming?: boolean;
   meta?: {

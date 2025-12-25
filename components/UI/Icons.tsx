@@ -31,7 +31,8 @@ import {
   ArrowDown,
   Download,
   Loader2,
-  Clock
+  Clock,
+  GitBranch
 } from 'lucide-react';
 
 export {
@@ -67,5 +68,6 @@ export {
   ArrowDown,
   Download,
   Loader2,
-  Clock
+  Clock,
+  GitBranch
 };

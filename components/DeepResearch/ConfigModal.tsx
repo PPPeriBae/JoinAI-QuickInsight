@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, Save, Settings, Cpu, Database, Zap } from 'lucide-react';
 import { AppConfig } from '../../types';
+import { SUPPORTED_MODELS } from '../../services/modelList';
 
 interface ConfigModalProps {
     isOpen: boolean;
@@ -117,12 +118,15 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({ isOpen, onClose, onSav
 
                             <div>
                                 <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase mb-1">Model Name / ID</label>
-                                <input
-                                    type="text"
-                                    className="w-full p-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none font-mono dark:text-gray-200"
+                                <select
+                                    className="w-full p-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none dark:text-gray-200"
                                     value={config.llm.model}
                                     onChange={(e) => updateNestedConfig('llm', 'model', e.target.value)}
-                                />
+                                >
+                                    {SUPPORTED_MODELS.map(model => (
+                                        <option key={model} value={model}>{model}</option>
+                                    ))}
+                                </select>
                             </div>
 
                             <div className="grid grid-cols-2 gap-4">

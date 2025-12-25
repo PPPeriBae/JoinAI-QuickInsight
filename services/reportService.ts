@@ -41,7 +41,7 @@ export const generateReport = async (
     if (file) formData.append('file', file);
 
     try {
-        const response = await fetch('/agentV2/general-agent/vibe-coding/backend/api/report/generate_v2', {
+        const response = await fetch('/agentV2/general-agent/vibe-coding/backend/api/chat', {
             method: 'POST',
             headers: {
                 'Authorization': `Bearer ${ticket}`

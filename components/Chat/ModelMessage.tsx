@@ -17,6 +17,7 @@ interface ModelMessageProps {
   onRegenerate?: () => void;
   steps?: Step[];
   images?: Record<string, ImageMeta>;
+  mode?: string;
 }
 
 export const ModelMessage: React.FC<ModelMessageProps> = ({
@@ -27,7 +28,8 @@ export const ModelMessage: React.FC<ModelMessageProps> = ({
   searchResults,
   onRegenerate,
   steps,
-  images
+  images,
+  mode
 }) => {
 
   const displayContent = useMemo(() => {
@@ -70,7 +72,12 @@ export const ModelMessage: React.FC<ModelMessageProps> = ({
       return svg || match; // Fallback to original if icon not found
     });
 
-    // 3. Fallback: Replaced logic merged into Step 1.
+    // 3. Remove TITLE: prefix content if present
+    // Matches "TITLE: <any text>" at the start or inside content, usually it's at start. 
+    // We replace it with nothing.
+    processed = processed.replace(/^TITLE:.*\n?/gm, '');
+
+    // 4. Fallback: Replaced logic merged into Step 1.
 
     return processed;
   }, [content, images]); // depend on images so we can swap to real URL on next render
@@ -178,8 +185,8 @@ export const ModelMessage: React.FC<ModelMessageProps> = ({
 
   // If content looks like HTML (starts with <div, <p, etc, or mainly tags), treat as HTML.
   // Or if we specifically know it comes from the report API.
-  // For now, let's assume if 'steps' are present, it is an HTML report mode.
-  const isHtmlReport = !!steps && steps.length > 0;
+  // If mode is 'report', force HTML view.
+  const isHtmlReport = (mode === 'report') || (!!steps && steps.length > 0);
 
   return (
     <div className="w-full max-w-3xl mx-auto mb-[20px] px-4 animate-fade-in">

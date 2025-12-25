@@ -117,7 +117,7 @@ show_help() {
     echo "  - prod:  加载.env配置，然后覆盖NODE_ENV=production, DEBUG=false"
     echo ""
     echo "端口说明:"
-    echo "  - UI前端: 默认3010端口"
+    echo "  - UI前端: 默认8090端口"
     echo "  - 后端API: 默认8079端口"
     echo "  - PPT前端: 默认3011端口"
     echo "  - Report前端: 默认3012端口"
@@ -477,7 +477,7 @@ start_all_services() {
 # 设置默认环境变量
 set_default_env() {
     export BACKEND_PORT=${BACKEND_PORT:-8079}
-    export FRONTEND_PORT=${FRONTEND_PORT:-3010}
+    export FRONTEND_PORT=${FRONTEND_PORT:-8090}
     export PPT_FRONTEND_PORT=${PPT_FRONTEND_PORT:-3011}
     export REPORT_FRONTEND_PORT=${REPORT_FRONTEND_PORT:-3012}
     export MONGODB_PORT=${MONGODB_PORT:-27017}

@@ -68,6 +68,12 @@ async def lifespan(app: FastAPI):
     logging.info("[STARTUP] 黑名单管理器初始化完成")
     logging.info("[STARTUP] 防盗链检测器初始化完成")
 
+    # 初始化聊天会话服务索引
+    from app.services.chat_session_service import get_chat_session_service
+    chat_service = get_chat_session_service(db.database)
+    await chat_service.ensure_indexes()
+    logging.info("[STARTUP] 聊天会话服务初始化完成")
+
     yield
     # 关闭时执行
     await stop_scheduler()
@@ -115,8 +121,9 @@ async def health_check():
 
 
 # 导入路由
-from app.routers import projects, ai, admin, stats, ppt, logs, blacklist_router
+from app.routers import projects, ai, admin, stats, ppt, logs, blacklist_router, sso_router
 from app.routers.report_router_v2 import router as report_v2_router
+from app.routers.chat_router import router as chat_router
 
 # 注册路由
 app.include_router(projects.router, prefix="/agentV2/general-agent/vibe-coding/backend/api/projects", tags=["项目"])
@@ -125,8 +132,10 @@ app.include_router(admin.router, prefix="/agentV2/general-agent/vibe-coding/back
 app.include_router(stats.router, prefix="/agentV2/general-agent/vibe-coding/backend/api/stats", tags=["统计"])
 app.include_router(ppt.router, prefix="/agentV2/general-agent/vibe-coding/backend/api/ppt", tags=["PPT生成"])
 app.include_router(report_v2_router, prefix="/agentV2/general-agent/vibe-coding/backend/api/report", tags=["报告生成"])
+app.include_router(chat_router, prefix="/agentV2/general-agent", tags=["统一聊天"])
 app.include_router(logs.router, prefix="/agentV2/general-agent/vibe-coding/backend/api/logs", tags=["日志"])
 app.include_router(blacklist_router.router, prefix="/agentV2/general-agent/vibe-coding/backend/api", tags=["黑名单管理"])
+app.include_router(sso_router.router, prefix="/agentV2/general-agent/login", tags=["单点登录"])
 
 # 确保output目录存在
 os.makedirs("/app/output", exist_ok=True)

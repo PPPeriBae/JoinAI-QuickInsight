@@ -1,8 +1,91 @@
 import { ApiResponse, StartRequest } from '../types';
+import runningMockRaw from '../docs/getprojects_id.json?raw';
+import completedMockRaw from '../docs/getprojects_id_completed.json?raw';
 
 let currentStatus: 'idle' | 'running' | 'completed' = 'idle';
 let currentIteration = 0;
 let projectGoal = "Research AI Agents"; // Default
+let useDocMock = false;
+
+// Remove // and /* */ comments while keeping string literals intact
+const stripJsonComments = (input: string): string => {
+    let inString = false;
+    let stringChar = '';
+    let result = '';
+
+    for (let i = 0; i < input.length; i++) {
+        const char = input[i];
+        const next = input[i + 1];
+
+        if (inString) {
+            result += char;
+            if (char === '\\') { // skip escaped characters
+                result += next || '';
+                i++;
+                continue;
+            }
+            if (char === stringChar) {
+                inString = false;
+                stringChar = '';
+            }
+            continue;
+        }
+
+        if (char === '"' || char === '\'') {
+            inString = true;
+            stringChar = char;
+            result += char;
+            continue;
+        }
+
+        // Line comment
+        if (char === '/' && next === '/') {
+            while (i < input.length && input[i] !== '\n') {
+                i++;
+            }
+            result += '\n';
+            continue;
+        }
+
+        // Hash comment (e.g., '# note')
+        if (char === '#') {
+            while (i < input.length && input[i] !== '\n') {
+                i++;
+            }
+            result += '\n';
+            continue;
+        }
+
+        // Block comment
+        if (char === '/' && next === '*') {
+            i += 2;
+            while (i < input.length - 1 && !(input[i] === '*' && input[i + 1] === '/')) {
+                i++;
+            }
+            i++; // Skip closing '/'
+            continue;
+        }
+
+        result += char;
+    }
+
+    return result;
+};
+
+const parseMockJson = (raw: string): ApiResponse => JSON.parse(stripJsonComments(raw));
+const DOC_RUNNING_DATA = parseMockJson(runningMockRaw);
+const DOC_COMPLETED_DATA = parseMockJson(completedMockRaw);
+
+const cloneWithGoal = (data: ApiResponse, goal: string): ApiResponse => {
+    const cloned: ApiResponse = JSON.parse(JSON.stringify(data));
+    if (goal) {
+        cloned.project.goal = goal;
+        cloned.project.title = goal;
+        cloned.project.description = goal;
+        cloned.state.overall_project_goal = goal;
+    }
+    return cloned;
+};
 
 // Initial Empty/Running Data
 const RUNNING_DATA: ApiResponse = {
@@ -157,6 +240,7 @@ export const startProject = async (request: StartRequest): Promise<void> => {
     projectGoal = request.goal;
     currentStatus = 'running';
     currentIteration = 0;
+    useDocMock = request.goal.includes('智能体');
 
     // Reset data details for visual effect
     RUNNING_DATA.project.goal = request.goal;
@@ -176,6 +260,22 @@ export const fetchProjectData = async (): Promise<ApiResponse> => {
 
     if (currentStatus === 'running') {
         currentIteration++;
+
+        if (useDocMock) {
+            // First poll: show running dataset from docs. Second poll: show completed.
+            if (currentIteration === 1) {
+                const running = cloneWithGoal(DOC_RUNNING_DATA, projectGoal);
+                running.project.status = 'running';
+                running.project.completion_status = 'running';
+                return running;
+            }
+            currentStatus = 'completed';
+            const completed = cloneWithGoal(DOC_COMPLETED_DATA, projectGoal);
+            completed.project.status = 'completed';
+            completed.project.completion_status = 'completed';
+            return completed;
+        }
+
         if (currentIteration > 2) {
             currentStatus = 'completed'; // Transition to complete after 2 polls
         }
