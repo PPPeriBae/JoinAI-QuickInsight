@@ -1,0 +1,1 @@
+{"timestamp": "2025-12-29T03:31:36.390937", "session_id": "350041ca-0b5b-42e0-a027-edf6571cf6b9", "request_id": "chat_report_350041ca-0b5b-42e0-a027-edf6571cf6b9_html_v3", "log_type": "llm", "entry_type": "response", "content_type": "status", "duration_ms": 61010.60175895691, "is_stream": true, "finish_reason": "stop", "response_length": 5092}

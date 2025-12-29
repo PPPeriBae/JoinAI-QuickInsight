@@ -5,13 +5,13 @@ import react from '@vitejs/plugin-react';
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', '');
   return {
-    base: '/join-ai/vibe-coding/quick-insight',
+    base: '/joinai/vibe-coding/quick-insight',
     server: {
       port: 8090,
       host: '0.0.0.0',
       proxy: {
         '/agentV2': {
-          target: 'http://localhost:8079',
+          target: env.BACKEND_API_URL || 'http://localhost:8079',
           changeOrigin: true,
           secure: false,
         }

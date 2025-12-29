@@ -10,9 +10,9 @@
     --text-secondary: #374151;
     --text-muted: #6b7280;
     --text-strong: #111827;
-    --accent: #4A90E5,
-        /*#3b82f6*/
-        --border: #e5e7eb;
+    --accent: #4A90E5;
+    /*#3b82f6*/
+    --border: #e5e7eb;
     --blockquote-bg: #f3f4f6;
     --blockquote-text: #4b5563;
     --table-header-bg: #f8fafc;

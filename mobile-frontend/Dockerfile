@@ -1,0 +1,36 @@
+# Build Stage
+FROM node:20-alpine as build-stage
+
+WORKDIR /app
+
+# Install dependencies (utilizing cache)
+COPY package.json package-lock.json* ./
+RUN npm install
+
+# Copy source code
+COPY . .
+
+# Build for production
+RUN npm run build
+
+# Production Stage
+FROM nginx:stable-alpine as production-stage
+
+# Remove default nginx static assets
+RUN rm -rf /usr/share/nginx/html/*
+
+# Create the nested directory structure to match base URL
+# vite.config.ts base: /joinai/vibe-coding/quick-insight
+RUN mkdir -p /usr/share/nginx/html/joinai/vibe-coding/quick-insight
+
+# Copy built assets from build-stage to the nested directory
+COPY --from=build-stage /app/dist /usr/share/nginx/html/joinai/vibe-coding/quick-insight
+
+# Copy custom nginx configuration
+COPY nginx.conf /etc/nginx/nginx.conf
+
+# Expose port 80
+EXPOSE 80
+
+# Start Nginx
+CMD ["nginx", "-g", "daemon off;"]

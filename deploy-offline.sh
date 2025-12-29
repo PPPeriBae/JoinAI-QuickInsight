@@ -1,7 +1,7 @@
 #!/bin/bash
 # JoinAI Vibe Coding v5.0 - 离线部署管理脚本
 # 纯bash脚本管理，不依赖docker-compose
-# 新增PPT助手前端服务支持
+# 新增Mobile前端服务支持
 
 set -e
 
@@ -45,6 +45,7 @@ UI_FRONTEND_CONTAINER="joinai-ui-frontend-offline"
 BACKEND_CONTAINER="joinai-v5-backend-offline"
 PPT_FRONTEND_CONTAINER="joinai-ppt-frontend-offline"
 REPORT_FRONTEND_CONTAINER="joinai-report-frontend-offline"
+MOBILE_FRONTEND_CONTAINER="joinai-quickinsight-frontend"
 NETWORK_NAME="joinai-v5-network-offline"
 
 # 显示帮助信息
@@ -69,26 +70,31 @@ show_help() {
     echo "  start-ui-front     - 仅启动UI前端服务（使用.env配置）"
     echo "  start-ppt-front    - 仅启动PPT前端服务（使用.env配置）"
     echo "  start-report-front - 仅启动Report前端服务（使用.env配置）"
+    echo "  start-mobile-front - 仅启动Mobile前端服务（使用.env配置）"
     echo "  stop-backend       - 仅停止后端服务"
     echo "  stop-ui-front      - 仅停止UI前端服务"
     echo "  stop-ppt-front     - 仅停止PPT前端服务"
     echo "  stop-report-front  - 仅停止Report前端服务"
+    echo "  stop-mobile-front  - 仅停止Mobile前端服务"
     echo "  logs-backend       - 查看后端日志"
     echo "  logs-ui-front      - 查看UI前端日志"
     echo "  logs-ppt-front     - 查看PPT前端日志"
     echo "  logs-report-front  - 查看Report前端日志"
+    echo "  logs-mobile-front  - 查看Mobile前端日志"
     echo ""
     echo "开发模式单独启动:"
     echo "  dev-backend        - 以开发模式启动后端服务"
     echo "  dev-ui-front       - 以开发模式启动UI前端服务"
     echo "  dev-ppt-front      - 以开发模式启动PPT前端服务"
     echo "  dev-report-front   - 以开发模式启动Report前端服务"
+    echo "  dev-mobile-front   - 以开发模式启动Mobile前端服务"
     echo ""
     echo "生产模式单独启动:"
     echo "  prod-backend       - 以生产模式启动后端服务"
     echo "  prod-ui-front      - 以生产模式启动UI前端服务"
     echo "  prod-ppt-front     - 以生产模式启动PPT前端服务"
     echo "  prod-report-front  - 以生产模式启动Report前端服务"
+    echo "  prod-mobile-front  - 以生产模式启动Mobile前端服务"
     echo ""
     echo "Log系统管理:"
     echo "  log-status       - 切换到状态模式（只记录基本信息，生产推荐）"
@@ -97,6 +103,7 @@ show_help() {
     echo ""
     echo "选项:"
     echo "  --no-ppt         - 不启动PPT助手（跳过PPT服务）"
+    echo "  --no-mobile      - 不启动Mobile前端（跳过Mobile服务）"
     echo ""
     echo "示例:"
     echo "  $0 start                # 启动所有服务（默认包含PPT助手）"
@@ -107,6 +114,7 @@ show_help() {
     echo "  $0 prod-report-front    # 以生产模式只启动Report前端"
     echo "  $0 dev-ui-front         # 以开发模式只启动UI前端（支持热重载）"
     echo "  $0 start-ppt-front      # 使用.env配置启动PPT前端"
+    echo "  $0 start-mobile-front   # 使用.env配置启动Mobile前端"
     echo "  $0 logs-ppt-front       # 查看PPT前端日志"
     echo "  $0 log-status           # 切换到状态log模式"
     echo "  $0 stop                 # 停止所有服务"
@@ -227,6 +235,16 @@ check_report_frontend() {
     if [ ! -d "report-front" ]; then
         log_error "未找到report-front目录"
         log_info "请确保Report前端代码位于report-front目录中"
+        return 1
+    fi
+    return 0
+}
+
+# 检查Mobile前端目录
+check_mobile_frontend() {
+    if [ ! -d "mobile-frontend" ]; then
+        log_error "未找到mobile-frontend目录"
+        log_info "请确保Mobile前端代码位于mobile-frontend目录中"
         return 1
     fi
     return 0
@@ -383,6 +401,61 @@ start_report_frontend() {
     return 0
 }
 
+# 启动Mobile前端服务
+start_mobile_frontend() {
+    log_info "📱 启动Mobile前端服务..."
+
+    # 检查Mobile前端目录
+    if ! check_mobile_frontend; then
+        log_warning "跳过Mobile服务启动"
+        return 1
+    fi
+
+    # 停止现有容器（如果存在）
+    docker stop ${MOBILE_FRONTEND_CONTAINER} 2>/dev/null || true
+    docker rm ${MOBILE_FRONTEND_CONTAINER} 2>/dev/null || true
+
+    # 使用 deploy-offline.sh 统一的镜像启动
+    # Mount code: $(pwd)/mobile-frontend
+    # Ports: 8090:8090
+    
+    local port=${MOBILE_FRONTEND_PORT:-8090} # 默认为 8090，如果 env 中设置了 MOBILE_FRONTEND_PORT 则使用它（通常建议统一）
+    # 用户明确要求 8090:8090，所以如果 env 没改，默认就是 8090。
+    # 注意：上面的 defaults 此前设置了 8091，这里我需要确保 context 正确。
+    # 用户请求：主机和容器端口都是8090。
+    
+    log_info "   -> 端口映射: ${port}:${port}"
+    log_info "   -> 挂载代码: $(pwd)/mobile-frontend:/app"
+    
+    # 我们假设 joinai-offline 镜像 (node environment) 可以直接运行 npm run dev
+    # 需要传递 host 0.0.0.0 和 port
+    
+    docker run -d \
+        --name ${MOBILE_FRONTEND_CONTAINER} \
+        --network ${NETWORK_NAME} \
+        -p ${port}:8090 \
+        --env-file .env \
+        -e SERVICE_MODE=mobile-frontend \
+        -e NODE_ENV=${NODE_ENV:-development} \
+        -e PORT=8090 \
+        -e BACKEND_API_URL=http://joinai-v5-backend-offline:8079 \
+        -v $(pwd)/mobile-frontend:/app \
+        -v /app/node_modules \
+        -v joinai-mobile-frontend-cache:/app/.vite \
+        -w /app \
+        --restart unless-stopped \
+        ${IMAGE_NAME}:${IMAGE_TAG} \
+        sh -c "npm install && npm run dev -- --host 0.0.0.0 --port 8090"
+
+    if [ $? -eq 0 ]; then
+        log_success "Mobile前端服务启动完成 - 端口: ${port}"
+        return 0
+    else
+        log_error "Mobile前端服务启动失败"
+        return 1
+    fi
+}
+
 # 检查是否应该启动PPT服务
 should_start_ppt() {
     # 检查命令行参数是否有 --no-ppt
@@ -438,6 +511,24 @@ start_services() {
         log_info "⏭️  未找到report-front目录，跳过Report服务启动"
     fi
 
+    # 启动Mobile前端服务（默认启动，除非 --no-mobile）
+    should_start_mobile=true
+    for arg in "$@"; do
+        if [ "$arg" = "--no-mobile" ]; then
+            should_start_mobile=false
+            break
+        fi
+    done
+    
+    if [ "$should_start_mobile" = "true" ]; then
+        sleep 3
+        start_mobile_frontend
+        local mobile_started=$?
+    else
+        local mobile_started=1
+        log_info "⏭️  跳过Mobile前端启动"
+    fi
+
     log_success "🎉 服务启动完成！"
     log_info "📋 服务信息："
     log_info "   - 主前端: http://localhost:${FRONTEND_PORT}"
@@ -451,6 +542,10 @@ start_services() {
     
     if [ "$report_started" -eq 0 ]; then
         log_ppt "   - Report服务: http://localhost:${REPORT_FRONTEND_PORT:-3012}"
+    fi
+
+    if [ "$mobile_started" -eq 0 ]; then
+        log_info "   - Mobile前端: http://localhost:${MOBILE_FRONTEND_PORT:-8091}/joinai/vibe-coding/quick-insight"
     fi
 
     # 显示当前模式
@@ -480,6 +575,7 @@ set_default_env() {
     export FRONTEND_PORT=${FRONTEND_PORT:-8090}
     export PPT_FRONTEND_PORT=${PPT_FRONTEND_PORT:-3011}
     export REPORT_FRONTEND_PORT=${REPORT_FRONTEND_PORT:-3012}
+    export MOBILE_FRONTEND_PORT=${MOBILE_FRONTEND_PORT:-8090} # Update default to 8090 as requested
     export MONGODB_PORT=${MONGODB_PORT:-27017}
     export ENABLE_PPT_SERVICE=${ENABLE_PPT_SERVICE:-true}
 }
@@ -593,6 +689,9 @@ start_single_service_with_mode() {
         "report-front")
             start_report_frontend
             ;;
+        "mobile-front")
+            start_mobile_frontend
+            ;;
         *)
             log_error "未知的服务: $service"
             exit 1
@@ -619,12 +718,25 @@ stop_ppt_frontend() {
     log_success "PPT助手前端服务已停止"
 }
 
+stop_mobile_frontend() {
+    log_info "🛑 停止Mobile前端服务..."
+    if [ -d "mobile-frontend" ]; then
+        (cd mobile-frontend && ./deploy-docker.sh stop)
+        log_success "Mobile前端服务已停止"
+    else
+        log_warning "未找到mobile-frontend目录"
+    fi
+}
+
 # 停止所有服务
 stop_services() {
     log_info "🛑 停止所有服务..."
     
     docker stop ${REPORT_FRONTEND_CONTAINER} 2>/dev/null || true
     docker stop ${PPT_FRONTEND_CONTAINER} 2>/dev/null || true
+    # stop mobile frontend using its script if possible or force stop
+    stop_mobile_frontend
+    docker stop ${UI_FRONTEND_CONTAINER} 2>/dev/null || true
     docker stop ${UI_FRONTEND_CONTAINER} 2>/dev/null || true
     docker stop ${BACKEND_CONTAINER} 2>/dev/null || true
     
@@ -678,6 +790,16 @@ show_status() {
             echo -e "${RED}✗${NC} Report前端: 未运行"
         fi
     fi
+
+    if docker ps | grep -q ${MOBILE_FRONTEND_CONTAINER}; then
+        echo -e "${GREEN}✓${NC} Mobile前端: 运行中 (${MOBILE_FRONTEND_PORT:-8091})"
+    else
+        if [ ! -d "mobile-frontend" ]; then
+            echo -e "${YELLOW}○${NC} Mobile前端: 未配置 (缺少mobile-frontend目录)"
+        else
+            echo -e "${RED}✗${NC} Mobile前端: 未运行"
+        fi
+    fi
     
     echo ""
     log_info "容器详情："
@@ -714,6 +836,11 @@ show_report_logs() {
     docker logs --tail 50 -f ${REPORT_FRONTEND_CONTAINER} 2>/dev/null || echo "Report容器未运行"
 }
 
+show_mobile_logs() {
+    log_info "📋 Mobile前端日志："
+    docker logs --tail 50 -f ${MOBILE_FRONTEND_CONTAINER} 2>/dev/null || echo "Mobile容器未运行"
+}
+
 # 查看所有日志
 show_logs() {
     log_info "📋 服务日志："
@@ -730,11 +857,15 @@ show_logs() {
     echo "=== Report前端日志 ==="
     docker logs --tail 20 ${REPORT_FRONTEND_CONTAINER} 2>/dev/null || echo "Report容器未运行"
     echo ""
+    echo "=== Mobile前端日志 ==="
+    docker logs --tail 20 ${MOBILE_FRONTEND_CONTAINER} 2>/dev/null || echo "Mobile容器未运行"
+    echo ""
     log_info "💡 使用以下命令查看实时日志："
     log_info "   - 后端: $0 logs-backend"
     log_info "   - UI前端: $0 logs-ui-front"
     log_info "   - PPT前端: $0 logs-ppt-front"
     log_info "   - Report前端: $0 logs-report-front"
+    log_info "   - Mobile前端: $0 logs-mobile-front"
 }
 
 # 清理所有资源
@@ -746,8 +877,8 @@ clean_all() {
         log_info "🧹 清理所有资源..."
         
         # 停止并删除容器
-        docker stop ${REPORT_FRONTEND_CONTAINER} ${PPT_FRONTEND_CONTAINER} ${UI_FRONTEND_CONTAINER} ${BACKEND_CONTAINER} 2>/dev/null || true
-        docker rm ${REPORT_FRONTEND_CONTAINER} ${PPT_FRONTEND_CONTAINER} ${UI_FRONTEND_CONTAINER} ${BACKEND_CONTAINER} 2>/dev/null || true
+        docker stop ${REPORT_FRONTEND_CONTAINER} ${PPT_FRONTEND_CONTAINER} ${UI_FRONTEND_CONTAINER} ${BACKEND_CONTAINER} ${MOBILE_FRONTEND_CONTAINER} 2>/dev/null || true
+        docker rm ${REPORT_FRONTEND_CONTAINER} ${PPT_FRONTEND_CONTAINER} ${UI_FRONTEND_CONTAINER} ${BACKEND_CONTAINER} ${MOBILE_FRONTEND_CONTAINER} 2>/dev/null || true
         
         # 删除网络
         docker network rm ${NETWORK_NAME} 2>/dev/null || true
@@ -877,6 +1008,21 @@ case "${1:-help}" in
         create_network
         start_report_frontend
         ;;
+    "start-mobile-front")
+        if [ -f .env ]; then
+            export $(grep -v '^#' .env | xargs)
+        else
+            set_default_env
+        fi
+        check_docker
+        # Mobile front calls its own build if needed, but we check generic image anyway? 
+        # Actually start_mobile_frontend calls sub-script which builds.
+        # So we don't strictly need check_image for joinai-offline image here, 
+        # but let's keep consistency or remove it if not needed.
+        # existing start_mobile_frontend does NOT check_image.
+        create_network
+        start_mobile_frontend
+        ;;
     "stop-backend")
         stop_backend
         ;;
@@ -891,6 +1037,9 @@ case "${1:-help}" in
         docker stop ${REPORT_FRONTEND_CONTAINER} 2>/dev/null || true
         log_success "Report前端服务已停止"
         ;;
+    "stop-mobile-front")
+        stop_mobile_frontend
+        ;;
     "logs-backend")
         show_backend_logs
         ;;
@@ -902,6 +1051,9 @@ case "${1:-help}" in
         ;;
     "logs-report-front")
         show_report_logs
+        ;;
+    "logs-mobile-front")
+        show_mobile_logs
         ;;
     "clean")
         clean_all
@@ -972,6 +1124,9 @@ case "${1:-help}" in
     "dev-report-front")
         start_single_service_with_mode "report-front" "dev"
         ;;
+    "dev-mobile-front")
+        start_single_service_with_mode "mobile-front" "dev"
+        ;;
     # 生产模式单独启动
     "prod-backend")
         start_single_service_with_mode "backend" "prod"
@@ -984,6 +1139,9 @@ case "${1:-help}" in
         ;;
     "prod-report-front")
         start_single_service_with_mode "report-front" "prod"
+        ;;
+    "prod-mobile-front")
+        start_single_service_with_mode "mobile-front" "prod"
         ;;
     "help"|*)
         show_help
