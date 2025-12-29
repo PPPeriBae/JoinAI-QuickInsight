@@ -45,6 +45,9 @@ UI_FRONTEND_CONTAINER="joinai-ui-frontend-offline"
 BACKEND_CONTAINER="joinai-v5-backend-offline"
 PPT_FRONTEND_CONTAINER="joinai-ppt-frontend-offline"
 REPORT_FRONTEND_CONTAINER="joinai-report-frontend-offline"
+
+QUICKINSIGHT_IMAGE="joinai-quickinsight"
+QUICKINSIGHT_TAG="arm64-v0.1"
 MOBILE_FRONTEND_CONTAINER="joinai-quickinsight-frontend"
 NETWORK_NAME="joinai-v5-network-offline"
 
@@ -444,7 +447,7 @@ start_mobile_frontend() {
         -v joinai-mobile-frontend-cache:/app/.vite \
         -w /app \
         --restart unless-stopped \
-        ${IMAGE_NAME}:${IMAGE_TAG} \
+        ${QUICKINSIGHT_IMAGE}:${QUICKINSIGHT_TAG} \
         sh -c "npm install && npm run dev -- --host 0.0.0.0 --port 8090"
 
     if [ $? -eq 0 ]; then

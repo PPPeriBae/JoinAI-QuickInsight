@@ -1,5 +1,5 @@
 # Build Stage
-FROM node:20-alpine as build-stage
+FROM node:20-alpine AS build-stage
 
 WORKDIR /app
 
@@ -14,7 +14,7 @@ COPY . .
 RUN npm run build
 
 # Production Stage
-FROM nginx:stable-alpine as production-stage
+FROM nginx:stable-alpine AS production-stage
 
 # Remove default nginx static assets
 RUN rm -rf /usr/share/nginx/html/*
@@ -29,8 +29,8 @@ COPY --from=build-stage /app/dist /usr/share/nginx/html/joinai/vibe-coding/quick
 # Copy custom nginx configuration
 COPY nginx.conf /etc/nginx/nginx.conf
 
-# Expose port 80
-EXPOSE 80
+# Expose port 8090
+EXPOSE 8090
 
 # Start Nginx
 CMD ["nginx", "-g", "daemon off;"]
