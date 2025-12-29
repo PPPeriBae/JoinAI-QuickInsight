@@ -126,7 +126,23 @@ export const MarkdownComponents: Components = {
   ),
 
   // 8. Code Blocks with Syntax Highlighting
-  code: CodeBlock
+  code: CodeBlock,
+
+  // 9. Citation Links
+  a: ({ node, ...props }: any) => {
+    const isCitation = /\[?Source\s*\d+\]?|\[\d+\]/i.test(props.children?.[0] || '');
+    if (isCitation) {
+      return (
+        <a
+          {...props}
+          className="inline-flex items-center justify-center px-1.5 py-0.5 ml-1 text-[10px] font-bold text-primary bg-blue-50 dark:bg-blue-900/30 rounded-full no-underline align-super transform -translate-y-0.5 hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors"
+        >
+          {props.children}
+        </a>
+      );
+    }
+    return <a className="text-primary hover:underline break-all" {...props} />;
+  }
 };
 
 interface MarkdownRendererProps {

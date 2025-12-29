@@ -52,6 +52,18 @@ const App: React.FC = () => {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLElement>(null);
   const staffCodeRef = useRef<string>('');
+  const historyEndRef = useRef<HTMLDivElement>(null);
+
+  // Scroll to end of history when loaded
+  useEffect(() => {
+    if (historyStatus === 'loaded' && historyMessages.length > 0) {
+      // Scroll to the divider (end of history) so user sees the recent history
+      // Use setTimeout to ensure render
+      setTimeout(() => {
+        historyEndRef.current?.scrollIntoView({ behavior: 'auto', block: 'center' });
+      }, 100);
+    }
+  }, [historyStatus, historyMessages]);
 
   const loadHistory = async (code: string) => {
     if (!code) return;
@@ -90,7 +102,8 @@ const App: React.FC = () => {
         setUserInfo(res.user);
         setMessages([]);
 
-        await loadHistory(res.user.staffCode);
+        // Don't auto-load history
+        // await loadHistory(res.user.staffCode);
 
         // Clean URL after success
         window.history.replaceState(null, '', window.location.pathname);
@@ -101,6 +114,37 @@ const App: React.FC = () => {
       setIsLoadingAuth(false);
     });
   }, []);
+
+  // Pull to refresh logic
+  const [pullY, setPullY] = useState(0);
+  const touchStartRef = useRef(0);
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (mainRef.current?.scrollTop === 0) {
+      touchStartRef.current = e.touches[0].clientY;
+    }
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    const main = mainRef.current;
+    if (!main) return;
+
+    if (main.scrollTop === 0 && historyStatus === 'idle') {
+      const y = e.touches[0].clientY;
+      const diff = y - touchStartRef.current;
+      if (diff > 0) {
+        // Add resistance
+        setPullY(Math.min(diff * 0.5, 100));
+      }
+    }
+  };
+
+  const handleTouchEnd = () => {
+    if (pullY > 50 && historyStatus === 'idle' && staffCodeRef.current) {
+      loadHistory(staffCodeRef.current);
+    }
+    setPullY(0);
+  };
 
   // Theme Handling
   useEffect(() => {
@@ -145,6 +189,20 @@ const App: React.FC = () => {
   useEffect(() => {
     scrollToBottom();
   }, [messages]);
+
+  // handle scroll event to hide/show scroll button
+  const handleScroll = (e: React.UIEvent<HTMLElement>) => {
+    const { scrollTop, scrollHeight, clientHeight } = e.currentTarget;
+    // If within 100px of bottom, hide button
+    if (scrollHeight - scrollTop - clientHeight < 100) {
+      setShowScrollBottom(false);
+    } else {
+      // If viewing history, show button
+      if (historyMessages.length > 0) {
+        setShowScrollBottom(true);
+      }
+    }
+  };
 
   const handleReloadHistory = () => {
     if (staffCodeRef.current) {
@@ -563,9 +621,30 @@ const App: React.FC = () => {
         <main
           ref={mainRef}
           className="flex-1 w-full overflow-y-auto overflow-x-hidden relative scroll-smooth no-scrollbar"
+          onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
+          onTouchEnd={handleTouchEnd}
+          onScroll={handleScroll}
         >
           {/* Container for messages with bottom padding to avoid input overlap */}
           <div className="w-full pb-4 pt-0">
+
+            {/* Pull Indicator */}
+            <div
+              style={{
+                height: pullY > 0 ? pullY : 'auto',
+                minHeight: historyStatus === 'idle' ? '40px' : '0',
+                opacity: 1,
+                transition: pullY === 0 ? 'all 0.3s' : 'none'
+              }}
+              className="w-full flex items-center justify-center overflow-hidden transition-all"
+            >
+              <div className={`text-[10px] text-gray-400 dark:text-gray-500 flex items-center gap-2 py-3 ${pullY === 0 && historyStatus === 'idle' ? 'opacity-100' : 'opacity-0'} ${pullY > 0 ? '!opacity-100' : ''} transition-opacity duration-200`}>
+                {pullY > 50 ? <Sparkles size={14} className="animate-spin" /> : <ChevronDown size={14} />}
+                {pullY > 50 ? '释放加载历史' : '下拉加载历史消息'}
+              </div>
+            </div>
+
             {/* {userInfo?.staffCode && (
               <div className="px-4 pt-2 text-[12px] text-gray-500 dark:text-gray-400">
                 已通过单点登录，当前工号：{userInfo.staffCode}
@@ -608,7 +687,7 @@ const App: React.FC = () => {
                     <UserMessage key={msg.id} content={msg.content} />
                   )
                 ))}
-                <div className="w-full flex items-center justify-center py-[10px]">
+                <div ref={historyEndRef} className="w-full flex items-center justify-center py-[10px]">
                   <div className="h-[1px] flex-1 bg-gray-200 dark:bg-slate-800 mx-4"></div>
                   <span className="text-[10px] text-[#a2a2a2]">以上是历史消息</span>
                   <div className="h-[1px] flex-1 bg-gray-200 dark:bg-slate-800 mx-4"></div>

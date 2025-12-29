@@ -21,7 +21,10 @@ export const FeatureIntro: React.FC<FeatureIntroProps> = ({ onClose }) => {
                 </div>
                 <div className="flex-1">
                     <p className="text-sm text-gray-700 leading-relaxed font-medium">
-                        我是聚智快览智能体，帮您通过对话方式快速获取、整合与呈现多源信息，提升您的决策效率与办公质量。
+                        嗨～欢迎来到「聚智快览」！ ✨我是你的智能小助手，能用两种超棒的模式帮你搞定知识：<br />
+                        🚀 快速生成：一键get核心要点，高效省时！<br />
+                        🔍 深度分析：生成完整图文报告，清晰透彻！<br />
+                        快告诉我你想了解什么吧，我这就去联网搜索，为你整理一份好看又好懂的答案！
                     </p>
                 </div>
                 <button
@@ -34,6 +37,6 @@ export const FeatureIntro: React.FC<FeatureIntroProps> = ({ onClose }) => {
                     <ChevronUp size={20} />
                 </button>
             </div>
-        </div>
+        </div >
     );
 };

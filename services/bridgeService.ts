@@ -121,14 +121,28 @@ class BridgeService {
             (window as any)[handlerName] = handler;
         }
     }
+    private isBridgeEnvironment(): boolean {
+        // Log environment for debugging
+        const hasMoa = typeof (window as any).moaBridge !== 'undefined';
+        const hasJsBridge = typeof (window as any).JsBridge !== 'undefined';
+        const hasWVJBridge = typeof (window as any).WebViewJavascriptBridge !== 'undefined';
+        const hasAndroidBridge = typeof (window as any).AndroidBridge !== 'undefined';
+
+        // console.log(`[BridgeCheck] moa:${hasMoa}, JsBridge:${hasJsBridge}, WVJB:${hasWVJBridge}, AndroidBridge:${hasAndroidBridge}`);
+
+        // moaBridge relies on the underlying native bridge. 
+        // We consider it a valid bridge environment if moaBridge exists AND at least one native bridge mechanism is present.
+        return hasMoa && (hasJsBridge || hasWVJBridge || hasAndroidBridge);
+    }
+
     /**
      * Check Album Permission using moaBridge
      */
     checkAlbumPermission(): Promise<boolean> {
         return new Promise((resolve) => {
-            if (typeof (window as any).moaBridge === 'undefined') {
-                console.log('[Bridge] moaBridge not found, mocking Album permission: true');
-                resolve(true);
+            if (!this.isBridgeEnvironment()) {
+                console.log('[Bridge] Native bridge not found, mocking Album permission: true');
+                resolve(true); // Mock true for dev
                 return;
             }
 
@@ -157,9 +171,9 @@ class BridgeService {
      */
     checkCameraPermission(): Promise<boolean> {
         return new Promise((resolve) => {
-            if (typeof (window as any).moaBridge === 'undefined') {
-                console.log('[Bridge] moaBridge not found, mocking Camera permission: true');
-                resolve(true);
+            if (!this.isBridgeEnvironment()) {
+                console.log('[Bridge] Native bridge not found, mocking Camera permission: true');
+                resolve(true); // Mock true for dev
                 return;
             }
 
@@ -187,9 +201,9 @@ class BridgeService {
      */
     checkMicrophonePermission(): Promise<boolean> {
         return new Promise((resolve) => {
-            if (typeof (window as any).moaBridge === 'undefined') {
-                console.log('[Bridge] moaBridge not found, mocking Microphone permission: true');
-                resolve(true);
+            if (!this.isBridgeEnvironment()) {
+                console.log('[Bridge] Native bridge not found, mocking Microphone permission: true');
+                resolve(true); // Mock true for dev
                 return;
             }
 
@@ -209,6 +223,67 @@ class BridgeService {
     }
 
     /**
+     * File Preview
+     */
+    previewFile(url: string, fileName: string, cookie?: string) {
+        if (!this.isBridgeEnvironment()) {
+            console.log('[Bridge] Preview File Mock:', url, fileName);
+            window.open(url, '_blank');
+            return;
+        }
+        try {
+            (window as any).moaBridge.preview({
+                url,
+                fileName,
+                cookie
+            });
+        } catch (e) {
+            console.error('[Bridge] Failed to preview file', e);
+        }
+    }
+
+    /**
+     * File Download
+     */
+    downloadFile(options: { fileName: string, url?: string, base64?: string, cookie?: string, uid?: string }) {
+        if (!this.isBridgeEnvironment()) {
+            console.log('[Bridge] Download File Mock:', options);
+            return;
+        }
+        try {
+            (window as any).moaBridge.download({
+                ...options,
+                enableUploadToKnowledgeBase: false
+            });
+        } catch (e) {
+            console.error('[Bridge] Failed to download file', e);
+        }
+    }
+
+    /**
+     * File Selector
+     */
+    selectFile(): Promise<any> {
+        return new Promise((resolve, reject) => {
+            if (!this.isBridgeEnvironment()) {
+                console.log('[Bridge] File Selector Mock');
+                // Mock return ? or reject?
+                reject('Bridge not available');
+                return;
+            }
+            try {
+                (window as any).moaBridge.fileSelector((data: any) => {
+                    console.log('[Bridge] fileSelector result:', data);
+                    resolve(data);
+                });
+            } catch (e) {
+                console.error('[Bridge] Failed to call fileSelector', e);
+                reject(e);
+            }
+        });
+    }
+
+    /**
      * Initialize Speech Recognition Floating Window
      * @param callback Callback function to receive speech recognition results
      */
@@ -220,14 +295,14 @@ class BridgeService {
             messageVoiceFilePath: string;
         }
     }) => void): void {
-        if (typeof (window as any).moaBridge === 'undefined') {
-            console.log('[Bridge] moaBridge not found, cannot init speech floating');
+        if (!this.isBridgeEnvironment()) {
+            console.log('[Bridge] Native bridge not found, cannot init speech floating');
             return;
         }
 
         try {
             (window as any).moaBridge.initSpeechFloating({
-                floatingType: "1", // 只可输入文字
+                floatingType: "1",
                 callback: (data: any) => {
                     console.log('[Bridge] Speech recognition result:', data);
                     callback(data);
@@ -243,8 +318,8 @@ class BridgeService {
      * Show Speech Recognition Floating Window
      */
     showSpeechFloatWithAnimation(): void {
-        if (typeof (window as any).moaBridge === 'undefined') {
-            console.log('[Bridge] moaBridge not found, cannot show speech floating');
+        if (!this.isBridgeEnvironment()) {
+            console.log('[Bridge] Native bridge not found, cannot show speech floating');
             return;
         }
 
@@ -260,8 +335,8 @@ class BridgeService {
      * Hide Speech Recognition Floating Window
      */
     hideSpeechFloatWithAnimation(): void {
-        if (typeof (window as any).moaBridge === 'undefined') {
-            console.log('[Bridge] moaBridge not found, cannot hide speech floating');
+        if (!this.isBridgeEnvironment()) {
+            console.log('[Bridge] Native bridge not found, cannot hide speech floating');
             return;
         }
 
@@ -277,8 +352,8 @@ class BridgeService {
      * Dismiss Speech Recognition Floating Window
      */
     dismissSpeechFloating(): void {
-        if (typeof (window as any).moaBridge === 'undefined') {
-            console.log('[Bridge] moaBridge not found, cannot dismiss speech floating');
+        if (!this.isBridgeEnvironment()) {
+            console.log('[Bridge] Native bridge not found, cannot dismiss speech floating');
             return;
         }
 

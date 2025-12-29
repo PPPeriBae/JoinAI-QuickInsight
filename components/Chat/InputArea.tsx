@@ -258,8 +258,8 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
 
   return (
     <div
-      className="w-full relative bg-white dark:bg-slate-950 z-50 transition-all duration-300 safe-area-bottom px-3 shadow-[0_-2px_10px_rgba(0,0,0,0.05)] dark:shadow-[0_-2px_10px_rgba(0,0,0,0.2)]"
-      style={{ paddingBottom: isMenuOpen ? '0px' : '33px', paddingTop: '16px' }}
+      className="w-full relative bg-white dark:bg-slate-950 z-50 transition-all duration-300 safe-area-bottom px-3 " //shadow-[0_-2px_10px_rgba(0,0,0,0.05)] dark:shadow-[0_-2px_10px_rgba(0,0,0,0.2)]
+      style={{ paddingBottom: isMenuOpen ? '0px' : '16px', paddingTop: '16px' }}
     >
       <div className="max-w-3xl mx-auto relative">
         {/* Floating Function Bar */}
@@ -434,7 +434,7 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
           </div>
 
           {/* Right Actions */}
-          <div className="flex items-center pr-1 h-[58px]">
+          <div className="flex items-center pr-1 h-[50px]">
             <button
               onClick={handleSend}
               disabled={isLoading || (!input.trim() && selectedFiles.length === 0)}
@@ -443,10 +443,16 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
                 : 'bg-primary text-white hover:bg-primary/80 shadow-md'
                 }`}
             >
-              <SendHorizontal size={20} />
+              {/* <SendHorizontal size={20} /> */}
+              发送
             </button>
           </div>
         </div>
+
+        {/* AI Disclaimer */}
+        {/* <div className="text-center">
+          <span className="text-[10px] text-gray-400 dark:text-gray-500">内容由AI生成，请仔细甄别</span>
+        </div> */}
 
         {/* Action Menu Panel */}
         <div className={`w-full bg-white dark:bg-slate-950 backdrop-blur-md bg-white/50 overflow-hidden transition-all duration-300 ease-in-out ${isMenuOpen ? 'h-[122px] opacity-100 border-t border-gray-100 dark:border-slate-800' : 'h-0 opacity-0 border-none'}`}>

@@ -244,13 +244,13 @@ ${content}
   return (
     <>
       <div className="flex items-center gap-1 sm:gap-2 mt-4 pt-3 border-t border-gray-100 dark:border-slate-800">
-        <button
+        {/* <button
           onClick={onRegenerate}
           className="p-2.5 text-gray-400 hover:text-[#4A90E5] dark:hover:text-[#4A90E5] hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-full transition-colors active:scale-95"
           title="重新生成"
         >
           <RefreshCw size={18} />
-        </button>
+        </button> */}
         <button
           onClick={handleCopy}
           className="p-2.5 text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-full transition-colors relative active:scale-95"
