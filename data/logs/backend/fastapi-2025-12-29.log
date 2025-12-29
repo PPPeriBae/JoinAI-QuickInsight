@@ -687,3 +687,26 @@ INFO:     172.20.0.1:57592 - "GET /agentV2/general-agent/vibe-coding/backend/api
 INFO:     172.20.0.1:58412 - "GET /agentV2/general-agent/vibe-coding/backend/api/report/proxy-image?url=https%3A//imgs.699pic.com/images/700/836/560.jpg%21list1x.v2 HTTP/1.1" 200 OK
 2025-12-29 11:31:36,569 - app.routers.report_router_v2 - INFO - [PROXY-IMAGE] 代理成功: http://i.ce.cn/ce/xwzx/gnsz/gdxw/202503/21/W020250409315243264810.jpg, 大小: 76135 bytes
 INFO:     172.20.0.1:57592 - "GET /agentV2/general-agent/vibe-coding/backend/api/report/proxy-image?url=http%3A//i.ce.cn/ce/xwzx/gnsz/gdxw/202503/21/W020250409315243264810.jpg HTTP/1.1" 200 OK
+WARNING:  WatchFiles detected changes in 'app/routers/report_router_v2.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+2025-12-29 13:57:04,980 - app.scheduler - INFO - 数据清理调度器已停止
+INFO:     Application shutdown complete.
+INFO:     Finished server process [92]
+关闭MongoDB连接...
+MongoDB连接已关闭
+INFO:     Started server process [119]
+INFO:     Waiting for application startup.
+连接到MongoDB...
+MongoDB连接成功 - URI: mongodb://localhost:27017/joinai-vibe-coding
+数据库名称: joinai-vibe-coding
+2025-12-29 13:57:06,142 - app.scheduler - INFO - 数据清理调度器已启动
+2025-12-29 13:57:06,142 - app.services.bocha_search - INFO - 正在初始化BoCha搜索服务... (环境: prod)
+2025-12-29 13:57:06,142 - app.services.bocha_search - WARNING - [BOCHA-SERVICE] 内网配置不完整，回退到公网。请检查 BOCHA_PANZHI_APP_KEY, BOCHA_PANZHI_APP_ID, BOCHA_PANZHI_URL
+2025-12-29 13:57:06,142 - app.services.bocha_search - INFO - [BOCHA-SERVICE] 使用公网接口: https://api.bocha.cn/v1/ai-search
+2025-12-29 13:57:06,146 - app.services.blacklist_manager - INFO - [BLACKLIST] 加载了 24 个黑名单域名
+2025-12-29 13:57:06,146 - root - INFO - [STARTUP] 黑名单管理器初始化完成
+2025-12-29 13:57:06,146 - root - INFO - [STARTUP] 防盗链检测器初始化完成
+2025-12-29 13:57:06,148 - app.services.chat_session_service - ERROR - 创建聊天会话索引失败: . Index spec: { expireAfterSeconds: null, name: "updated_at_1", key: { updated_at: 1 } } :: caused by :: TTL index 'expireAfterSeconds' option must be numeric, but received a type of 'null, full error: {'ok': 0.0, 'errmsg': '. Index spec: { expireAfterSeconds: null, name: "updated_at_1", key: { updated_at: 1 } } :: caused by :: TTL index \'expireAfterSeconds\' option must be numeric, but received a type of \'null', 'code': 67, 'codeName': 'CannotCreateIndex'}
+2025-12-29 13:57:06,148 - root - INFO - [STARTUP] 聊天会话服务初始化完成
+INFO:     Application startup complete.

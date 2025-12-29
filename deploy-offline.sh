@@ -421,7 +421,7 @@ start_mobile_frontend() {
     
     local port=${MOBILE_FRONTEND_PORT:-8090} # 默认为 8090，如果 env 中设置了 MOBILE_FRONTEND_PORT 则使用它（通常建议统一）
     # 用户明确要求 8090:8090，所以如果 env 没改，默认就是 8090。
-    # 注意：上面的 defaults 此前设置了 8091，这里我需要确保 context 正确。
+    # 注意：上面的 defaults 此前设置了 8090，这里我需要确保 context 正确。
     # 用户请求：主机和容器端口都是8090。
     
     log_info "   -> 端口映射: ${port}:${port}"
@@ -545,7 +545,7 @@ start_services() {
     fi
 
     if [ "$mobile_started" -eq 0 ]; then
-        log_info "   - Mobile前端: http://localhost:${MOBILE_FRONTEND_PORT:-8091}/joinai/vibe-coding/quick-insight"
+        log_info "   - Mobile前端: http://localhost:${MOBILE_FRONTEND_PORT:-8090}/joinai/vibe-coding/quick-insight"
     fi
 
     # 显示当前模式
@@ -792,7 +792,7 @@ show_status() {
     fi
 
     if docker ps | grep -q ${MOBILE_FRONTEND_CONTAINER}; then
-        echo -e "${GREEN}✓${NC} Mobile前端: 运行中 (${MOBILE_FRONTEND_PORT:-8091})"
+        echo -e "${GREEN}✓${NC} Mobile前端: 运行中 (${MOBILE_FRONTEND_PORT:-8090})"
     else
         if [ ! -d "mobile-frontend" ]; then
             echo -e "${YELLOW}○${NC} Mobile前端: 未配置 (缺少mobile-frontend目录)"

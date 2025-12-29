@@ -193,10 +193,10 @@ async def generate_report_v2(
                     search_result = await search_service.search(
                         query=query,
                         search_type=search_type_enum,
-                        top_k=8,
+                        top_k=15,
                         answer=True,
                         summary=True,
-                        count=8,
+                        count=15,
                     )
                     
                     if search_result.web_pages:
