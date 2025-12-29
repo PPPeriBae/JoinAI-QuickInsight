@@ -31,12 +31,15 @@ log_error() {
 # 配置变量
 # -----------------------------------------------------------------------------
 IMAGE_NAME="joinai-quickinsight"
-VERSION="arm-v0.1"
+VERSION="arm64-v0.1"
 CONTAINER_NAME="joinai-quickinsight-frontend"
 
 # 宿主机映射端口 (HOST:CONTAINER)
 HOST_PORT=${PORT:-8090}
-CONTAINER_PORT=80
+CONTAINER_PORT=8090
+
+# 平台配置 (可通过环境变量或命令行参数设置)
+PLATFORM=${PLATFORM:-""}
 
 # -----------------------------------------------------------------------------
 # 帮助信息
@@ -44,20 +47,29 @@ CONTAINER_PORT=80
 show_help() {
     echo "JoinAI Quick Insight Frontend - 部署管理脚本"
     echo ""
-    echo "用法: $0 [命令]"
+    echo "用法: $0 [命令] [选项]"
     echo ""
     echo "命令:"
     echo "  build     - 构建 Docker 镜像 ($IMAGE_NAME:$VERSION)"
-    echo "  start     - 启动服务 (构建 + 运行)"
-    echo "  run       - 仅运行容器 (不重新构建)"
+    echo "  start     - 启动服务"
     echo "  stop      - 停止并删除容器"
     echo "  restart   - 重启服务"
     echo "  logs      - 查看实时日志"
     echo "  status    - 查看服务状态"
     echo ""
+    echo "选项:"
+    echo "  --platform <平台>  - 设置目标平台 (如: linux/amd64, linux/arm64, linux/arm/v7)"
+    echo ""
+    echo "环境变量:"
+    echo "  PLATFORM  - 设置目标平台 (如: linux/amd64, linux/arm64, linux/arm/v7)"
+    echo "  PORT      - 设置宿主机端口 (默认: 8090)"
+    echo ""
     echo "示例:"
-    echo "  $0 start    # 构建并启动服务"
-    echo "  $0 logs     # 查看日志"
+    echo "  $0 build --platform linux/amd64    # 指定平台构建镜像"
+    echo "  PLATFORM=linux/amd64 $0 build      # 使用环境变量指定平台"
+    echo "  PORT=8080 $0 start                 # 使用自定义端口启动"
+    echo "  $0 start                           # 构建并启动服务"
+    echo "  $0 logs                            # 查看日志"
 }
 
 # -----------------------------------------------------------------------------
@@ -81,14 +93,17 @@ check_docker() {
 build_image() {
     log_info "🏗️  开始构建镜像: ${IMAGE_NAME}:${VERSION} ..."
     
-    # 自动识别平台 (Mac M系列使用 linux/arm64, Intel使用 linux/amd64)
-    ARCH=$(uname -m)
-    PLATFORM="linux/amd64"
-    if [[ "$ARCH" == "arm64" ]]; then
-        PLATFORM="linux/arm64"
+    # 如果未指定平台，则自动识别 (Mac M系列使用 linux/arm64, Intel使用 linux/amd64)
+    if [[ -z "$PLATFORM" ]]; then
+        ARCH=$(uname -m)
+        PLATFORM="linux/amd64"
+        if [[ "$ARCH" == "arm64" ]]; then
+            PLATFORM="linux/arm64"
+        fi
+        log_info "   -> 自动检测到架构: $ARCH (目标平台: $PLATFORM)"
+    else
+        log_info "   -> 使用指定平台: $PLATFORM"
     fi
-    
-    log_info "   -> 检测到架构: $ARCH (目标平台: $PLATFORM)"
 
     docker build \
         --platform $PLATFORM \
@@ -173,16 +188,35 @@ show_status() {
 # 检查 Docker 状态
 check_docker
 
+# 处理命令行参数中的平台选项
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --platform=*)
+            PLATFORM="${1#*=}"
+            shift
+            ;;
+        --platform)
+            if [[ -n "$2" && ! "$2" =~ ^- ]]; then
+                PLATFORM="$2"
+                shift 2
+            else
+                log_error "--platform 选项需要一个值"
+                exit 1
+            fi
+            ;;
+        *)
+            break
+            ;;
+    esac
+done
+
+# 重新设置位置参数
 case "$1" in
     "build")
         build_image
         ;;
     "start")
-        build_image # 默认 start 前先 build，保证是最新代码
         start_container
-        ;;
-    "run")
-        start_container # 仅运行，不构建
         ;;
     "stop")
         stop_container

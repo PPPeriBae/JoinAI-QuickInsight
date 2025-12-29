@@ -418,6 +418,8 @@ start_mobile_frontend() {
     docker stop ${MOBILE_FRONTEND_CONTAINER} 2>/dev/null || true
     docker rm ${MOBILE_FRONTEND_CONTAINER} 2>/dev/null || true
 
+    
+
     # 使用 deploy-offline.sh 统一的镜像启动
     # Mount code: $(pwd)/mobile-frontend
     # Ports: 8090:8090
@@ -442,16 +444,16 @@ start_mobile_frontend() {
         -e NODE_ENV=${NODE_ENV:-development} \
         -e PORT=8090 \
         -e BACKEND_API_URL=http://joinai-v5-backend-offline:8079 \
+        -v "$(pwd)/mobile-frontend/nginx.conf:/etc/nginx/nginx.conf" \
         -v $(pwd)/mobile-frontend:/app \
         -v /app/node_modules \
         -v joinai-mobile-frontend-cache:/app/.vite \
         -w /app \
         --restart unless-stopped \
         ${QUICKINSIGHT_IMAGE}:${QUICKINSIGHT_TAG} \
-        sh -c "npm install && npm run dev -- --host 0.0.0.0 --port 8090"
 
     if [ $? -eq 0 ]; then
-        log_success "Mobile前端服务启动完成 - 端口: ${port}"
+        log_success "Mobile前端服务启动完成 -🌐 访问地址: http://localhost:${port}/joinai/vibe-coding/quick-insight"
         return 0
     else
         log_error "Mobile前端服务启动失败"
