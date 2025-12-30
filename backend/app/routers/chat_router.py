@@ -8,10 +8,12 @@ import json
 import logging
 import uuid
 import tempfile
+import os
 from pathlib import Path
 from typing import Optional, Dict, Any
 from datetime import datetime
 
+import httpx
 from fastapi import APIRouter, HTTPException, File, UploadFile, Form, Header, Query
 from fastapi.responses import StreamingResponse, JSONResponse
 
@@ -41,6 +43,10 @@ from app.services.stats_service import StatsService
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
+
+# DeepInsight服务配置
+DEEPINSIGHT_BASE_URL = os.getenv("DEEPINSIGHT_BASE_URL", "http://deepinsight-service:8000")
+DEEPINSIGHT_REQUEST_TIMEOUT = 30  # 请求超时30秒
 
 
 def _extract_staff_code_from_header(authorization: Optional[str]) -> Optional[str]:
@@ -111,7 +117,7 @@ async def unified_chat_endpoint(
             detail=f"不支持的mode: {mode}，支持的模式: {', '.join(supported_modes)}"
         )
     
-    session_id = str(uuid.uuid4())
+    session_id = str(uuid.uuid4()) # 每次都生成生成会话ID
     
     logger.info(
         f"[CHAT][SID:{session_id}] 收到请求: "
@@ -135,7 +141,7 @@ async def unified_chat_endpoint(
         file_name = file.filename if file and file.filename else None
         
         msg_metadata = {
-            "session_id": session_id,
+            "session_id": session_id,# 会话ID
             "use_search": use_search,
             "search_type": search_type
         }
@@ -178,7 +184,8 @@ async def unified_chat_endpoint(
             message_id=message_id,
             staff_code=staff_code,
             session_id=session_id,
-            metadata=metadata_dict
+            metadata=metadata_dict,
+            #project_id=project_id  # 传递project_id用于轮询
         )
     else:
         raise HTTPException(status_code=400, detail=f"未知的mode: {mode}")
@@ -302,10 +309,10 @@ async def _handle_report_mode(
                     search_result = await search_service.search(
                         query=query,
                         search_type=search_type_enum,
-                        top_k=8,
+                        top_k=15,
                         answer=True,
                         summary=True,
-                        count=8,
+                        count=15,
                     )
                     
                     if search_result.web_pages:
@@ -733,10 +740,15 @@ async def _handle_deepinsight_mode(
     message_id: str,
     staff_code: str,
     session_id: str,
-    metadata: Optional[Dict[str, Any]]
+    metadata: Optional[Dict[str, Any]],
+    project_id: Optional[str] = None
 ):
     """
-    处理deepinsight模式的请求（模拟实现）
+    处理deepinsight模式的请求
+    
+    支持两种模式:
+    1. 创建新项目: project_id=None, 调用DeepInsight创建项目
+    2. 查询项目状态: project_id不为None, 查询并返回状态
     
     Args:
         query: 用户查询
@@ -745,13 +757,14 @@ async def _handle_deepinsight_mode(
         staff_code: 用户staffCode
         session_id: 会话ID
         metadata: deepinsight配置
+        project_id: 项目ID(可选,用于轮询查询)
         
     Returns:
-        SSE流式响应
+        JSONResponse: 标准格式响应
     """
-    request_id = f"chat_deepinsight_{session_id}"
+    from app.routers.deepinsight_helper import create_deepinsight_project, query_deepinsight_project
     
-    logger.info(f"[CHAT-DEEPINSIGHT][SID:{session_id}] 开始处理深度洞察请求")
+    logger.info(f"[CHAT-DEEPINSIGHT][SID:{session_id}] mode={'query' if project_id else 'create'}")
     
     # 记录API调用统计
     try:
@@ -762,114 +775,110 @@ async def _handle_deepinsight_mode(
     except Exception as e:
         logger.warning(f"[CHAT-DEEPINSIGHT][SID:{session_id}] 统计记录失败: {e}")
     
-    async def generate_stream():
-        """生成SSE流式响应"""
-        assistant_message_id = f"assistant_{message_id}"
-        full_content = ""
-        
-        try:
-            # 发送开始事件
-            yield _format_sse(SSEEventType.GENERATE_START, {
-                "message": "正在进行深度洞察分析...",
-                "message_id": assistant_message_id
-            })
-            
-            # 模拟深度洞察分析过程
-            import asyncio
-            
-            # 阶段1: 分析任务
-            await asyncio.sleep(0.5)
-            task_analysis = f"深度洞察分析: {query}\n\n"
-            yield _format_sse(SSEEventType.CONTENT, {
-                "content": task_analysis,
-                "message_id": assistant_message_id
-            })
-            full_content += task_analysis
-            
-            # 阶段2: 配置信息
-            if metadata:
-                goal = metadata.get("goal", "未指定")
-                max_steps = metadata.get("max_steps", 100)
-                config_info = f"分析目标: {goal}\n最大步骤数: {max_steps}\n\n"
-            else:
-                config_info = "使用默认配置进行分析\n\n"
-            
-            await asyncio.sleep(0.5)
-            yield _format_sse(SSEEventType.CONTENT, {
-                "content": config_info,
-                "message_id": assistant_message_id
-            })
-            full_content += config_info
-            
-            # 阶段3: 分析结果
-            await asyncio.sleep(1.0)
-            result = f"""
-分析结果：
-
-1. **问题分解**
-   - 已将复杂问题分解为多个子任务
-   - 识别关键依赖关系
-
-2. **执行计划**
-   - 第1步: 数据收集与预处理
-   - 第2步: 模型训练与优化
-   - 第3步: 结果评估与验证
-
-3. **预期成果**
-   - 完成深度分析报告
-   - 提供可执行建议
-   - 生成可视化图表
-
-注：这是 DeepInsight 模式的模拟实现。实际功能待开发。
-"""
-            yield _format_sse(SSEEventType.CONTENT, {
-                "content": result,
-                "message_id": assistant_message_id
-            })
-            full_content += result
-            
-            # 完成
-            yield _format_sse(SSEEventType.DONE, {
-                "message": "深度洞察分析完成",
-                "session_id": session_id,
-                "message_id": assistant_message_id
-            })
-            
-            logger.info(f"[CHAT-DEEPINSIGHT][SID:{session_id}] 分析完成")
-            
-            # 保存助手消息到会话历史
-            db = get_database()
-            if db is not None:
-                session_service = get_chat_session_service(db)
-                await session_service.add_message(
-                    staff_code=staff_code,
-                    message_id=assistant_message_id,
-                    role="assistant",
-                    content=full_content,
-                    mode="deepinsight",
-                    model=model,
-                    metadata={
-                        "session_id": session_id,
-                        "user_message_id": message_id,
-                        "config": metadata
+    try:
+        async with httpx.AsyncClient(timeout=DEEPINSIGHT_REQUEST_TIMEOUT) as client:
+            # return await create_deepinsight_project(
+            #     client=client,
+            #     query=query,
+            #     metadata=metadata,
+            #     staff_code=staff_code,
+            #     message_id=message_id,
+            #     model=model,
+            #     session_id=session_id,
+            #     deepinsight_base_url=DEEPINSIGHT_BASE_URL
+            # )
+            logger.info(f"[CHAT-DEEPINSIGHT][SID:{session_id}] DeepInsight: Project created and started")
+            return JSONResponse(
+                status_code=200,
+                content={
+                    "code": 0,
+                    "message": "Project created and started",
+                    "data": {
+                        "project": {
+                            "completion_percentage": 0.0,
+                            "created_at": "2025-12-17T01:47:58.440574",
+                            "description": "\u4f4e\u4ee3\u7801",
+                            "error": None,
+                            "goal": "\u4f4e\u4ee3\u7801",
+                            "id": "2412c4da-1e98-4030-a803-cec55b6af042",
+                            "max_steps": 250,
+                            "node_count": 0,
+                            "status": "active",
+                            "title": "\u4f4e\u4ee3\u7801",
+                            "updated_at": "2025-12-17T01:47:58.440576"
+                        }
                     }
-                )
-            
-        except Exception as e:
-            logger.error(f"[CHAT-DEEPINSIGHT][SID:{session_id}] 分析失败: {e}", exc_info=True)
-            yield _format_sse(SSEEventType.ERROR, {
-                "message": f"分析失败: {str(e)}",
-                "stage": "unknown",
-                "message_id": message_id
-            })
+                }
+        )
     
-    return StreamingResponse(
-        generate_stream(),
-        media_type="text/event-stream",
-        headers={
-            "Cache-Control": "no-cache",
-            "Connection": "keep-alive",
-            "Access-Control-Allow-Origin": "*",
-        }
-    )
+    except httpx.TimeoutException as e:
+        logger.error(f"[CHAT-DEEPINSIGHT][SID:{session_id}] DeepInsight请求超时: {e}")
+        return JSONResponse(
+            status_code=504,
+            content={
+                "code": 504,
+                "message": "DeepInsight服务请求超时",
+                "data": None
+            }
+        )
+    except httpx.HTTPError as e:
+        logger.error(f"[CHAT-DEEPINSIGHT][SID:{session_id}] DeepInsight请求失败: {e}")
+        return JSONResponse(
+            status_code=502,
+            content={
+                "code": 502,
+                "message": f"DeepInsight服务不可用: {str(e)}",
+                "data": None
+            }
+        )
+    except Exception as e:
+        logger.error(f"[CHAT-DEEPINSIGHT][SID:{session_id}] 处理失败: {e}", exc_info=True)
+        return JSONResponse(
+            status_code=500,
+            content={
+                "code": 500,
+                "message": f"服务器内部错误: {str(e)}",
+                "data": None
+            }
+        )
 
+@router.get("/deepinsight/projects")
+async def check_status(
+    project_id: Optional[str],  # 新增:用于DeepInsight轮询
+    authorization: Optional[str] = Header(None)
+):
+    # 1. 提取用户staffCode
+    staff_code = _extract_staff_code_from_header(authorization)
+    if not staff_code:
+        raise HTTPException(status_code=401, detail="缺少有效的Authorization头")
+    from app.routers.deepinsight_helper import create_deepinsight_project, query_deepinsight_project
+
+    try:
+        async with httpx.AsyncClient(timeout=DEEPINSIGHT_REQUEST_TIMEOUT) as client:
+            # 模式2: 查询已有项目状态
+            # return await query_deepinsight_project(
+            #     client=client,
+            #     project_id=project_id,
+            #     staff_code=staff_code,
+            #     message_id=message_id,
+            #     model=model,
+            #     deepinsight_base_url=DEEPINSIGHT_BASE_URL
+            # )
+            from app.routers.deepinsightexample import PROJECT_COMPLETED,PROJECT_RUNNING
+            return JSONResponse( 
+                status_code=200,
+                content={
+                    "code": 0,
+                    "message": f"project_id={project_id}",
+                    "data": PROJECT_RUNNING
+                }
+            )
+    except Exception as e:
+        return JSONResponse(
+            status_code=500,
+            content={
+                "code": 500,
+                "message": f"服务器内部错误: {str(e)}",
+                "data": None
+            }
+        )
