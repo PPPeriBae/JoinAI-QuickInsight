@@ -310,22 +310,53 @@ const App: React.FC = () => {
       setMessages(prev => [...prev, modelMsgPlaceholder]);
 
       try {
-        // Start Project (Mock)
-        const response = await startProject({
-          goal: text,
-          max_steps: researchConfig?.execution.max_execution_steps || 30,
-          config: researchConfig || {
-            llm: { provider: 'openai', model: 'gpt-4', temperature: 0.5, timeout: 60, max_retries: 3 },
-            execution: { max_concurrent_nodes: 2, max_execution_steps: 30, max_recursion_depth: 3, task_timeout_seconds: 120 },
-            cache: { enabled: true, ttl_seconds: 3600, max_size: 1000, cache_type: 'memory' },
-            project: { goal: text, max_steps: 30 }
+        const fallbackConfig = {
+          llm: { provider: 'openai', model: 'gpt-4', temperature: 0.5, timeout: 60, max_retries: 3 },
+          execution: { max_concurrent_nodes: 2, max_execution_steps: 30, max_recursion_depth: 3, task_timeout_seconds: 120 },
+          cache: { enabled: true, ttl_seconds: 3600, max_size: 1000, cache_type: 'memory' },
+          project: { goal: text, max_steps: 30 }
+        };
+        const effectiveConfig = researchConfig || fallbackConfig;
+        const deepinsightModel = model || effectiveConfig.llm.model;
+
+        const project = await startProject(
+          {
+            goal: text,
+            max_steps: effectiveConfig.execution.max_execution_steps || 30,
+            config: {
+              ...effectiveConfig,
+              project: { ...effectiveConfig.project, goal: text }
+            }
+          },
+          {
+            staffCode: staffCodeRef.current,
+            messageId: userMsg.id,
+            model: deepinsightModel,
+            file
           }
-        });
+        );
+
+        setMessages(prev => prev.map(msg => {
+          if (msg.id !== modelMsgId) return msg;
+          return {
+            ...msg,
+            meta: {
+              ...msg.meta,
+              researchState: {
+                project,
+                state: { all_nodes: {}, graphs: {}, overall_project_goal: text, root_graph_id: 'root' }
+              }
+            }
+          };
+        }));
+
         // Poll for updates
         let isComplete = false;
+        const pollIntervals = [2000, 5000, 10000];
+        let pollIndex = 0;
         while (!isComplete && mainRef.current) { // Basic mounted check
           try {
-            const data = await fetchProjectData();
+            const data = await fetchProjectData(project.id, staffCodeRef.current);
 
             setMessages(prev => prev.map(msg => {
               if (msg.id !== modelMsgId) return msg;
@@ -339,7 +370,9 @@ const App: React.FC = () => {
             if (data.project.status !== 'running') {
               isComplete = true;
             } else {
-              await new Promise(r => setTimeout(r, 2000)); // Poll every 2s
+              const waitMs = pollIntervals[Math.min(pollIndex, pollIntervals.length - 1)];
+              pollIndex += 1;
+              await new Promise(r => setTimeout(r, waitMs));
             }
           } catch (e) {
             console.error("Polling error", e);

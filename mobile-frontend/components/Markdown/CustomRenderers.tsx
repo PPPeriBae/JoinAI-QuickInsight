@@ -74,25 +74,25 @@ export const MarkdownComponents: Components = {
   ),
 
   // 4. The "Summary/Insight Card" (Blockquote)
-  // blockquote: ({ node, ...props }) => (
-  //   <blockquote className="my-4 pl-4 py-4 border-l-2 border-primary bg-gray-50 dark:bg-slate-800 text-gray-600 dark:text-gray-300 text-[0.9rem]" {...props} />
-  // ),
-  // 4. The "Summary/Insight Card" (Blockquote)
-  blockquote: ({ node, children, ...props }) => (
-    <div className="my-8 bg-gradient-to-br from-brand-50 to-white dark:from-slate-900 dark:to-slate-900 rounded-2xl p-6 border border-brand-100 dark:border-slate-800 shadow-[0_2px_15px_-3px_rgba(0,0,0,0.05)] dark:shadow-none relative overflow-hidden group hover:shadow-md transition-shadow duration-300">
-      <div className="absolute top-0 right-0 w-24 h-24 bg-brand-100 dark:bg-brand-900/20 rounded-full blur-3xl opacity-20 -mr-10 -mt-10"></div>
-      <div className="flex gap-4 relative z-10">
-        <div className="flex-shrink-0 mt-1">
-          <div className="w-8 h-8 rounded-full bg-brand-100 dark:bg-slate-800 flex items-center justify-center text-brand-600 dark:text-brand-400">
-            <Info size={18} strokeWidth={2.5} />
-          </div>
-        </div>
-        <div className="text-brand-900 dark:text-brand-100 italic font-medium leading-relaxed flex-1">
-          {children}
-        </div>
-      </div>
-    </div>
+  blockquote: ({ node, ...props }) => (
+    <blockquote className="my-4 pl-4 py-4 border-l-2 border-primary bg-gray-50 dark:bg-slate-800 text-gray-600 dark:text-gray-300 text-[0.9rem]" {...props} />
   ),
+  // 4. The "Summary/Insight Card" (Blockquote)
+  // blockquote: ({ node, children, ...props }) => (
+  //   <div className="my-8 bg-gradient-to-br from-brand-50 to-white dark:from-slate-900 dark:to-slate-900 rounded-2xl p-6 border border-brand-100 dark:border-slate-800 shadow-[0_2px_15px_-3px_rgba(0,0,0,0.05)] dark:shadow-none relative overflow-hidden group hover:shadow-md transition-shadow duration-300">
+  //     <div className="absolute top-0 right-0 w-24 h-24 bg-brand-100 dark:bg-brand-900/20 rounded-full blur-3xl opacity-20 -mr-10 -mt-10"></div>
+  //     <div className="flex gap-4 relative z-10">
+  //       <div className="flex-shrink-0 mt-1">
+  //         <div className="w-8 h-8 rounded-full bg-brand-100 dark:bg-slate-800 flex items-center justify-center text-brand-600 dark:text-brand-400">
+  //           <Info size={18} strokeWidth={2.5} />
+  //         </div>
+  //       </div>
+  //       <div className="text-brand-900 dark:text-brand-100 italic font-medium leading-relaxed flex-1">
+  //         {children}
+  //       </div>
+  //     </div>
+  //   </div>
+  // ),
   // 5. Lists
   ul: ({ node, ...props }) => (
     <ul className="list-disc list-outside ml-6 space-y-1.5 mb-4 text-gray-700 dark:text-gray-300 marker:text-primary text-[0.95rem]" {...props} />
