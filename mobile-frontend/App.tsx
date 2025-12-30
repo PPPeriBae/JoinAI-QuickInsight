@@ -37,21 +37,42 @@ I'll format my responses beautifully for you with images, cards, and tables.`,
 };
 
 const App: React.FC = () => {
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [messages, setMessages] = useState<Message[]>(() => {
+    try {
+      const saved = localStorage.getItem('app_messages');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        return parsed.map((m: Message) => ({ ...m, isStreaming: false }));
+      }
+      return [];
+    } catch {
+      return [];
+    }
+  });
   const [historyMessages, setHistoryMessages] = useState<Message[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   // Auth & UI State
-  const [isAuthorized, setIsAuthorized] = useState(false);
+  const [userInfo, setUserInfo] = useState<{ name?: string; staffCode: string; deputyNumber?: string } | null>(() => {
+    try {
+      const saved = localStorage.getItem('app_user_info');
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [isAuthorized, setIsAuthorized] = useState(() => !!userInfo);
   const [isLoadingAuth, setIsLoadingAuth] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
-  const [userInfo, setUserInfo] = useState<{ name?: string; staffCode: string; deputyNumber?: string } | null>(null);
+
   const [historyStatus, setHistoryStatus] = useState<'idle' | 'loading' | 'loaded' | 'error'>('idle');
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [showScrollBottom, setShowScrollBottom] = useState(false);
-  const [mode, setMode] = useState<'chat' | 'research'>('chat');
+  const [mode, setMode] = useState<'chat' | 'research'>(() => {
+    return (localStorage.getItem('app_mode') as 'chat' | 'research') || 'chat';
+  });
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLElement>(null);
-  const staffCodeRef = useRef<string>('');
+  const staffCodeRef = useRef<string>(userInfo?.staffCode || '');
   const historyEndRef = useRef<HTMLDivElement>(null);
 
   // Scroll to end of history when loaded
@@ -87,6 +108,14 @@ const App: React.FC = () => {
     const ticket = params.get('ticket');
 
     if (!ticket) {
+      if (userInfo?.staffCode) {
+        // Restore session from storage
+        setIsAuthorized(true);
+        setIsLoadingAuth(false);
+        staffCodeRef.current = userInfo.staffCode;
+        return;
+      }
+
       setIsLoadingAuth(false);
       setAuthError('缺少灵犀助手跳转的ticket，请从灵犀助手进入或使用下方按钮模拟。');
       return;
@@ -145,6 +174,24 @@ const App: React.FC = () => {
     }
     setPullY(0);
   };
+
+
+
+  // Persist State
+  useEffect(() => {
+    localStorage.setItem('app_messages', JSON.stringify(messages));
+  }, [messages]);
+
+  useEffect(() => {
+    if (userInfo) {
+      localStorage.setItem('app_user_info', JSON.stringify(userInfo));
+      if (userInfo.staffCode) staffCodeRef.current = userInfo.staffCode;
+    }
+  }, [userInfo]);
+
+  useEffect(() => {
+    localStorage.setItem('app_mode', mode);
+  }, [mode]);
 
   // Theme Handling
   useEffect(() => {
