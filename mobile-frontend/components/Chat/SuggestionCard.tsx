@@ -13,7 +13,7 @@ export const SuggestionCard: React.FC<SuggestionCardProps> = ({ onSelect }) => {
     return (
         <div className="w-full max-w-3xl mx-auto px-4 mb-4">
             <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-800 p-4">
-                <h3 className="text-[16px] font-medium text-gray-800 dark:text-gray-200 mb-3">
+                <h3 className="text-ask text-gray-ask dark:text-gray-200 mb-3">
                     您可以问我：
                 </h3>
                 <div className="flex flex-col gap-[8px]">
@@ -21,9 +21,9 @@ export const SuggestionCard: React.FC<SuggestionCardProps> = ({ onSelect }) => {
                         <button
                             key={index}
                             onClick={() => onSelect(suggestion)}
-                            className="text-left w-full px-[12px] py-3 bg-blue-50 dark:bg-slate-800 text-primary dark:text-blue-400 rounded-lg text-[16px] hover:bg-blue-50 dark:hover:bg-slate-700 transition-colors truncate"
+                            className="text-left w-full px-[12px] py-3 bg-BGBLUE-1 text-ask text-gray-ask dark:bg-slate-800 text-gray-800 dark:text-gray-200 rounded-lg text-[16px] hover:bg-blue-50 dark:hover:bg-slate-700 transition-colors truncate"
                         >
-                            <span className="mr-2 text-blue-300">•</span>
+                            <span className="mr-2 text-blue-300 ">•</span>
                             {suggestion}
                         </button>
                     ))}

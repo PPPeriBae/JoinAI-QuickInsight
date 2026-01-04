@@ -1,7 +1,8 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { SendHorizontal, Mic, Plus, Globe, X, Camera, FileText, FileSpreadsheet, File as FileIcon, FileCode, Square, ArrowDown, Sparkles } from '../UI/Icons';
-import { Folder, Image as LucideImage, FileDigit, FileType, Brain, Settings, MessageSquare } from 'lucide-react';
+import { HiChevronDoubleDown } from "react-icons/hi";
+import { Folder, Image as LucideImage, FileDigit, FileType, Brain, Settings, MessageSquare, MessageCircleMore } from 'lucide-react';
 import { bridgeService } from '../../services/bridgeService';
 import { PermissionDialog } from '../UI/PermissionDialog';
 import { AppConfig } from '../../types';
@@ -269,9 +270,9 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
             {!isLoading && !showScrollButton && (
               <button
                 onClick={onNewTopic}
-                className="h-[38px] px-4 bg-white dark:bg-slate-800 rounded-full shadow-[0_2px_8px_rgba(0,0,0,0.08)] border border-gray-100 dark:border-slate-700 flex items-center gap-2 text-[16px] font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors active:scale-95"
+                className="h-[38px] px-4 bg-white dark:bg-slate-800 rounded-full shadow-[0_2px_8px_rgba(0,0,0,0.08)] border border-gray-100 dark:border-slate-700 flex items-center gap-2  text-return text-gray-return dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors active:scale-95"
               >
-                <Sparkles size={18} className="text-primary" />
+                <MessageCircleMore size={18} className="text-primary" />
                 开启新问题
               </button>
             )}
@@ -279,7 +280,7 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
             {isLoading && (
               <button
                 onClick={onStopGeneration}
-                className="h-[38px] px-4 bg-white dark:bg-slate-800 rounded-full shadow-[0_2px_8px_rgba(0,0,0,0.08)] border border-gray-100 dark:border-slate-700 flex items-center gap-2 text-[16px] font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors active:scale-95"
+                className="h-[38px] px-4 bg-white dark:bg-slate-800 rounded-full shadow-[0_2px_8px_rgba(0,0,0,0.08)] border border-gray-100 dark:border-slate-700 flex items-center gap-2 text-return text-gray-return dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors active:scale-95"
               >
                 <Square size={18} className="text-red-500 fill-red-500" />
                 停止生成
@@ -288,11 +289,11 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
 
             {showScrollButton && (
               <button
-                onClick={onScrollToBottom}
-                className="h-[38px] px-4 bg-white dark:bg-slate-800 rounded-full shadow-[0_2px_8px_rgba(0,0,0,0.08)] border border-gray-100 dark:border-slate-700 flex items-center gap-2 text-[16px] font-medium text-primary hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors active:scale-95"
+                onClick={() => onScrollToBottom?.()}
+                className="h-[38px] px-4 bg-white dark:bg-slate-800 rounded-full shadow-[0_2px_8px_rgba(0,0,0,0.08)] border border-gray-100 dark:border-slate-700 flex items-center gap-2 text-return text-gray-return hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors active:scale-95"
               >
-                回到最新消息
-                <ArrowDown size={18} />
+
+                <HiChevronDoubleDown size={18} className="text-primary" />回到最新消息
               </button>
             )}
           </div>
@@ -327,7 +328,7 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
 
         {/* Main Input Container */}
         <div className={`
-          bg-white dark:bg-slate-900 rounded-xl shadow-sm border transition-all duration-300 flex items-center gap-1.5
+          bg-BGWHITE-0 dark:bg-slate-900 rounded-lg shadow-sm border transition-all duration-300 flex items-center gap-1.5
           ${isSearchEnabled ? 'border-blue-300 dark:border-blue-800 ring-2 ring-blue-100 dark:ring-blue-900/30' : 'border-gray-200 dark:border-slate-800'}
         `}
           style={{ minHeight: '58px' }}
@@ -427,7 +428,7 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
               onCompositionStart={() => isComposing.current = true}
               onCompositionEnd={() => isComposing.current = false}
               placeholder={mode === 'research' ? "Enter Research Goal..." : (isSearchEnabled ? "Search..." : "Message...")}
-              className="w-full bg-transparent border-none focus:ring-0 outline-none text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 resize-none overflow-y-auto p-0 text-[16px] leading-[24px]"
+              className="w-full bg-transparent border-none focus:ring-0 outline-none text-gray-input text-input dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 resize-none overflow-y-auto p-0 leading-[24px]"
               style={{ maxHeight: '96px' }}
               rows={1}
             />
@@ -455,34 +456,34 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
         </div> */}
 
         {/* Action Menu Panel */}
-        <div className={`w-full bg-white dark:bg-slate-950 backdrop-blur-md bg-white/50 overflow-hidden transition-all duration-300 ease-in-out ${isMenuOpen ? 'h-[122px] opacity-100 border-t border-gray-100 dark:border-slate-800' : 'h-0 opacity-0 border-none'}`}>
-          <div className="h-[122px] flex items-center justify-center gap-[46px]">
-            <button className="flex flex-col items-center gap-2 group active:scale-95 transition-transform" onClick={handleCameraClick}>
-              <div className="w-[50px] h-[50px] bg-[#E5E5E5] dark:bg-slate-800 rounded-[6px] flex items-center justify-center shadow-sm group-hover:bg-[#C8C8C8] transition-colors">
-                <Camera size={24} className="text-gray-600 dark:text-gray-300" />
+        <div className={`w-full bg-BGWHITE-0 dark:bg-slate-950 backdrop-blur-md bg-white/50 overflow-hidden transition-all duration-300 ease-in-out ${isMenuOpen ? 'h-[148px] opacity-100 border-t border-gray-100 dark:border-slate-800' : 'h-0 opacity-0 border-none'}`}>
+          <div className="grid grid-cols-4 gap-4 px-4 pt-4 pb-5">
+            <button className="flex flex-col items-center group active:scale-95 transition-transform" onClick={handleCameraClick}>
+              <div className="w-16 h-16 bg-BGGRAY-1 dark:bg-slate-800 rounded-[20px] flex items-center justify-center shadow-sm group-hover:bg-[#EAEAEA] transition-colors">
+                <Camera size={32} className="text-gray-333 dark:text-gray-200" />
               </div>
-              <span className="text-[14px] text-gray-500 dark:text-gray-400 font-medium whitespace-nowrap">拍摄</span>
+              <span className="mt-2 text-[17px] text-gray-333 dark:text-gray-300 font-normal leading-5 whitespace-nowrap">拍摄</span>
             </button>
 
-            <button className="flex flex-col items-center gap-2 group active:scale-95 transition-transform" onClick={handleAlbumClick}>
-              <div className="w-[50px] h-[50px] bg-[#E5E5E5] dark:bg-slate-800 rounded-[6px] flex items-center justify-center shadow-sm group-hover:bg-[#C8C8C8] transition-colors">
-                <LucideImage size={24} className="text-gray-600 dark:text-gray-300" />
+            <button className="flex flex-col items-center group active:scale-95 transition-transform" onClick={handleAlbumClick}>
+              <div className="w-16 h-16 bg-BGGRAY-1 dark:bg-slate-800 rounded-[20px] flex items-center justify-center shadow-sm group-hover:bg-[#EAEAEA] transition-colors">
+                <LucideImage size={32} className="text-gray-333 dark:text-gray-200" />
               </div>
-              <span className="text-[14px] text-gray-500 dark:text-gray-400 font-medium whitespace-nowrap">相册</span>
+              <span className="mt-2 text-[17px] text-gray-333 dark:text-gray-300 font-normal leading-5 whitespace-nowrap">相册</span>
             </button>
 
-            <button className="flex flex-col items-center gap-2 group active:scale-95 transition-transform" onClick={() => docInputRef.current?.click()}>
-              <div className="w-[50px] h-[50px] bg-[#E5E5E5] dark:bg-slate-800 rounded-[6px] flex items-center justify-center shadow-sm group-hover:bg-[#C8C8C8] transition-colors">
-                <Folder size={24} className="text-gray-600 dark:text-gray-300" />
+            <button className="flex flex-col items-center group active:scale-95 transition-transform" onClick={() => docInputRef.current?.click()}>
+              <div className="w-16 h-16 bg-BGGRAY-1 dark:bg-slate-800 rounded-[20px] flex items-center justify-center shadow-sm group-hover:bg-[#EAEAEA] transition-colors">
+                <Folder size={32} className="text-gray-333 dark:text-gray-200" />
               </div>
-              <span className="text-[14px] text-gray-500 dark:text-gray-400 font-medium whitespace-nowrap">文件</span>
+              <span className="mt-2 text-[17px] text-gray-333 dark:text-gray-300 font-normal leading-5 whitespace-nowrap">文件</span>
             </button>
 
-            <button className="flex flex-col items-center gap-2 group active:scale-95 transition-transform" onClick={handleVoiceClick}>
-              <div className="w-[50px] h-[50px] bg-[#E5E5E5] dark:bg-slate-800 rounded-[6px] flex items-center justify-center shadow-sm group-hover:bg-[#C8C8C8] transition-colors">
-                <Mic size={24} className="text-gray-600 dark:text-gray-300" />
+            <button className="flex flex-col items-center group active:scale-95 transition-transform" onClick={handleVoiceClick}>
+              <div className="w-16 h-16 bg-BGGRAY-1 dark:bg-slate-800 rounded-[20px] flex items-center justify-center shadow-sm group-hover:bg-[#EAEAEA] transition-colors">
+                <Mic size={32} className="text-gray-333 dark:text-gray-200" />
               </div>
-              <span className="text-[14px] text-gray-500 dark:text-gray-400 font-medium whitespace-nowrap">语音输入</span>
+              <span className="mt-2 text-[17px] text-gray-333 dark:text-gray-300 font-normal leading-5 whitespace-nowrap">语音输入</span>
             </button>
           </div>
         </div>

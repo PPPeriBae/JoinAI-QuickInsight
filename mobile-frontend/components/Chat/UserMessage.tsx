@@ -113,7 +113,7 @@ export const UserMessage: React.FC<UserMessageProps> = ({ content, attachment, i
 
           {/* Message Bubble - Only show if content is not empty */}
           {content && (
-            <div className={`bg-primary text-white px-[12px] py-2.5 rounded-2xl rounded-tr-sm text-[16px] leading-[1.5] shadow-sm transition-colors break-words ${isLatest ? 'underline underline-offset-4 decoration-white/70' : ''}`}>
+            <div className={`bg-BGBULE-0 text-gray-user-msg text-content px-[12px] py-2.5 rounded-l-lg rounded-br-lg leading-[1.5] shadow-sm transition-colors break-words ${isLatest ? 'underline underline-offset-4 decoration-white/70' : ''}`}>
               {content}
             </div>
           )}

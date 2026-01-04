@@ -97,14 +97,14 @@ export const StepsIndicator: React.FC<StepsIndicatorProps> = ({ steps, defaultOp
 
     return (
         <>
-            <div className="mb-4 bg-[#f8fafc] dark:bg-slate-800/50 rounded-xl border border-gray-200 dark:border-slate-700 overflow-hidden">
+            <div className="mb-4 bg-BGGRAY-0 rounded-lg dark:bg-slate-800/50  border border-gray-200 dark:border-slate-700 overflow-hidden">
                 {/* Header */}
                 <button
                     onClick={() => setIsOpen(!isOpen)}
                     className="steps-indicator-header w-full px-4 py-3 flex items-center justify-between hover:bg-gray-100 dark:hover:bg-slate-700/50 transition-colors"
                 >
                     <div className="flex items-center gap-3">
-                        <div className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                        <div className="text-content text-gray-700 dark:text-gray-300">
                             处理进度
                         </div>
                         <div className="text-xs text-gray-500 dark:text-gray-400">

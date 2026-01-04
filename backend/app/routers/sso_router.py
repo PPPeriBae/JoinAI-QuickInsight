@@ -21,7 +21,7 @@ _used_tickets: Dict[str, Dict] = {}
 
 # 允许通过环境变量配置 clientId / clientSecret，便于部署时注入
 EXPECTED_CLIENT_ID = os.getenv("SSO_CLIENT_ID", "uni_3410_JoinAI-QuickInsight")
-EXPECTED_CLIENT_SECRET = os.getenv("SSO_CLIENT_SECRET", "secret_placeholder")
+EXPECTED_CLIENT_SECRET = os.getenv("SSO_CLIENT_SECRET", "U2FsdGVkX19IqiwL3Qvv8LdlORuC8/ScHvrlDaM1hQs/LferDklgG")
 
 
 class SsoVerifyRequest(BaseModel):
@@ -51,17 +51,26 @@ def _response(code: str, desc: str, staff_code: Optional[str] = None, deputy_num
     """
     按接口文档返回完整结构
     """
+    # return {
+    #     "instanceId": str(uuid.uuid4()),
+    #     "respCode": "00000",  # 系统返回代码，00000 表示成功
+    #     "respDesc": "成功" if code == "000000" else desc,
+    #     "result": {
+    #         "resultCode": code,
+    #         "resultDesc": desc,
+    #         "staffCode": staff_code,
+    #         "deputyNumber": deputy_number,
+    #         "outputExt": None
+    #     }
+    # }
     return {
-        "instanceId": str(uuid.uuid4()),
-        "respCode": "00000",  # 系统返回代码，00000 表示成功
-        "respDesc": "成功" if code == "000000" else desc,
-        "result": {
-            "resultCode": code,
-            "resultDesc": desc,
-            "staffCode": staff_code,
-            "deputyNumber": deputy_number,
-            "outputExt": None
-        }
+
+        "resultCode": code,
+        "resultDesc": desc,
+        "staffCode": staff_code,
+        "deputyNumber": deputy_number,
+        "outputExt": None
+        
     }
 
 

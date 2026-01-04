@@ -229,13 +229,27 @@ const App: React.FC = () => {
     setMessages([INITIAL_MESSAGE]);
   };
 
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  const scrollToBottom = (behavior: ScrollBehavior = 'smooth') => {
+    messagesEndRef.current?.scrollIntoView({ behavior });
   };
 
   useEffect(() => {
     scrollToBottom();
   }, [messages]);
+
+  // Initial scroll on load/restore
+  useEffect(() => {
+    if (isAuthorized && messages.length > 0) {
+      // Use setTimeout to allow render to complete
+      setTimeout(() => {
+        scrollToBottom('auto');
+      }, 100);
+      // Double check after a bit longer in case of images/heavy rendering
+      setTimeout(() => {
+        scrollToBottom('auto');
+      }, 500);
+    }
+  }, [isAuthorized]);
 
   // handle scroll event to hide/show scroll button
   const handleScroll = (e: React.UIEvent<HTMLElement>) => {
@@ -836,7 +850,6 @@ const App: React.FC = () => {
                 />
               );
             })}
-            <div ref={messagesEndRef} />
             <div ref={messagesEndRef} />
           </div>
         </main>

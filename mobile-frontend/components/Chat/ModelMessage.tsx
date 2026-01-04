@@ -201,7 +201,7 @@ export const ModelMessage: React.FC<ModelMessageProps> = ({
       {/* Content Card */}
       <div
         id={`message-content-${id}`}
-        className="bg-[#f8fafc] dark:bg-slate-950 text-black dark:text-gray-100 rounded-2xl px-[12px] py-3 transition-colors duration-300"
+        className="bg-BGGRAY-0 text-gray-assistant-msg text-content rounded-lg rounded-tl-none dark:bg-slate-950 dark:text-gray-100 px-[12px] py-3 transition-colors duration-300"
       >
         <div className={`prose prose-slate dark:prose-invert max-w-none prose-p:text-[16px] prose-p:leading-[1.5] prose-headings:font-serif ${isHtmlReport ? 'report-html-content' : ''}`}>
           {isHtmlReport ? (

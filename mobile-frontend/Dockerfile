@@ -16,6 +16,9 @@ RUN npm run build
 # Production Stage
 FROM nginx:stable-alpine AS production-stage
 
+# Install common debugging tools
+RUN apk add --no-cache vim curl bash
+
 # Remove default nginx static assets
 RUN rm -rf /usr/share/nginx/html/*
 

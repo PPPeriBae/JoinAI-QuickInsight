@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MOA Bridge Test Page</title>
+    <!-- Ensure moaBridge is available in MOA App WebView -->
+    <script src="https://tj.moazq.chinamobile.com/resource/cmcc/group/js/common/moaBridge.min.js"></script>
+    <style>
+      body { font-family: Arial, sans-serif; padding: 16px; }
+      h1 { font-size: 18px; margin: 0 0 8px; }
+      h2 { font-size: 14px; margin: 16px 0 8px; }
+      .row { display: flex; gap: 8px; flex-wrap: wrap; }
+      button { padding: 8px 12px; font-size: 12px; cursor: pointer; }
+      input { padding: 6px; font-size: 12px; width: 100%; max-width: 480px; }
+      .block { margin: 6px 0; }
+      .note { font-size: 12px; color: #555; }
+    </style>
+  </head>
+  <body>
+    <h1>MOA Bridge Test Page</h1>
+    <div class="note">Open this page inside the MOA App WebView.</div>
+
+    <h2>File Bridge</h2>
+    <div class="block">
+      <input id="fileUrl" placeholder="File URL" value="http://oa.hq.cmcc/fileService/download/?id=1" />
+    </div>
+    <div class="block">
+      <input id="fileName" placeholder="File Name" value="test-file.pdf" />
+    </div>
+    <div class="row">
+      <button onclick="MOA_TESTS.file.preview(fileUrl.value, fileName.value)">preview</button>
+      <button onclick="MOA_TESTS.file.downloadByUrl(fileUrl.value, fileName.value)">downloadByUrl</button>
+      <button onclick="MOA_TESTS.file.loadFile(fileName.value)">loadFile</button>
+      <button onclick="MOA_TESTS.file.fileSelector()">fileSelector</button>
+    </div>
+    <div class="block">
+      <input id="fileBase64" placeholder="Base64 (optional)" />
+    </div>
+    <div class="row">
+      <button onclick="MOA_TESTS.file.downloadByBase64(fileBase64.value, fileName.value)">downloadByBase64</button>
+    </div>
+
+    <h2>Permission Bridge</h2>
+    <div class="row">
+      <button onclick="MOA_TESTS.permission.getAlbumAuthorityState()">album</button>
+      <button onclick="MOA_TESTS.permission.getCameraAuthorityState()">camera</button>
+      <button onclick="MOA_TESTS.permission.getAlbumAndCameraAuthority()">album+camera</button>
+      <button onclick="MOA_TESTS.permission.getAudioAuthorizeState()">microphone</button>
+    </div>
+
+    <h2>Speech Bridge</h2>
+    <div class="row">
+      <button onclick="MOA_TESTS.speech.initSpeechFloating()">init</button>
+      <button onclick="MOA_TESTS.speech.showSpeechFloatWithAnimation()">show</button>
+      <button onclick="MOA_TESTS.speech.hideSpeechFloatWithAnimation()">hide</button>
+      <button onclick="MOA_TESTS.speech.dismissSpeechFloating()">dismiss</button>
+    </div>
+
+    <script src="./file_bridge_test.js"></script>
+    <script src="./permission_bridge_test.js"></script>
+    <script src="./speech_bridge_test.js"></script>
+  </body>
+</html>
