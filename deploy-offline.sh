@@ -47,11 +47,11 @@ PPT_FRONTEND_CONTAINER="joinai-ppt-frontend-offline"
 REPORT_FRONTEND_CONTAINER="joinai-report-frontend-offline"
 
 QUICKINSIGHT_IMAGE="joinai-quickinsight"
-QUICKINSIGHT_TAG="arm64-v0104"
-QUICKINSIGHT_DEV_IMAGE="joinai-quickinsight-dev"
-QUICKINSIGHT_DEV_TAG="local"
+QUICKINSIGHT_TAG="amd64-v0104"
+QUICKINSIGHT_DEV_IMAGE="joinai-quickinsight"
+QUICKINSIGHT_DEV_TAG="amd64-v0104"
 MOBILE_FRONTEND_CONTAINER="joinai-quickinsight-frontend"
-MOBILE_FRONTEND_PLATFORM="linux/arm64"
+MOBILE_FRONTEND_PLATFORM="linux/amd64"
 
 NETWORK_NAME="joinai-v5-network-offline"
 
