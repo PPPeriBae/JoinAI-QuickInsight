@@ -213,7 +213,17 @@ export const ModelMessage: React.FC<ModelMessageProps> = ({
 
         {/* Blinking Cursor during streaming */}
         {isStreaming && (
-          <span className="inline-block w-2 h-4 ml-1 bg-primary animate-pulse rounded-full align-middle"></span>
+          <div className="flex items-center text-content">
+            {/* {isStreaming && (
+            <span className="inline-block w-2 h-4 ml-1 bg-primary animate-pulse rounded-full align-middle"></span>
+            )} */}
+            <span className="text-content ">灵犀正在思考</span>
+            <div className="flex space-x-1 mt-1 ml-2">
+              <div className="w-1.5 h-1.5 bg-BGBULE-0 rounded-full animate-bounce [animation-delay:-0.3s]"></div>
+              <div className="w-1.5 h-1.5 bg-BGBULE-0 rounded-full animate-bounce [animation-delay:-0.15s]"></div>
+              <div className="w-1.5 h-1.5 bg-BGBULE-0 rounded-full animate-bounce"></div>
+            </div>
+          </div>
         )}
       </div>
 

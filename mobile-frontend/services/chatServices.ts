@@ -50,7 +50,8 @@ export interface ChatEvent {
 export const sendChatRequest = async (
     request: ChatRequest,
     staffCode: string,
-    onEvent: (event: ChatEvent) => void
+    onEvent: (event: ChatEvent) => void,
+    signal?: AbortSignal
 ) => {
     if (!staffCode) {
         throw new Error('Missing staffCode for chat request');
@@ -79,6 +80,7 @@ export const sendChatRequest = async (
                 'Authorization': `Bearer ${staffCode}`
             },
             body: formData,
+            signal
         });
 
         if (!response.ok) {
@@ -122,7 +124,10 @@ export const sendChatRequest = async (
                 }
             }
         }
-    } catch (error) {
+    } catch (error: any) {
+        if (error.name === 'AbortError') {
+            return;
+        }
         console.error('Chat request failed:', error);
         onEvent({ event: 'error', data: { message: String(error) } });
     }

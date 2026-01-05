@@ -322,7 +322,7 @@ ${content}
               </button>
 
               <a
-                href={`mailto:?subject=LumiChat%20AI%20Response&body=${encodeURIComponent(content)}`}
+                href={`mailto:?subject=聚智快览%20AI%20回答&body=${encodeURIComponent(content)}`}
                 className="w-full flex items-center gap-3 p-4 rounded-xl hover:bg-gray-50 dark:hover:bg-slate-800 transition-colors border border-gray-200 dark:border-slate-700 text-left active:scale-[0.98]"
               >
                 <div className="p-2.5 bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 rounded-lg">

@@ -16,6 +16,10 @@ export default defineConfig(({ mode }) => {
           secure: false,
         }
       },
+      watch: {
+        usePolling: process.env.CHOKIDAR_USEPOLLING === 'true',
+        interval: parseInt(process.env.CHOKIDAR_INTERVAL || '100'),
+      },
     },
     plugins: [react()],
     define: {

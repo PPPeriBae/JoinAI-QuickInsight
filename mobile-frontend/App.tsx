@@ -16,6 +16,7 @@ import { SquarePen, Sun, Moon, ChevronDown, Sparkles } from './components/UI/Ico
 import { Header } from './components/Layout/Header';
 import { verifyTicket } from './services/authService';
 import { ResearchView } from './components/DeepResearch/ResearchView';
+import { getFriendlyErrorMessage } from './utils/errorUtils';
 
 
 const INITIAL_MESSAGE: Message = {
@@ -74,6 +75,7 @@ const App: React.FC = () => {
   const mainRef = useRef<HTMLElement>(null);
   const staffCodeRef = useRef<string>(userInfo?.staffCode || '');
   const historyEndRef = useRef<HTMLDivElement>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   // Scroll to end of history when loaded
   useEffect(() => {
@@ -229,7 +231,7 @@ const App: React.FC = () => {
     setMessages([INITIAL_MESSAGE]);
   };
 
-  const scrollToBottom = (behavior: ScrollBehavior = 'smooth') => {
+  const scrollToBottom = (behavior: ScrollBehavior = 'auto') => {
     messagesEndRef.current?.scrollIntoView({ behavior });
   };
 
@@ -274,6 +276,10 @@ const App: React.FC = () => {
   const handleStopGeneration = () => {
     if (isLoading) {
       setIsLoading(false);
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+        abortControllerRef.current = null;
+      }
       // Update the last MODEL message to show stopped status
       setMessages(prev => {
         const lastIndex = prev.length - 1;
@@ -282,7 +288,22 @@ const App: React.FC = () => {
           updated[lastIndex] = {
             ...updated[lastIndex],
             content: updated[lastIndex].content || '灵犀已停止思考...',
-            isStreaming: false
+            isStreaming: false,
+            meta: {
+              ...updated[lastIndex].meta,
+              steps: updated[lastIndex].meta?.steps?.map(step => {
+                if (step.status === 'loading') {
+                  const duration = step.timestamp ? Math.floor((Date.now() - step.timestamp) / 1000) : 0;
+                  return {
+                    ...step,
+                    status: 'error', // Use error or a new 'stopped' status to show red X or just stop
+                    description: step.description + ' (已停止)',
+                    duration: duration
+                  };
+                }
+                return step;
+              })
+            }
           };
           return updated;
         }
@@ -473,6 +494,8 @@ const App: React.FC = () => {
       // Track start times for each step
       const stepStartTimes: Record<number, number> = {};
 
+      abortControllerRef.current = new AbortController();
+
       await sendChatRequest({
         query: text,
         mode: 'report',
@@ -559,7 +582,7 @@ const App: React.FC = () => {
                 newSteps[0] = {
                   ...newSteps[0],
                   status: 'done',
-                  description: `已完成资料搜索，找到 ${sourceCount} 条结果 (耗时 ${durationText})`,
+                  description: `已完成资料搜索，找到 ${sourceCount} 条结果`,// (耗时 ${durationText})
                   timestamp: Date.now(),
                   duration: duration,
                   sources: stepSources
@@ -604,7 +627,7 @@ const App: React.FC = () => {
                 newSteps[1] = {
                   ...newSteps[1],
                   status: 'done',
-                  description: `内容生成完成 (耗时 ${durationText})`,
+                  description: `内容生成完成`,// (耗时 ${durationText})
                   timestamp: Date.now(),
                   duration: duration
                 };
@@ -612,13 +635,16 @@ const App: React.FC = () => {
               newIsStreaming = false;
               break;
             case 'error':
-              newContent += `\n[Error: ${event.data.message}]`;
+              const friendlyMsg = getFriendlyErrorMessage(event.data.message);
+              // Avoid technical error dumps in the message body, show friendly tip
+              newContent += `${friendlyMsg}`;
+
               // Update step status to error if it was loading
               if (newSteps[0] && newSteps[0].status === 'loading') {
-                newSteps[0] = { ...newSteps[0], status: 'error', description: `搜索失败: ${event.data.message}` };
+                newSteps[0] = { ...newSteps[0], status: 'error', description: friendlyMsg };
               }
               if (newSteps[1] && newSteps[1].status === 'loading') {
-                newSteps[1] = { ...newSteps[1], status: 'error', description: `生成失败: ${event.data.message}` };
+                newSteps[1] = { ...newSteps[1], status: 'error', description: friendlyMsg };
               }
               newIsStreaming = false;
               break;
@@ -631,17 +657,18 @@ const App: React.FC = () => {
             meta: { ...newMeta, steps: newSteps }
           };
         }));
-      });
+      }, abortControllerRef.current.signal);
     } catch (error) {
       setMessages(prev =>
         prev.map(msg =>
           msg.id === modelMsgId
-            ? { ...msg, content: "I encountered an error. Please try again.", isStreaming: false }
+            ? { ...msg, content: "聚智快览小助手遇到了一点小错误，请重试。", isStreaming: false }
             : msg
         )
       );
     } finally {
       setIsLoading(false);
+      abortControllerRef.current = null;
     }
   };
 
@@ -662,7 +689,7 @@ const App: React.FC = () => {
       <div className="h-screen w-full flex items-center justify-center bg-[#f8fafc] dark:bg-slate-950 text-gray-500">
         <div className="flex flex-col items-center gap-2">
           <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin"></div>
-          <span>Verifying access...</span>
+          <span>正在验证权限...</span>
         </div>
       </div>
     );

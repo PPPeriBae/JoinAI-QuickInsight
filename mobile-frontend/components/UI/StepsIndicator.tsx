@@ -160,11 +160,11 @@ export const StepsIndicator: React.FC<StepsIndicatorProps> = ({ steps, defaultOp
                                             </div>
                                             {/* Real-time Timer */}
                                             {/* Show if loading (live calc) or done (fixed duration) */}
-                                            {((step.status === 'loading' && step.timestamp) || (step.status === 'done' && step.duration !== undefined)) && (
+                                            {((step.status === 'loading' && step.timestamp) || ((step.status === 'done' || step.status === 'error') && step.duration !== undefined)) && (
                                                 <div className="flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400">
                                                     <Clock size={12} />
                                                     {(() => {
-                                                        if (step.status === 'done' && step.duration !== undefined) {
+                                                        if ((step.status === 'done' || step.status === 'error') && step.duration !== undefined) {
                                                             return formatElapsedTime(step.duration);
                                                         }
                                                         if (step.status === 'loading' && step.timestamp) {

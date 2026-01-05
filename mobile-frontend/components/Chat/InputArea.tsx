@@ -427,7 +427,7 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
               onClick={() => setIsMenuOpen(false)}
               onCompositionStart={() => isComposing.current = true}
               onCompositionEnd={() => isComposing.current = false}
-              placeholder={mode === 'research' ? "Enter Research Goal..." : (isSearchEnabled ? "Search..." : "Message...")}
+              placeholder={mode === 'research' ? "请输入您想深入研究的目标主题..." : "请输入您想生成的快览内容..."}
               className="w-full bg-transparent border-none focus:ring-0 outline-none text-gray-input text-input dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 resize-none overflow-y-auto p-0 leading-[24px]"
               style={{ maxHeight: '96px' }}
               rows={1}

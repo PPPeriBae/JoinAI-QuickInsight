@@ -47,8 +47,12 @@ PPT_FRONTEND_CONTAINER="joinai-ppt-frontend-offline"
 REPORT_FRONTEND_CONTAINER="joinai-report-frontend-offline"
 
 QUICKINSIGHT_IMAGE="joinai-quickinsight"
-QUICKINSIGHT_TAG="arm64-v0.1"
+QUICKINSIGHT_TAG="arm64-v0104"
+QUICKINSIGHT_DEV_IMAGE="joinai-quickinsight-dev"
+QUICKINSIGHT_DEV_TAG="local"
 MOBILE_FRONTEND_CONTAINER="joinai-quickinsight-frontend"
+MOBILE_FRONTEND_PLATFORM="linux/arm64"
+
 NETWORK_NAME="joinai-v5-network-offline"
 
 # 显示帮助信息
@@ -253,6 +257,65 @@ check_mobile_frontend() {
     return 0
 }
 
+# 构建Mobile前端镜像
+build_mobile_frontend_image() {
+    log_info "🏗️  构建Mobile前端镜像: ${QUICKINSIGHT_IMAGE}:${QUICKINSIGHT_TAG} ..."
+
+    local platform="${MOBILE_FRONTEND_PLATFORM:-}"
+    if [ -z "$platform" ]; then
+        local arch
+        arch=$(uname -m)
+        if [ "$arch" = "x86_64" ]; then
+            platform="linux/amd64"
+        elif [ "$arch" = "arm64" ] || [ "$arch" = "aarch64" ]; then
+            platform="linux/arm64"
+        else
+            log_error "不支持的架构: $arch"
+            exit 1
+        fi
+        log_info "   -> 自动检测到架构: $arch (目标平台: $platform)"
+    else
+        log_info "   -> 使用指定平台: $platform"
+    fi
+
+    docker build \
+        --platform "$platform" \
+        -t ${QUICKINSIGHT_IMAGE}:${QUICKINSIGHT_TAG} \
+        mobile-frontend
+
+    log_success "✅ Mobile前端镜像构建完成"
+}
+
+# 构建Mobile前端开发镜像（热重载）
+build_mobile_frontend_dev_image() {
+    log_info "🏗️  构建Mobile前端开发镜像: ${QUICKINSIGHT_DEV_IMAGE}:${QUICKINSIGHT_DEV_TAG} ..."
+
+    local platform="${MOBILE_FRONTEND_PLATFORM:-}"
+    if [ -z "$platform" ]; then
+        local arch
+        arch=$(uname -m)
+        if [ "$arch" = "x86_64" ]; then
+            platform="linux/amd64"
+        elif [ "$arch" = "arm64" ] || [ "$arch" = "aarch64" ]; then
+            platform="linux/arm64"
+        else
+            log_error "不支持的架构: $arch"
+            exit 1
+        fi
+        log_info "   -> 自动检测到架构: $arch (目标平台: $platform)"
+    else
+        log_info "   -> 使用指定平台: $platform"
+    fi
+
+    docker build \
+        --platform "$platform" \
+        -f mobile-frontend/Dockerfile.dev \
+        -t ${QUICKINSIGHT_DEV_IMAGE}:${QUICKINSIGHT_DEV_TAG} \
+        mobile-frontend
+
+    log_success "✅ Mobile前端开发镜像构建完成"
+}
+
 # 创建网络
 create_network() {
     if ! docker network ls | grep -q "${NETWORK_NAME}"; then
@@ -417,40 +480,61 @@ start_mobile_frontend() {
     # 停止现有容器（如果存在）
     docker stop ${MOBILE_FRONTEND_CONTAINER} 2>/dev/null || true
     docker rm ${MOBILE_FRONTEND_CONTAINER} 2>/dev/null || true
-
-    
-
-    # 使用 deploy-offline.sh 统一的镜像启动
-    # Mount code: $(pwd)/mobile-frontend
-    # Ports: 8090:8090
     
     local port=${MOBILE_FRONTEND_PORT:-8090} # 默认为 8090，如果 env 中设置了 MOBILE_FRONTEND_PORT 则使用它（通常建议统一）
-    # 用户明确要求 8090:8090，所以如果 env 没改，默认就是 8090。
-    # 注意：上面的 defaults 此前设置了 8090，这里我需要确保 context 正确。
-    # 用户请求：主机和容器端口都是8090。
     
-    log_info "   -> 端口映射: ${port}:${port}"
-    log_info "   -> 挂载代码: $(pwd)/mobile-frontend:/app"
-    
-    # 我们假设 joinai-offline 镜像 (node environment) 可以直接运行 npm run dev
-    # 需要传递 host 0.0.0.0 和 port
-    
-    docker run -d \
-        --name ${MOBILE_FRONTEND_CONTAINER} \
-        --network ${NETWORK_NAME} \
-        -p ${port}:8090 \
-        --env-file .env \
-        -e SERVICE_MODE=mobile-frontend \
-        -e NODE_ENV=${NODE_ENV:-development} \
-        -e PORT=8090 \
-        -e BACKEND_API_URL=http://joinai-v5-backend-offline:8079 \
-        -v "$(pwd)/mobile-frontend/nginx.conf:/etc/nginx/nginx.conf" \
-        -v $(pwd)/mobile-frontend:/app \
-        -v /app/node_modules \
-        -v joinai-mobile-frontend-cache:/app/.vite \
-        -w /app \
-        --restart unless-stopped \
-        ${QUICKINSIGHT_IMAGE}:${QUICKINSIGHT_TAG} \
+    log_info "   -> 端口映射: ${port}:8090"
+
+    if [ "${NODE_ENV:-development}" = "development" ]; then
+        log_info "   -> 开发模式：启用热重载"
+
+        if ! docker image inspect "${QUICKINSIGHT_DEV_IMAGE}:${QUICKINSIGHT_DEV_TAG}" >/dev/null 2>&1; then
+            log_warning "未找到Mobile前端开发镜像，开始构建..."
+            build_mobile_frontend_dev_image
+        fi
+
+        local dev_env_mount_args=()
+        if [ -f .env ]; then
+            dev_env_mount_args=(-v "$(pwd)/.env:/app/.env:ro")
+        fi
+
+        docker run -d \
+            --name ${MOBILE_FRONTEND_CONTAINER} \
+            --network ${NETWORK_NAME} \
+            -p ${port}:8090 \
+            --env-file .env \
+            -e SERVICE_MODE=mobile-frontend \
+            -e NODE_ENV=development \
+            -e BACKEND_API_URL=http://joinai-v5-backend-offline:8079 \
+            -e CHOKIDAR_USEPOLLING=true \
+            -e CHOKIDAR_INTERVAL=100 \
+            -v "$(pwd)/mobile-frontend:/app" \
+            -v /app/node_modules \
+            "${dev_env_mount_args[@]}" \
+            --restart unless-stopped \
+            ${QUICKINSIGHT_DEV_IMAGE}:${QUICKINSIGHT_DEV_TAG}
+    else
+        if ! docker image inspect "${QUICKINSIGHT_IMAGE}:${QUICKINSIGHT_TAG}" >/dev/null 2>&1; then
+            log_warning "未找到Mobile前端镜像，开始构建..."
+            build_mobile_frontend_image
+        fi
+
+        local env_mount_args=()
+        if [ -f .env ]; then
+            env_mount_args=(-v "$(pwd)/.env:/etc/joinai/.env:ro")
+        fi
+
+        docker run -d \
+            --name ${MOBILE_FRONTEND_CONTAINER} \
+            --network ${NETWORK_NAME} \
+            -p ${port}:8090 \
+            --env-file .env \
+            -e SERVICE_MODE=mobile-frontend \
+            -e NODE_ENV=production \
+            "${env_mount_args[@]}" \
+            --restart unless-stopped \
+            ${QUICKINSIGHT_IMAGE}:${QUICKINSIGHT_TAG}
+    fi
 
     if [ $? -eq 0 ]; then
         log_success "Mobile前端服务启动完成 -🌐 访问地址: http://localhost:${port}/joinai/vibe-coding/quick-insight"
@@ -725,12 +809,9 @@ stop_ppt_frontend() {
 
 stop_mobile_frontend() {
     log_info "🛑 停止Mobile前端服务..."
-    if [ -d "mobile-frontend" ]; then
-        (cd mobile-frontend && ./deploy-docker.sh stop)
-        log_success "Mobile前端服务已停止"
-    else
-        log_warning "未找到mobile-frontend目录"
-    fi
+    docker stop ${MOBILE_FRONTEND_CONTAINER} 2>/dev/null || true
+    docker rm ${MOBILE_FRONTEND_CONTAINER} 2>/dev/null || true
+    log_success "Mobile前端服务已停止"
 }
 
 # 停止所有服务

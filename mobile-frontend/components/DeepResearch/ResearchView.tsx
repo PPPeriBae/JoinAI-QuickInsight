@@ -48,20 +48,20 @@ export const ResearchView: React.FC<ResearchViewProps> = ({ data, isStreaming })
             <div className="p-4">
                 {/* Progress Overview */}
                 <div className="mb-4 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 font-medium px-1">
-                    <span>研究目标: <span className="text-slate-700 dark:text-slate-300">{data?.project.goal}</span></span>
+                    <span className="text-content text-slate-700 dark:text-slate-300">研究目标: {data?.project.goal}</span>
                     <span>{childNodes.filter(n => n.status === 'DONE').length} / {childNodes.length || '?'} Steps</span>
                 </div>
 
                 {/* Master Plan */}
                 {rootNode && (
-                    <CollapsibleSection title="Master Plan" icon={LayoutList} defaultOpen={!finalReport}>
+                    <CollapsibleSection title="总体规划" icon={LayoutList} defaultOpen={!finalReport}>
                         <NodeCard node={rootNode} isRoot={true} />
                     </CollapsibleSection>
                 )}
 
                 {/* Execution Stream */}
                 {childNodes.length > 0 && (
-                    <CollapsibleSection title="Execution Stream" icon={Activity} count={childNodes.length} defaultOpen={!finalReport || isStreaming}>
+                    <CollapsibleSection title="执行过程" icon={Activity} count={childNodes.length} defaultOpen={!finalReport || isStreaming}>
                         <div className="relative">
                             <div className="absolute left-6 top-4 bottom-4 w-0.5 bg-slate-200 dark:bg-slate-700 z-0 hidden sm:block"></div>
                             <div className="space-y-4">
@@ -81,7 +81,7 @@ export const ResearchView: React.FC<ResearchViewProps> = ({ data, isStreaming })
             {isStreaming && data?.project.completion_status === 'running' && (
                 <div className="bg-slate-100 dark:bg-slate-800 px-4 py-2 border-t border-slate-200 dark:border-slate-700 flex items-center justify-center gap-2 text-xs text-blue-600 dark:text-blue-400 font-medium animate-pulse">
                     <Activity className="w-3 h-3 animate-spin" />
-                    Processing...
+                    灵犀正在思考...
                 </div>
             )}
         </div>

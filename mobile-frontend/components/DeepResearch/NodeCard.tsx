@@ -95,7 +95,7 @@ export const NodeCard: React.FC<NodeCardProps> = ({ node, isRoot = false }) => {
                 <div className="flex justify-center mt-3 pt-2 border-t border-slate-50">
                     {isExpanded ? (
                         <div className="flex items-center gap-1 text-xs text-slate-400 dark:text-slate-500 font-bold uppercase tracking-wider">
-                            <ChevronUp className="w-3 h-3" /> Hide Details
+                            <ChevronUp className="w-3 h-3" /> 收起
                         </div>
                     ) : (
                         <div className="flex items-center gap-1 text-xs text-blue-600 dark:text-blue-400 font-bold uppercase tracking-wider group-hover:text-blue-700 dark:group-hover:text-blue-300">
@@ -114,7 +114,7 @@ export const NodeCard: React.FC<NodeCardProps> = ({ node, isRoot = false }) => {
                         <div className="mb-5">
                             <div className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-2 flex items-center gap-1.5">
                                 <FileText className="w-4 h-4 text-blue-500" />
-                                Execution Result
+                                执行结果
                             </div>
                             <div className="bg-white dark:bg-slate-900 p-3 rounded-lg border border-slate-200 dark:border-slate-700 shadow-sm">
                                 <div className="prose prose-sm max-w-none text-slate-700 dark:text-slate-300 prose-headings:text-slate-900 dark:prose-headings:text-slate-100 prose-a:text-blue-600 dark:prose-a:text-blue-400 text-xs leading-relaxed">
@@ -127,7 +127,7 @@ export const NodeCard: React.FC<NodeCardProps> = ({ node, isRoot = false }) => {
                             <div className="mb-5">
                                 <div className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-2 flex items-center gap-1.5">
                                     <FileText className="w-4 h-4 text-blue-500" />
-                                    Summary
+                                    总结
                                 </div>
                                 <div className="bg-white dark:bg-slate-900 p-3 rounded-lg border border-slate-200 dark:border-slate-700 shadow-sm text-sm text-slate-600 dark:text-slate-300">
                                     <div className="prose prose-sm max-w-none dark:prose-invert">
@@ -143,7 +143,7 @@ export const NodeCard: React.FC<NodeCardProps> = ({ node, isRoot = false }) => {
                         <div className="mb-5">
                             <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-2 flex items-center gap-1.5">
                                 <LinkIcon className="w-4 h-4 text-emerald-500" />
-                                References
+                                参考文献
                             </h4>
                             <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
                                 <ul className="divide-y divide-slate-100 dark:divide-slate-800">
