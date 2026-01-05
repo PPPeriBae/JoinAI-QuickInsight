@@ -163,27 +163,29 @@ async def query_deepinsight_project(
     client: httpx.AsyncClient,
     project_id: str,
     staff_code: str,
-    message_id: str,
-    model: str,
     deepinsight_base_url: str
 ) -> JSONResponse:
     """
     查询DeepInsight项目状态
     
+    调用 DeepInsight API: GET /api/projects/{project_id}
+    同时更新 MongoDB 中的会话历史记录
+    
+    注意：DeepInsight API 本身只需要 project_id。
+    MongoDB 更新使用 project_id 查找对应的 assistant 消息记录。
+
     Args:
         client: HTTP客户端
-        project_id: 项目ID
-        staff_code: 用户标识
-        message_id: 消息ID
-        model: 模型名称
+        project_id: 项目ID（DeepInsight API 路径参数，同时用于MongoDB查找）
+        staff_code: 用户标识（用于MongoDB更新时的查询条件）
         deepinsight_base_url: DeepInsight服务地址
-        
+
     Returns:
-        JSONResponse
+        JSONResponse: 包含项目状态信息的响应
     """
     logger.info(f"[DEEPINSIGHT-QUERY] 查询项目: {project_id}")
     
-    # 调用DeepInsight API查询项目
+    # 调用DeepInsight API查询项目（只需要project_id）
     query_url = f"{deepinsight_base_url}/api/projects/{project_id}"
     logger.info(f"[DEEPINSIGHT-QUERY] 调用API: {query_url}")
     
@@ -203,38 +205,11 @@ async def query_deepinsight_project(
     query_result = response.json()
     logger.info(f"[DEEPINSIGHT-QUERY] 查询成功: {project_id}")
     
-    # 更新MongoDB中的assistant消息(upsert)
-    from app.database import get_database
+    # 异步更新MongoDB（不阻塞响应）
+    import asyncio
+    asyncio.create_task(_update_mongodb_async(staff_code, project_id, query_result))
     
-    db = get_database()
-    if db is not None:
-        try:
-            assistant_message_id = f"assistant_{message_id}"
-            
-            # 使用update操作覆盖project_data字段
-            collection = db["chat_sessions"]
-            update_result = collection.update_one(
-                {
-                    "staff_code": staff_code,
-                    "messages.message_id": assistant_message_id
-                },
-                {
-                    "$set": {
-                        "messages.$.metadata.project_data": query_result,
-                        "messages.$.metadata.updated_at": datetime.utcnow().isoformat()
-                    }
-                }
-            )
-            
-            if update_result.modified_count > 0:
-                logger.info(f"[DEEPINSIGHT-QUERY] MongoDB已更新")
-            else:
-                logger.warning(f"[DEEPINSIGHT-QUERY] MongoDB未找到匹配消息")
-        
-        except Exception as e:
-            logger.error(f"[DEEPINSIGHT-QUERY] MongoDB更新失败: {e}")
-    
-    # 返回成功响应
+    # 先返回响应给前端，不等待MongoDB更新完成
     return JSONResponse(
         status_code=200,
         content={
@@ -243,3 +218,43 @@ async def query_deepinsight_project(
             "data": query_result
         }
     )
+
+
+async def _update_mongodb_async(staff_code: str, project_id: str, query_result: dict):
+    """
+    异步更新MongoDB中的assistant消息
+    
+    Args:
+        staff_code: 用户标识
+        project_id: 项目ID
+        query_result: DeepInsight返回的项目数据
+    """
+    from app.database import get_database
+    
+    db = get_database()
+    if db is not None:
+        try:
+            # 使用project_id查找对应的assistant消息
+            collection = db["chat_sessions"]
+            update_result = collection.update_one(
+                {
+                    "staff_code": staff_code,
+                    "messages.metadata.project_id": project_id,
+                    "messages.role": "assistant",
+                    "messages.mode": "deepinsight"
+                },
+                {
+                    "$set": {
+                        "messages.$.metadata.project_data": query_result,
+                        "messages.$.metadata.updated_at": datetime.utcnow().isoformat()
+                    }
+                }
+            )
+
+            if update_result.modified_count > 0:
+                logger.info(f"[DEEPINSIGHT-QUERY] MongoDB已更新: project_id={project_id}")
+            else:
+                logger.warning(f"[DEEPINSIGHT-QUERY] MongoDB未找到匹配消息: project_id={project_id}")
+
+        except Exception as e:
+            logger.error(f"[DEEPINSIGHT-QUERY] MongoDB更新失败: {e}")

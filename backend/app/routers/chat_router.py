@@ -777,39 +777,50 @@ async def _handle_deepinsight_mode(
     
     try:
         async with httpx.AsyncClient(timeout=DEEPINSIGHT_REQUEST_TIMEOUT) as client:
-            # return await create_deepinsight_project(
-            #     client=client,
-            #     query=query,
-            #     metadata=metadata,
-            #     staff_code=staff_code,
-            #     message_id=message_id,
-            #     model=model,
-            #     session_id=session_id,
-            #     deepinsight_base_url=DEEPINSIGHT_BASE_URL
-            # )
-            logger.info(f"[CHAT-DEEPINSIGHT][SID:{session_id}] DeepInsight: Project created and started")
-            return JSONResponse(
-                status_code=200,
-                content={
-                    "code": 0,
-                    "message": "Project created and started",
-                    "data": {
-                        "project": {
-                            "completion_percentage": 0.0,
-                            "created_at": "2025-12-17T01:47:58.440574",
-                            "description": "\u4f4e\u4ee3\u7801",
-                            "error": None,
-                            "goal": "\u4f4e\u4ee3\u7801",
-                            "id": "2412c4da-1e98-4030-a803-cec55b6af042",
-                            "max_steps": 250,
-                            "node_count": 0,
-                            "status": "active",
-                            "title": "\u4f4e\u4ee3\u7801",
-                            "updated_at": "2025-12-17T01:47:58.440576"
-                        }
-                    }
-                }
-        )
+            # 根据project_id判断是创建还是查询
+            if project_id:
+                # 查询模式：查询已有项目状态（使用project_id更新MongoDB）
+                return await query_deepinsight_project(
+                    client=client,
+                    project_id=project_id,
+                    staff_code=staff_code,
+                    deepinsight_base_url=DEEPINSIGHT_BASE_URL
+                )
+            else:
+                # 创建模式：创建新项目
+                return await create_deepinsight_project(
+                    client=client,
+                    query=query,
+                    metadata=metadata,
+                    staff_code=staff_code,
+                    message_id=message_id,
+                    model=model,
+                    session_id=session_id,
+                    deepinsight_base_url=DEEPINSIGHT_BASE_URL
+                )
+        # mock 返回数据
+        #     return JSONResponse(
+        #         status_code=200,
+        #         content={
+        #             "code": 0,
+        #             "message": "Project created and started",
+        #             "data": {
+        #                 "project": {
+        #                     "completion_percentage": 0.0,
+        #                     "created_at": "2025-12-17T01:47:58.440574",
+        #                     "description": "\u4f4e\u4ee3\u7801",
+        #                     "error": None,
+        #                     "goal": "\u4f4e\u4ee3\u7801",
+        #                     "id": "2412c4da-1e98-4030-a803-cec55b6af042",
+        #                     "max_steps": 250,
+        #                     "node_count": 0,
+        #                     "status": "active",
+        #                     "title": "\u4f4e\u4ee3\u7801",
+        #                     "updated_at": "2025-12-17T01:47:58.440576"
+        #                 }
+        #             }
+        #         }
+        # )
     
     except httpx.TimeoutException as e:
         logger.error(f"[CHAT-DEEPINSIGHT][SID:{session_id}] DeepInsight请求超时: {e}")
@@ -844,35 +855,46 @@ async def _handle_deepinsight_mode(
 
 @router.get("/deepinsight/projects")
 async def check_status(
-    project_id: Optional[str],  # 新增:用于DeepInsight轮询
+    project_id: str = Query(..., description="DeepInsight项目ID"),
     authorization: Optional[str] = Header(None)
 ):
+    """
+    查询DeepInsight项目状态
+
+    Args:
+        project_id: DeepInsight项目ID（必填）
+        authorization: Authorization头（Bearer <staffCode>）
+
+    Returns:
+        JSONResponse: 项目状态信息
+    """
     # 1. 提取用户staffCode
     staff_code = _extract_staff_code_from_header(authorization)
     if not staff_code:
         raise HTTPException(status_code=401, detail="缺少有效的Authorization头")
-    from app.routers.deepinsight_helper import create_deepinsight_project, query_deepinsight_project
+
+    logger.info(f"[DEEPINSIGHT-STATUS] 查询项目状态: project_id={project_id}, staffCode={staff_code[:10]}***")
 
     try:
         async with httpx.AsyncClient(timeout=DEEPINSIGHT_REQUEST_TIMEOUT) as client:
-            # 模式2: 查询已有项目状态
-            # return await query_deepinsight_project(
-            #     client=client,
-            #     project_id=project_id,
-            #     staff_code=staff_code,
-            #     message_id=message_id,
-            #     model=model,
-            #     deepinsight_base_url=DEEPINSIGHT_BASE_URL
+            # 查询项目状态（独立查询接口也需要更新MongoDB保存会话历史）
+            return await query_deepinsight_project(
+                client=client,
+                project_id=project_id,
+                staff_code=staff_code,
+                deepinsight_base_url=DEEPINSIGHT_BASE_URL
+                # 不需要传递message_id，使用project_id查找MongoDB记录
+              )
+            # mock 返回数据
+            # from app.routers.deepinsightexample import PROJECT_COMPLETED,PROJECT_RUNNING
+            # return JSONResponse( 
+            #     status_code=200,
+            #     content={
+            #         "code": 0,
+            #         "message": f"project_id={project_id}",
+            #         "data": PROJECT_RUNNING
+            #     }
             # )
-            from app.routers.deepinsightexample import PROJECT_COMPLETED,PROJECT_RUNNING
-            return JSONResponse( 
-                status_code=200,
-                content={
-                    "code": 0,
-                    "message": f"project_id={project_id}",
-                    "data": PROJECT_RUNNING
-                }
-            )
     except Exception as e:
         return JSONResponse(
             status_code=500,
