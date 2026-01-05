@@ -95,12 +95,12 @@ def prompt_input(prompt: str, default: str | None = None, secret: bool = False) 
 def load_config_interactive() -> dict:
     print("\n=== 控制台输入配置（回车使用默认值）===")
 
-    # 你给的 DeepSeek-R1 默认值直接放这里
-    model_name = prompt_input("model_name", "DeepSeek-R1")
+    # 你给的 DeepSeek-V3 默认值直接放这里
+    model_name = prompt_input("model_name", "DeepSeek-V3")
     base_url = prompt_input("base_url", "http://10.255.131.60:9062/openapi/flames/api/v1/openai/chat")
     api_key = prompt_input("api_key", "BD907C40E98C417EACF1")
     api_secret = prompt_input("api_secret", "57AEDFBEBBE94F679BDD0243A638BB67")
-    model_id = prompt_input("model_id", "eafbff3b-b65d-4909-bab9-59f3dee1102e")
+    model_id = prompt_input("model_id", "c1eab462-b433-4dcf-87eb-83fea974743b")
     model_source = prompt_input("model_source", "public")
 
     return {
@@ -117,11 +117,11 @@ def load_config_interactive() -> dict:
 def load_config_from_args() -> dict:
     parser = argparse.ArgumentParser(description="Console configurable OpenAI-compatible client (HMAC auth).")
     parser.add_argument("--interactive", action="store_true", help="use interactive prompts")
-    parser.add_argument("--model-name", default=os.getenv("MODEL_NAME", "DeepSeek-R1"))
+    parser.add_argument("--model-name", default=os.getenv("MODEL_NAME", "DeepSeek-V3"))
     parser.add_argument("--base-url", default=os.getenv("BASE_URL", "http://10.255.131.60:9062/openapi/flames/api/v1/openai/chat"))
-    parser.add_argument("--api-key", default=os.getenv("API_KEY", ""))
-    parser.add_argument("--api-secret", default=os.getenv("API_SECRET", ""))
-    parser.add_argument("--model-id", default=os.getenv("MODEL_ID", ""))
+    parser.add_argument("--api-key", default=os.getenv("API_KEY", "BD907C40E98C417EACF1"))
+    parser.add_argument("--api-secret", default=os.getenv("API_SECRET", "57AEDFBEBBE94F679BDD0243A638BB67"))
+    parser.add_argument("--model-id", default=os.getenv("MODEL_ID", "c1eab462-b433-4dcf-87eb-83fea974743"))
     parser.add_argument("--model-source", default=os.getenv("MODEL_SOURCE", "public"))
     parser.add_argument("--prompt", default="你好", help="test prompt")
     args = parser.parse_args()
@@ -158,14 +158,14 @@ async def test_client(cfg: dict):
     client = create_openai_client_from_config(cfg)
 
     print("\n正在测试API连接...")
-    resp = await client.chat.completions.create(
+    response = await client.chat.completions.create(
         model=cfg["model_name"],
         messages=[{"role": "user", "content": cfg.get("prompt", "你好")}],
         stream=False,
     )
     print("✅ API调用成功!")
-    print(resp)
-    return resp
+    print(f"响应内容: {response}")
+    return response
 
 
 def main():
@@ -175,3 +175,6 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+# cd backend
+# python -m app.routers.juzhi_llm_test --interactive 
