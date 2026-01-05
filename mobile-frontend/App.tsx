@@ -463,7 +463,9 @@ const App: React.FC = () => {
         }
       } catch (err) {
         console.error("Research failed", err);
-        setMessages(prev => prev.map(msg => msg.id === modelMsgId ? { ...msg, content: "Research failed to start.", isStreaming: false } : msg));
+        const errorMsg = err instanceof Error ? err.message : String(err);
+        const friendlyMsg = getFriendlyErrorMessage(errorMsg);
+        setMessages(prev => prev.map(msg => msg.id === modelMsgId ? { ...msg, content: friendlyMsg, isStreaming: false } : msg));
       } finally {
         setIsLoading(false);
       }
@@ -844,10 +846,11 @@ const App: React.FC = () => {
                     <div className="w-full max-w-3xl mx-auto px-4 py-4 animate-fade-in">
                       <ResearchView data={msg.meta.researchState} isStreaming={msg.isStreaming} />
                     </div>
-                    {finalReport && (
+                    {(finalReport || msg.content || msg.isStreaming) && (
                       <ModelMessage
                         id={`${msg.id}-report`}
-                        content={finalReport}
+                        content={finalReport || msg.content || ''}
+                        isStreaming={msg.isStreaming}
                       />
                     )}
                   </React.Fragment>

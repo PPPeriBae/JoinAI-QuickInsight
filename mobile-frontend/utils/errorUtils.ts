@@ -117,6 +117,11 @@ export function getFriendlyErrorMessage(rawMessage: string): string {
         return ERROR_MESSAGES['PERMISSION_DENIED'].userMessage;
     }
 
+    // 5. Bad Gateway (DeepInsight or specific service)
+    if (normalizedMsg.includes('500') || normalizedMsg.includes('502') || normalizedMsg.includes('503') || normalizedMsg.includes('504')) {
+        return '深度分析服务暂时不可用，请稍后重试或先尝试「快速生成」模式。';
+    }
+
     // Default: Return the raw message if it's short and readable, otherwise generic?
     // User principle: "Convert error code to actionable suggestion"
     // If we don't recognize it, it's safer to show "System Error" or "Unknown Error" to regular users?
