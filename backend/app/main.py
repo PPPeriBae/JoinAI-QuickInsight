@@ -1,10 +1,16 @@
 import logging
 import sys
 
+# 生产环境日志格式规范
+# 格式: [DATETIME] [LEVEL] [THREADID] [THREADNAME] [CLASSNAME] [METHOD] [MESSAGE]
+LOG_FORMAT = "%(asctime)s %(levelname)-5s [%(thread)d] [%(threadName)s] %(name)s:%(funcName)s:%(lineno)d: %(message)s"
+LOG_DATE_FORMAT = "%Y-%m-%d %H:%M:%S"
+
 # 配置日志输出到stdout，确保Docker能捕获
 logging.basicConfig(
     level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+    format=LOG_FORMAT,
+    datefmt=LOG_DATE_FORMAT,
     handlers=[
         logging.StreamHandler(sys.stdout)
     ]

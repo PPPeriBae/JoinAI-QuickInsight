@@ -1,20 +1,27 @@
 """
-后端Log工具库 v2.0
+后端Log工具库 v3.0
 支持异步、批量写入，结构化日志架构
 - 按服务分类：backend/
 - 按类型分类：status/, content/
 - 按日期组织：文件名包含日期
 - 请求/响应分离：requests/responses文件
+- v3.0: 支持生产环境日志格式规范
 """
 
 import os
 import json
 import asyncio
 import logging
+import threading
 from datetime import datetime, date
 from typing import Any, Dict, List, Optional
 from fastapi import Request, Response
 import aiofiles
+
+# 生产环境日志格式规范
+# 格式: [DATETIME] [LEVEL] [THREADID] [THREADNAME] [CLASSNAME] [METHOD] [MESSAGE]
+LOG_FORMAT = "%(asctime)s %(levelname)-5s [%(thread)d] [%(threadName)s] %(name)s:%(funcName)s:%(lineno)d: %(message)s"
+LOG_DATE_FORMAT = "%Y-%m-%d %H:%M:%S"
 
 # 配置 - 支持新的LOG_MODE配置
 LOG_MODE = os.getenv('LOG_MODE', 'status')  # 'status' or 'full'
@@ -65,6 +72,50 @@ class LogEntry:
             'content_type': self.content_type,
             **self.data
         }
+
+    def to_log_line(self) -> str:
+        """
+        生成符合生产环境规范的日志行
+        格式: DATETIME LEVEL [THREADID] [THREADNAME] CLASSNAME:METHOD:LINE: MESSAGE
+        """
+        # 转换时间戳格式: ISO格式 -> 生产环境格式
+        try:
+            dt = datetime.fromisoformat(self.timestamp.replace('Z', '+00:00'))
+            formatted_time = dt.strftime(LOG_DATE_FORMAT)
+        except:
+            formatted_time = self.timestamp[:19].replace('T', ' ')
+
+        # 确定日志级别
+        level = "INFO"
+        if self.entry_type == 'response' and self.data.get('status_code', 200) >= 400:
+            level = "ERROR"
+
+        # 获取线程信息
+        thread_id = threading.current_thread().ident or 0
+        thread_name = threading.current_thread().name or "MainThread"
+
+        # 构建类名和方法名
+        class_name = f"app.logger.{self.log_type}"
+        method_name = self.entry_type
+
+        # 构建消息内容
+        message_parts = [
+            f"session={self.session_id}",
+            f"request={self.request_id}",
+            f"type={self.log_type}/{self.entry_type}"
+        ]
+
+        # 添加关键数据字段
+        for key, value in self.data.items():
+            if key in ['method', 'url', 'status_code', 'duration_ms', 'model',
+                       'message_count', 'response_length', 'finish_reason', 'client_ip']:
+                message_parts.append(f"{key}={value}")
+
+        message = " ".join(message_parts)
+
+        # 生成最终日志行
+        log_line = f"{formatted_time} {level:<5} [{thread_id}] [{thread_name}] {class_name}:{method_name}:0: {message}"
+        return log_line
 
     def get_file_path(self, base_dir: str) -> str:
         """生成结构化的日志文件路径"""
@@ -375,14 +426,15 @@ class AsyncLogger:
             self.is_writing = False
 
     async def _write_to_structured_file(self, file_path: str, entries: List[LogEntry]):
-        """写入结构化日志文件"""
+        """写入结构化日志文件（使用生产环境规范格式）"""
         try:
             # 确保目录存在
             os.makedirs(os.path.dirname(file_path), exist_ok=True)
 
             async with aiofiles.open(file_path, 'a', encoding='utf-8') as f:
                 for entry in entries:
-                    log_line = json.dumps(entry.to_dict(), ensure_ascii=False) + '\n'
+                    # 使用生产环境规范的文本格式
+                    log_line = entry.to_log_line() + '\n'
                     await f.write(log_line)
 
         except Exception as e:

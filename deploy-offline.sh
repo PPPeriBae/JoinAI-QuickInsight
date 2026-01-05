@@ -243,6 +243,51 @@ create_network() {
     fi
 }
 
+# 设置日志目录和符号链接
+setup_log_directories() {
+    log_info "📁 设置日志目录..."
+
+    # 1. 确保本地日志目录存在并设置权限
+    mkdir -p "$(pwd)/data/logs/backend/status"
+    mkdir -p "$(pwd)/data/logs/backend/content"
+    mkdir -p "$(pwd)/data/logs/ui-frontend/status"
+    mkdir -p "$(pwd)/data/logs/ui-frontend/content"
+    mkdir -p "$(pwd)/data/logs/ppt-frontend/status"
+    mkdir -p "$(pwd)/data/logs/ppt-frontend/content"
+    mkdir -p "$(pwd)/data/logs/report-frontend/status"
+    mkdir -p "$(pwd)/data/logs/report-frontend/content"
+    mkdir -p "$(pwd)/data/logs/mongodb"
+
+    # 设置读写权限
+    chmod -R 777 "$(pwd)/data/logs"
+    log_success "本地日志目录创建完成: $(pwd)/data/logs"
+
+    # 2. 检查生产环境日志目录的符号链接（不自动创建，需要手动配置）
+    PROD_LOG_DIR="/apps/monitor/oblogs"
+    LOCAL_LOG_DIR="$(pwd)/data/logs"
+
+    if [ -L "$PROD_LOG_DIR" ]; then
+        # 符号链接已存在，检查是否指向正确位置
+        CURRENT_TARGET=$(readlink -f "$PROD_LOG_DIR" 2>/dev/null || echo "")
+        if [ "$CURRENT_TARGET" = "$LOCAL_LOG_DIR" ]; then
+            log_success "生产环境符号链接正确: $PROD_LOG_DIR -> $LOCAL_LOG_DIR"
+        else
+            log_warning "生产环境符号链接指向其他位置: $PROD_LOG_DIR -> $CURRENT_TARGET"
+            log_info "如需更新，请手动执行:"
+            log_info "   sudo rm -f $PROD_LOG_DIR"
+            log_info "   sudo ln -sf $LOCAL_LOG_DIR $PROD_LOG_DIR"
+        fi
+    elif [ -d "$PROD_LOG_DIR" ]; then
+        log_info "生产环境日志目录已存在: $PROD_LOG_DIR"
+    else
+        log_warning "生产环境日志目录不存在: $PROD_LOG_DIR"
+        log_info "如需配置生产环境日志采集，请手动执行:"
+        log_info "   sudo mkdir -p /apps/monitor"
+        log_info "   sudo ln -sf $LOCAL_LOG_DIR $PROD_LOG_DIR"
+        log_info "   sudo chmod -R 755 /apps/monitor"
+    fi
+}
+
 # 启动后端服务
 start_backend() {
     log_info "🚀 启动后端服务..."
@@ -413,6 +458,7 @@ start_services() {
     check_docker
     check_image
     create_network
+    setup_log_directories
 
     start_backend
     sleep 10  # 等待后端启动
@@ -578,6 +624,7 @@ start_single_service_with_mode() {
     check_docker
     check_image
     create_network
+    setup_log_directories
 
     # 启动对应的服务
     case "$service" in
@@ -842,6 +889,7 @@ case "${1:-help}" in
         check_docker
         check_image
         create_network
+        setup_log_directories
         start_backend
         ;;
     "start-ui-front")
@@ -853,6 +901,7 @@ case "${1:-help}" in
         check_docker
         check_image
         create_network
+        setup_log_directories
         start_ui_frontend
         ;;
     "start-ppt-front")
@@ -864,6 +913,7 @@ case "${1:-help}" in
         check_docker
         check_image
         create_network
+        setup_log_directories
         start_ppt_frontend
         ;;
     "start-report-front")
@@ -875,6 +925,7 @@ case "${1:-help}" in
         check_docker
         check_image
         create_network
+        setup_log_directories
         start_report_frontend
         ;;
     "stop-backend")
@@ -920,6 +971,7 @@ case "${1:-help}" in
         check_docker
         check_image
         create_network
+        setup_log_directories
         start_ui_frontend
         ;;
     "stop-frontend")
@@ -940,6 +992,7 @@ case "${1:-help}" in
         check_docker
         check_image
         create_network
+        setup_log_directories
         start_ppt_frontend
         ;;
     "stop-ppt")
