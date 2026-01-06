@@ -10,7 +10,7 @@ interface AuthResponse {
 }
 
 export const verifyTicket = async (ticket: string): Promise<AuthResponse> => {
-    console.log("sso认证校验ticket", ticket);
+    console.log("sso认证校验ticket=", ticket);
     const normalizeCode = (code: any, length: number, fallback: string) => {
         if (code === null || code === undefined) return fallback;
         const str = String(code);
@@ -25,13 +25,15 @@ export const verifyTicket = async (ticket: string): Promise<AuthResponse> => {
         let clientSecret = '';
         let appKey = '';
         if (env === 'test') {
-            ssoUrl = import.meta.env.VITE_SSO_URL_TEST || '/agentV2/general-agent/login/sso/verify';
+            ssoUrl = import.meta.env.VITE_SSO_URL_TEST || '/bap/gw/rest/sso/common/ticket/auth/checkticket';
             clientSecret = import.meta.env.VITE_SSO_CLIENT_SECRET_TEST || 'secret_placeholder_test';
             appKey = import.meta.env.VITE_SSO_APP_KEY_TEST || 'app_key_placeholder_test';
+            console.log("sso认证测试环境ssoUrl=", ssoUrl, ",clientSecret=", clientSecret, ",appKey=", appKey);
         } else {
-            ssoUrl = import.meta.env.VITE_SSO_URL_PROD || '';
+            ssoUrl = import.meta.env.VITE_SSO_URL_PROD || '/bap/gw/rest/sso/common/ticket/auth/checkticket';
             clientSecret = import.meta.env.VITE_SSO_CLIENT_SECRET_PROD || 'secret_placeholder_prod';
             appKey = import.meta.env.VITE_SSO_APP_KEY_PROD || 'app_key_placeholder_prod';
+            console.log("sso认证生产环境ssoUrl=", ssoUrl, ",clientSecret=", clientSecret, ",appKey=", appKey);
         }
 
 

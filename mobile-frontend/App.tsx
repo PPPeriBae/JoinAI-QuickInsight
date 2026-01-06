@@ -118,6 +118,16 @@ const App: React.FC = () => {
         return;
       }
 
+      // BYPASS AUTH
+      // console.log('No ticket found, bypassing auth for dev/testing...');
+      // const mockUser = {
+      //   name: 'Guest',
+      //   staffCode: 'GUEST_001',
+      //   deputyNumber: ''
+      // };
+      // setUserInfo(mockUser);
+      // setIsAuthorized(true);
+      // staffCodeRef.current = mockUser.staffCode;
       setIsLoadingAuth(false);
       setAuthError('缺少灵犀助手跳转的ticket，请从灵犀助手进入或使用下方按钮模拟。');
       return;

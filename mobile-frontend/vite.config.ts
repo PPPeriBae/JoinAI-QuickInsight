@@ -9,9 +9,15 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 8090,
       host: '0.0.0.0',
+      allowedHosts: 'all',
       proxy: {
         '/agentV2': {
           target: env.BACKEND_API_URL || 'http://localhost:8079',
+          changeOrigin: true,
+          secure: false,
+        },
+        '/bap': {
+          target: 'http://10.255.82.77:8080',
           changeOrigin: true,
           secure: false,
         }

@@ -1,6 +1,12 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
+import VConsole from 'vconsole';
+
+// Initialize vConsole
+if (import.meta.env.DEV || import.meta.env.VITE_ENV === 'test') {
+  new VConsole();
+}
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {
