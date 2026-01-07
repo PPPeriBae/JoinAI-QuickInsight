@@ -43,7 +43,7 @@ export default {
                 'BGBLACK-0': '#000000', // 黑色
                 'BGGRAY-0': '#F7F7F7',//对话内容背景
                 'BGGRAY-1': '#F5F5F5',//深灰背景
-                'BGBULE-0': '#4A90E5', // 商务蓝
+                'BGBLUE-0': '#4A90E5', // 商务蓝
                 'BGBLUE-1': '#f4f9ff', // 你可以问我背景色
 
             },

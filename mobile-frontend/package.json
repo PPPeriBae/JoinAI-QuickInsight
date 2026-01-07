@@ -29,8 +29,10 @@
     "@testing-library/react": "^16.3.1",
     "@types/html2canvas": "^0.5.35",
     "@types/node": "^22.14.0",
+    "@vitejs/plugin-legacy": "^6.0.0",
     "@vitejs/plugin-react": "^5.0.0",
     "happy-dom": "^20.0.11",
+    "terser": "^5.44.1",
     "typescript": "~5.8.2",
     "vite": "^6.2.0",
     "vitest": "^4.0.16"
