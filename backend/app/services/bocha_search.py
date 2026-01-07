@@ -1,9 +1,10 @@
 """
 BoCha搜索统一封装
 
-支持公网/内网环境切换：
+支持公网/内网/聚智环境切换：
 - BOCHA_ENV=dev: 使用公网接口（Bearer Token）
 - BOCHA_ENV=prod: 使用内网接口（盘智，自定义 Header）
+- BOCHA_ENV=juzhi: 使用聚智接口（DeepResearch，WebSocket + HMAC-SHA256）
 """
 from __future__ import annotations
 
@@ -31,6 +32,11 @@ from .bocha_internal_search import (
     BochaInternalSearchClient,
     BochaInternalSearchConfig,
     BochaInternalSearchError,
+)
+from .bocha_juzhi_search import (
+    BochaJuzhiSearchClient,
+    BochaJuzhiSearchConfig,
+    BochaJuzhiSearchError,
 )
 
 logger = logging.getLogger(__name__)
@@ -205,9 +211,10 @@ class BochaSearchService:
     """
     统一处理BoCha AI/Web搜索
 
-    支持公网/内网环境切换：
+    支持公网/内网/聚智环境切换：
     - BOCHA_ENV=dev: 使用公网接口
     - BOCHA_ENV=prod: 使用内网接口（盘智）
+    - BOCHA_ENV=juzhi: 使用聚智接口（DeepResearch）
     """
 
     def __init__(
@@ -221,6 +228,11 @@ class BochaSearchService:
         internal_app_key: str = "",
         internal_app_id: str = "",
         internal_url: str = "",
+        # 聚智配置
+        juzhi_assistant_code: str = "",
+        juzhi_app_id: str = "",
+        juzhi_app_secret: str = "",
+        juzhi_url: str = "",
         # 环境
         env: str = "dev",
     ):
@@ -228,6 +240,7 @@ class BochaSearchService:
         self._ai_client = None
         self._web_client = None
         self._internal_client = None
+        self._juzhi_client = None
 
         if self._env == "prod":
             # 使用内网接口（盘智）
@@ -244,6 +257,27 @@ class BochaSearchService:
                         app_key=internal_app_key,
                         app_id=internal_app_id,
                         url=internal_url,
+                        timeout=timeout
+                    )
+                )
+
+        if self._env == "juzhi":
+            # 使用聚智接口（DeepResearch）
+            if not all([juzhi_assistant_code, juzhi_app_id, juzhi_app_secret, juzhi_url]):
+                logger.warning(
+                    "[BOCHA-SERVICE] 聚智配置不完整，回退到公网。"
+                    "请检查 BOCHA_JUZHI_ASSISTANT_CODE, BOCHA_JUZHI_APP_ID, "
+                    "BOCHA_JUZHI_APP_SECRET, BOCHA_JUZHI_URL"
+                )
+                self._env = "dev"
+            else:
+                logger.info(f"[BOCHA-SERVICE] 使用聚智接口: {juzhi_url}")
+                self._juzhi_client = BochaJuzhiSearchClient(
+                    BochaJuzhiSearchConfig(
+                        assistant_code=juzhi_assistant_code,
+                        app_id=juzhi_app_id,
+                        app_secret=juzhi_app_secret,
+                        base_url=juzhi_url,
                         timeout=timeout
                     )
                 )
@@ -266,6 +300,11 @@ class BochaSearchService:
         """是否使用内网接口"""
         return self._env == "prod"
 
+    @property
+    def is_juzhi(self) -> bool:
+        """是否使用聚智接口"""
+        return self._env == "juzhi"
+
     async def search(
         self,
         *,
@@ -282,7 +321,20 @@ class BochaSearchService:
         images: List[BochaImageItem] = []
 
         try:
-            if self.is_internal:
+            if self.is_juzhi:
+                # 聚智模式：使用聚智接口（返回格式与公网 AI Search 一致）
+                logger.info(f"[BOCHA-SERVICE] 聚智搜索: query={query}")
+                raw = await self._juzhi_client.search(
+                    query=query,
+                    limit=count,
+                    sites="",
+                )
+                web_pages, images = self._extract_ai_items(raw, top_k)
+
+                # 过滤失效图片
+                images = await _filter_valid_images(images)
+
+            elif self.is_internal:
                 # 内网模式：统一使用内网接口（返回格式与公网 AI Search 一致）
                 logger.info(f"[BOCHA-SERVICE] 内网搜索: query={query}")
                 raw = await self._internal_client.search(
@@ -320,7 +372,7 @@ class BochaSearchService:
                 # 过滤失效图片
                 images = await _filter_valid_images(images)
 
-        except (BochaAISearchError, BochaWebSearchError, BochaInternalSearchError) as exc:
+        except (BochaAISearchError, BochaWebSearchError, BochaInternalSearchError, BochaJuzhiSearchError) as exc:
             raise BochaSearchError(str(exc)) from exc
 
         return BochaSearchResult(
@@ -343,7 +395,16 @@ class BochaSearchService:
         conversation_id: Optional[str] = None,
     ) -> AsyncIterator[Dict[str, Any]]:
         try:
-            if self.is_internal:
+            if self.is_juzhi:
+                # 聚智模式：不支持流式搜索，直接返回完整结果
+                logger.warning("[BOCHA-SERVICE] 聚智模式不支持流式搜索，使用普通搜索")
+                result = await self._juzhi_client.search(
+                    query=query,
+                    limit=count,
+                    sites="",
+                )
+                yield result
+            elif self.is_internal:
                 # 内网模式：不支持流式搜索，直接返回完整结果
                 logger.warning("[BOCHA-SERVICE] 内网模式不支持流式搜索，使用普通搜索")
                 result = await self._internal_client.search(
@@ -368,7 +429,7 @@ class BochaSearchService:
                     count=count,
                 ):
                     yield chunk
-        except (BochaAISearchError, BochaWebSearchError, BochaInternalSearchError) as exc:
+        except (BochaAISearchError, BochaWebSearchError, BochaInternalSearchError, BochaJuzhiSearchError) as exc:
             raise BochaSearchError(str(exc)) from exc
 
     @staticmethod
@@ -597,9 +658,10 @@ def get_bocha_search_service() -> BochaSearchService:
     """
     获取 BoCha 搜索服务单例
 
-    根据 BOCHA_ENV 环境变量自动选择公网或内网接口：
+    根据 BOCHA_ENV 环境变量自动选择公网/内网/聚智接口：
     - dev: 使用公网接口
     - prod: 使用内网接口（盘智）
+    - juzhi: 使用聚智接口（DeepResearch）
     """
     global _cached_service
 
@@ -618,6 +680,11 @@ def get_bocha_search_service() -> BochaSearchService:
             internal_app_key=settings.bocha_panzhi_app_key,
             internal_app_id=settings.bocha_panzhi_app_id,
             internal_url=settings.bocha_panzhi_url,
+            # 聚智配置
+            juzhi_assistant_code=getattr(settings, 'bocha_juzhi_assistant_code', ''),
+            juzhi_app_id=getattr(settings, 'bocha_juzhi_app_id', ''),
+            juzhi_app_secret=getattr(settings, 'bocha_juzhi_app_secret', ''),
+            juzhi_url=getattr(settings, 'bocha_juzhi_url', ''),
             # 环境
             env=env,
         )

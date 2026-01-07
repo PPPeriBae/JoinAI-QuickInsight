@@ -1,3 +1,5 @@
+@import "tailwindcss";
+
 :root {
     /* --- Brand Colors (Teal) --- */
     /* Defined as RGB functionality for Tailwind opacity support */

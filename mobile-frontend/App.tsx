@@ -108,7 +108,7 @@ const App: React.FC = () => {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const ticket = params.get('ticket');
-
+    console.log('获取到了路径中ticket=', ticket);
     if (!ticket) {
       if (userInfo?.staffCode) {
         // Restore session from storage

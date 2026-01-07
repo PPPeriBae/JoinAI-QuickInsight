@@ -45,6 +45,12 @@ class Settings(BaseSettings):
     bocha_panzhi_app_id: str = ""
     bocha_panzhi_url: str = ""
 
+    # 聚智配置（DeepResearch）
+    bocha_juzhi_assistant_code: str = ""
+    bocha_juzhi_app_id: str = ""
+    bocha_juzhi_app_secret: str = ""
+    bocha_juzhi_url: str = "http://172.16.251.142:9060"
+
     # 模型配置
     # SiliconFlow API配置
     SiliconFlow_base_url: str = os.getenv("SILICONFLOW_BASE_URL", "https://api.siliconflow.cn/v1")
