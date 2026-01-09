@@ -47,9 +47,9 @@ PPT_FRONTEND_CONTAINER="joinai-ppt-frontend-offline"
 REPORT_FRONTEND_CONTAINER="joinai-report-frontend-offline"
 
 QUICKINSIGHT_IMAGE="joinai-quickinsight"
-QUICKINSIGHT_TAG="amd64-v0104"
+QUICKINSIGHT_TAG="amd64-v0109-static"
 QUICKINSIGHT_DEV_IMAGE="joinai-quickinsight"
-QUICKINSIGHT_DEV_TAG="amd64-v0104"
+QUICKINSIGHT_DEV_TAG="amd64-v0109"
 MOBILE_FRONTEND_CONTAINER="joinai-quickinsight-frontend"
 MOBILE_FRONTEND_PLATFORM="linux/amd64"
 
@@ -102,6 +102,9 @@ show_help() {
     echo "  prod-ppt-front     - 以生产模式启动PPT前端服务"
     echo "  prod-report-front  - 以生产模式启动Report前端服务"
     echo "  prod-mobile-front  - 以生产模式启动Mobile前端服务"
+    echo ""
+    echo "仿真测试:"
+    echo "  start-gateway      - 启动仿真网关 (模拟前置Nginx + APP入口)"
     echo ""
     echo "Log系统管理:"
     echo "  log-status       - 切换到状态模式（只记录基本信息，生产推荐）"
@@ -545,6 +548,39 @@ start_mobile_frontend() {
     fi
 }
 
+# 启动仿真网关
+start_single_gateway() {
+    log_info "🌐 启动仿真网关 (Machine B Nginx Simulator)..."
+    
+    local container_name="joinai-gateway-simulation-offline"
+    
+    # 检查nginx镜像
+    if ! docker image inspect nginx:alpine >/dev/null 2>&1; then
+        log_info "拉取 nginx:alpine 镜像..."
+        docker pull nginx:alpine
+    fi
+
+    docker stop $container_name 2>/dev/null || true
+    docker rm $container_name 2>/dev/null || true
+    
+    docker run -d \
+        --name $container_name \
+        --network ${NETWORK_NAME} \
+        -p 9000:80 \
+        -v $(pwd)/docker/simulation/nginx.conf:/etc/nginx/nginx.conf:ro \
+        -v $(pwd)/docker/simulation/html:/usr/share/nginx/html/mock-app:ro \
+        --restart unless-stopped \
+        nginx:alpine
+        
+    if [ $? -eq 0 ]; then
+        log_success "✅ 仿真网关已启动"
+        log_info "   📱 模拟APP入口: http://localhost:9000/mock-app"
+        log_info "   🔗 H5直连地址: http://localhost:9000/joinai/vibe-coding/quick-insight/"
+    else
+        log_error "仿真网关启动失败"
+    fi
+}
+
 # 检查是否应该启动PPT服务
 should_start_ppt() {
     # 检查命令行参数是否有 --no-ppt
@@ -780,6 +816,9 @@ start_single_service_with_mode() {
             ;;
         "mobile-front")
             start_mobile_frontend
+            ;;
+        "gateway")
+            start_single_gateway
             ;;
         *)
             log_error "未知的服务: $service"
@@ -1140,6 +1179,9 @@ case "${1:-help}" in
         ;;
     "logs-mobile-front")
         show_mobile_logs
+        ;;
+    "start-gateway")
+        start_single_gateway
         ;;
     "clean")
         clean_all

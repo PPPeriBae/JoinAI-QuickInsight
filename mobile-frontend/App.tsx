@@ -711,28 +711,24 @@ const App: React.FC = () => {
     return (
       <div className="h-screen w-full flex items-center justify-center bg-[#f8fafc] dark:bg-slate-950">
         <div className="flex flex-col items-center gap-4 max-w-sm text-center px-4 animate-fade-in">
-          <div className="w-16 h-16 bg-blue-100 dark:bg-blue-900/30 rounded-2xl flex items-center justify-center mb-2 shadow-sm">
-            <Sparkles className="w-8 h-8 text-blue-600 dark:text-blue-400" />
+          <div className="w-16 h-16 bg-red-100 dark:bg-red-900/30 rounded-2xl flex items-center justify-center mb-2 shadow-sm">
+            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-red-600 dark:text-red-400">
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="12" y1="8" x2="12" y2="12"></line>
+              <line x1="12" y1="16" x2="12.01" y2="16"></line>
+            </svg>
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">灵犀助手 · SSO</h1>
+            <h1 className="text-xl font-bold text-gray-900 dark:text-white mb-2">认证失败</h1>
             <p className="text-gray-500 dark:text-gray-400 text-sm">
-              点击下方按钮模拟灵犀助手携带 ticket 跳转至聚智快览 H5
+              {authError || '未提供有效的身份验证凭据 (Ticket)，请从灵犀助手重新进入。'}
             </p>
           </div>
-
           {authError && (
-            <p className="text-sm text-red-500 bg-red-50 dark:bg-red-900/30 dark:text-red-200 rounded-lg px-3 py-2 w-full">
+            <div className="mt-4 p-3 bg-gray-100 dark:bg-slate-800 rounded-lg text-xs text-left w-full overflow-x-auto break-all font-mono text-gray-600 dark:text-gray-400">
               {authError}
-            </p>
+            </div>
           )}
-
-          <button
-            onClick={handleSimulateLingxiJump}
-            className="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-3 px-6 rounded-xl transition-all shadow-lg hover:shadow-blue-500/25 flex items-center justify-center gap-2 active:scale-95"
-          >
-            <span>模拟灵犀助手携带ticket进入</span>
-          </button>
         </div>
       </div>
     );
@@ -744,9 +740,9 @@ const App: React.FC = () => {
     >
       {/* Header */}
       {/* <Header title={mode === 'research' ? "深度研究" : "聚智快览"} onBack={() => window.history.back()} isDarkMode={isDarkMode} onToggleTheme={toggleTheme} mode={mode} onToggleMode={handleToggleMode} /> */}
-      <Header title="聚智快览" onBack={() => window.history.back()} isDarkMode={isDarkMode} onToggleTheme={toggleTheme} onToggleMode={handleToggleMode} />
+      {/* <Header title="聚智快览" onBack={() => window.history.back()} isDarkMode={isDarkMode} onToggleTheme={toggleTheme} onToggleMode={handleToggleMode} /> */}
       {/* Content Wrapper */}
-      <div className="flex-1 flex flex-col pt-[44px] overflow-hidden relative w-full">
+      <div className="flex-1 flex flex-col overflow-hidden relative w-full">
         {/* Feature Intro Bar */}
         <FeatureIntro onClose={() => { }} />
 

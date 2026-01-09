@@ -128,6 +128,13 @@ export const sendChatRequest = async (
         if (error.name === 'AbortError') {
             return;
         }
+
+        // Ignore vConsole internal errors to prevent blocking the UI
+        if (error.stack && error.stack.includes('vconsole')) {
+            console.warn('Ignored vConsole internal error:', error);
+            return;
+        }
+
         console.error('Chat request failed:', error);
         onEvent({ event: 'error', data: { message: String(error) } });
     }

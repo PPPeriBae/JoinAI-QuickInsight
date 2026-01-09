@@ -99,7 +99,7 @@ if (document.readyState === 'loading') {
   attachGlobalErrorOverlay();
 }
 
-if (import.meta.env.DEV || import.meta.env.VITE_ENV === 'test' || import.meta.env.VITE_FORCE_VCONSOLE === 'true') {
+if (typeof window !== 'undefined') {
   if (document.readyState === 'loading') {
     window.addEventListener('DOMContentLoaded', initVConsole);
   } else {

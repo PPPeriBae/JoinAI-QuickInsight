@@ -13,12 +13,12 @@ export default defineConfig(({ mode }) => {
       allowedHosts: true,
       proxy: {
         '/agentV2': {
-          target: env.BACKEND_API_URL || 'http://localhost:8079',
+          target: env.BACKEND_API_URL || 'http://10.188.33.201:8079',
           changeOrigin: true,
           secure: false,
         },
         '/bap': {
-          target: 'http://10.255.82.77:8080',
+          target: env.SSO_API_URL || 'http://10.255.82.77:8080',
           changeOrigin: true,
           secure: false,
         }
@@ -26,6 +26,9 @@ export default defineConfig(({ mode }) => {
       watch: {
         usePolling: process.env.CHOKIDAR_USEPOLLING === 'true',
         interval: parseInt(process.env.CHOKIDAR_INTERVAL || '100'),
+      },
+      hmr: {
+        overlay: false, // 禁止全屏报错遮罩，防止这玩意自己崩了
       },
     },
     plugins: [
