@@ -331,14 +331,30 @@ const App: React.FC = () => {
     }]);
   };
 
-  // Normalize image URL so mobile clients (not on localhost) can fetch backend images
+  // Normalize image URL so mobile clients can fetch backend images via the same origin.
   const normalizeImageUrl = (rawUrl: string): string => {
+    const apiPrefix = import.meta.env.VITE_API_PREFIX || '/joinai/vibe-coding/quick-insight/agentV2';
+    const normalizedPrefix = apiPrefix.replace(/\/$/, '');
+    const rewriteAgentV2Path = (pathWithQuery: string) => {
+      if (!pathWithQuery.startsWith('/agentV2/')) return null;
+      return `${window.location.origin}${normalizedPrefix}${pathWithQuery.replace(/^\/agentV2/, '')}`;
+    };
+
+    if (rawUrl.startsWith('/agentV2/')) {
+      return rewriteAgentV2Path(rawUrl) || rawUrl;
+    }
+
     try {
       const parsed = new URL(rawUrl);
       if (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1') {
+        const rewritten = rewriteAgentV2Path(`${parsed.pathname}${parsed.search}${parsed.hash}`);
+        if (rewritten) return rewritten;
         parsed.hostname = window.location.hostname;
+        parsed.port = window.location.port;
+        parsed.protocol = window.location.protocol;
+        return parsed.toString();
       }
-      return parsed.toString();
+      return rawUrl;
     } catch {
       return rawUrl;
     }
@@ -616,13 +632,14 @@ const App: React.FC = () => {
               }
               break;
             case 'image_ready':
-              const { placeholder_id, url, alt, original_alt, hostpage_name } = event.data;
-              if (placeholder_id && url) {
+              const { placeholder_id, url, original_url, alt, original_alt, hostpage_name } = event.data;
+              const imageUrl = url || original_url;
+              if (placeholder_id && imageUrl) {
                 const key = String(placeholder_id);
                 newMeta.images = {
                   ...newMeta.images,
                   [key]: {
-                    url: normalizeImageUrl(url), // normalizeImageUrl(url)
+                    url: normalizeImageUrl(imageUrl),
                     alt,
                     originalAlt: original_alt,
                     hostpageName: hostpage_name

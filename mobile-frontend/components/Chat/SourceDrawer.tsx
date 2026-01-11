@@ -11,6 +11,14 @@ interface SourceDrawerProps {
 export const SourceDrawer: React.FC<SourceDrawerProps> = ({ isOpen, onClose, sources }) => {
     const [visible, setVisible] = useState(false);
 
+    const handleSourceClick = (event: React.MouseEvent<HTMLAnchorElement>, url: string) => {
+        event.preventDefault();
+        const confirmed = window.confirm('即将跳转到外部链接，是否继续？');
+        if (confirmed) {
+            window.open(url, '_blank', 'noopener,noreferrer');
+        }
+    };
+
     useEffect(() => {
         if (isOpen) {
             setVisible(true);
@@ -68,6 +76,7 @@ export const SourceDrawer: React.FC<SourceDrawerProps> = ({ isOpen, onClose, sou
                                 href={source.url}
                                 target="_blank"
                                 rel="noopener noreferrer"
+                                onClick={(event) => handleSourceClick(event, source.url)}
                                 className="flex gap-3 p-3 rounded-xl border border-gray-100 dark:border-slate-800 hover:bg-gray-50 dark:hover:bg-slate-800/50 transition-colors group"
                             >
                                 {/* Index */}

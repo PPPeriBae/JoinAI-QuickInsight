@@ -98,6 +98,13 @@ ${content}
     if (!element) return;
 
     try {
+      const activeElement = document.activeElement as HTMLElement | null;
+      if (activeElement && typeof activeElement.blur === 'function') {
+        activeElement.blur();
+      }
+      const selection = window.getSelection();
+      if (selection) selection.removeAllRanges();
+
       // Helper: Wait for images to load
       const waitForImages = (el: HTMLElement): Promise<void> => {
         const images = Array.from(el.querySelectorAll('img'));
@@ -113,6 +120,10 @@ ${content}
         return Promise.all(promises).then(() => { });
       };
 
+      const apiPrefix = import.meta.env.VITE_API_PREFIX || '/joinai/vibe-coding/quick-insight/agentV2';
+      const normalizedPrefix = apiPrefix.replace(/\/$/, '');
+      const proxyBase = `${normalizedPrefix}/general-agent/vibe-coding/backend/api/report/proxy-image?url=`;
+
       // Unwrap images from overflow-hidden containers to prevent clipping during capture
       // (Specifically targets MarkdownRenderer style wrappers)
       const containerInfo: Array<{
@@ -121,6 +132,8 @@ ${content}
         nextSibling: Node | null;
         img: HTMLImageElement;
       }> = [];
+
+      const imageSrcRestore: Array<{ img: HTMLImageElement; src: string }> = [];
 
       element.querySelectorAll('div.overflow-hidden, .image-wrapper').forEach((container) => {
         const img = container.querySelector('img');
@@ -138,67 +151,90 @@ ${content}
         }
       });
 
-      // Wait for images to be ready
-      await waitForImages(element);
-
-      // Capture
-      const canvas = await html2canvas(element, {
-        scale: 2, // Retina support
-        useCORS: true,
-        allowTaint: true,
-        backgroundColor: getComputedStyle(document.body).getPropertyValue('--bg-primary') || '#ffffff',
-        logging: false,
+      // Proxy cross-origin images to avoid CORS/taint issues during capture
+      element.querySelectorAll('img').forEach((img) => {
+        const src = img.getAttribute('src') || '';
+        if (!src || src.startsWith('data:')) return;
+        if (src.includes('/api/report/proxy-image?url=')) return;
+        try {
+          const resolved = new URL(src, window.location.href);
+          if (resolved.origin !== window.location.origin) {
+            imageSrcRestore.push({ img, src });
+            img.crossOrigin = 'anonymous';
+            img.src = `${proxyBase}${encodeURIComponent(resolved.toString())}`;
+          }
+        } catch {
+          // Ignore invalid URL
+        }
       });
 
-      // Restore wrappers
-      containerInfo.forEach((info) => {
-        if (info.nextSibling) {
-          info.parent.insertBefore(info.container, info.nextSibling);
+      try {
+        // Wait for images to be ready
+        await waitForImages(element);
+
+        // Capture
+        const canvas = await html2canvas(element, {
+          scale: 2, // Retina support
+          useCORS: true,
+          allowTaint: false,
+          backgroundColor: getComputedStyle(document.body).getPropertyValue('--bg-primary') || '#ffffff',
+          logging: false,
+        });
+
+        const dataUrl = canvas.toDataURL("image/png");
+
+        // Hybrid App Bridge Support
+        if ((window as any).moaBridge) {
+          const checkAlbumPermission = (): Promise<boolean> => {
+            return new Promise((resolve) => {
+              const cbName = `onGotAlbumAuthority_${Date.now()}`;
+              (window as any)[cbName] = (state: any) => {
+                delete (window as any)[cbName];
+                resolve(String(state) === 'true' || state === true);
+              };
+              try {
+                (window as any).moaBridge.getAlbumAuthorityState({ callback: cbName });
+              } catch (e) {
+                console.error("Bridge Permission Check Failed", e);
+                resolve(false);
+              }
+            });
+          };
+
+          const hasPermission = await checkAlbumPermission();
+          if (hasPermission) {
+            const base64Content = dataUrl.split(',')[1];
+            (window as any).moaBridge.download({
+              fileName: `juzhi-capture-${Date.now()}.png`,
+              base64: base64Content
+            });
+            alert('图片已保存到相册');
+          } else {
+            alert('请开启相册权限以保存图片');
+          }
         } else {
-          info.parent.appendChild(info.container);
+          // Browser Download
+          const link = document.createElement('a');
+          link.download = `juzhi-capture-${Date.now()}.png`;
+          link.href = dataUrl;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
         }
-        info.container.appendChild(info.img);
-      });
-
-      const dataUrl = canvas.toDataURL("image/png");
-
-      // Hybrid App Bridge Support
-      if ((window as any).moaBridge) {
-        const checkAlbumPermission = (): Promise<boolean> => {
-          return new Promise((resolve) => {
-            const cbName = `onGotAlbumAuthority_${Date.now()}`;
-            (window as any)[cbName] = (state: any) => {
-              delete (window as any)[cbName];
-              resolve(String(state) === 'true' || state === true);
-            };
-            try {
-              (window as any).moaBridge.getAlbumAuthorityState({ callback: cbName });
-            } catch (e) {
-              console.error("Bridge Permission Check Failed", e);
-              resolve(false);
-            }
-          });
-        };
-
-        const hasPermission = await checkAlbumPermission();
-        if (hasPermission) {
-          const base64Content = dataUrl.split(',')[1];
-          (window as any).moaBridge.download({
-            fileName: `juzhi-capture-${Date.now()}.png`,
-            base64: base64Content
-          });
-          alert('图片已保存到相册');
-        } else {
-          alert('请开启相册权限以保存图片');
-        }
-      } else {
-        // Browser Download
-        const link = document.createElement('a');
-        link.download = `juzhi-capture-${Date.now()}.png`;
-        link.href = dataUrl;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
+      } finally {
+        // Restore wrappers
+        containerInfo.forEach((info) => {
+          if (info.nextSibling) {
+            info.parent.insertBefore(info.container, info.nextSibling);
+          } else {
+            info.parent.appendChild(info.container);
+          }
+          info.container.appendChild(info.img);
+        });
+        // Restore image sources
+        imageSrcRestore.forEach(({ img, src }) => {
+          img.src = src;
+        });
       }
     } catch (err) {
       console.error("Failed to save image", err);
