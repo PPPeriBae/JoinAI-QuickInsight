@@ -16,7 +16,7 @@ def parse_args():
     # ===== prod 连接参数 =====
     parser.add_argument("--app-key", required=False,default="3a35abbfd5d9e14df4ebec7159585834", help="app_key")
     parser.add_argument("--app-id", required=False,default="bocsever", help="app_id")
-    parser.add_argument("--url", required=False,default="http://172.21.153.58:9050/boc-sever/v1", help="url")
+    parser.add_argument("--url", required=False,default="http://172.21.153.58:9050/boc-sever/v1", help="url") # http://10.255.131.60:9062
     parser.add_argument("--timeout", type=int, default=60, help="请求超时（秒）")
 
     # ===== 搜索参数 =====

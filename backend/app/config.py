@@ -29,6 +29,9 @@ class Settings(BaseSettings):
 
     # 离线模式配置
     offline_mode: bool = False  # 禁用离线模式，使用真实AI API
+
+    # 图片验证配置
+    skip_image_validation: bool = False  # 是否跳过图片URL验证（内网环境设为True）
     
     # BoCha搜索配置
     # 环境切换：dev=公网, prod=内网（盘智）

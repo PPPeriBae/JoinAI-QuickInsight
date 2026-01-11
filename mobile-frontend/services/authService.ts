@@ -1,3 +1,4 @@
+
 interface AuthResponse {
     success: boolean;
     user?: {
@@ -15,7 +16,7 @@ export const verifyTicket = async (ticket: string): Promise<AuthResponse> => {
         success: true,
         user: {
             name: "test",
-            staffCode: "test",
+            staffCode: ticket,
             deputyNumber: "test"
         }
     };

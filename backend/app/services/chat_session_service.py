@@ -33,7 +33,7 @@ class ChatSessionService:
             # 为 messages.message_id 创建索引
             await self.collection.create_index("messages.message_id")
             # 为 updated_at 创建索引（用于排序）
-            await self.collection.create_index("updated_at", expireAfterSeconds=None)
+            await self.collection.create_index("updated_at")
             logger.info("聊天会话索引创建成功")
         except PyMongoError as e:
             logger.error(f"创建聊天会话索引失败: {e}")

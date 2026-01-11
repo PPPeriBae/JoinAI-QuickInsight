@@ -1172,6 +1172,11 @@ async def _check_image_url_valid(url: str, timeout: float = 2.0) -> tuple[bool, 
     Returns:
         (是否有效, 图片大小字节数)，大小为0表示未知
     """
+    # 如果配置为跳过验证（内网环境），直接返回有效
+    if settings.skip_image_validation:
+        logger.info(f"[IMAGE-FILTER] 跳过验证（内网模式）: {url[:80]}...")
+        return True, 0
+
     if not url:
         logger.warning(f"[IMAGE-FILTER] URL为空")
         return False, 0
@@ -1517,10 +1522,22 @@ async def _search_with_multiple_words(
             )
             logger.debug(f"[IMAGE-SEARCH] 已启动异步防盗链检测任务: {selected_url[:60]}...")
 
-        # 1.8 包装成代理 URL（绕过防盗链，用于报告生成和保存长图）
+        # 1.8 根据配置决定返回代理URL还是原始URL
         from urllib.parse import quote
         import os
 
+        # 如果跳过验证（内网模式），直接返回原始URL
+        if settings.skip_image_validation:
+            logger.info(f"[IMAGE-SEARCH] 返回原始 URL（内网模式）: {selected_url[:80]}...")
+            return {
+                "title": display_title,
+                "url": selected_url,  # 直接返回原始 URL
+                "original_url": selected_url,
+                "hostpage_name": best_candidate.get("hostpage_name", ""),
+                "hostpage_summary": best_candidate.get("hostpage_summary", "")
+            }
+
+        # 正常模式：包装成代理 URL（绕过防盗链，用于报告生成和保存长图）
         # 从环境变量获取后端地址（与前端配置保持一致）
         # NEXT_PUBLIC_API_URL 格式：http://localhost:8079/agentV2/general-agent/vibe-coding/backend
         api_url = os.getenv("NEXT_PUBLIC_API_URL", "http://localhost:8079/agentV2/general-agent/vibe-coding/backend")
