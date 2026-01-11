@@ -74,7 +74,8 @@ export const sendChatRequest = async (
     }
 
     try {
-        const response = await fetch('/agentV2/general-agent/chat', {
+        const apiPrefix = import.meta.env.VITE_API_PREFIX || '/joinai/vibe-coding/quick-insight/agentV2';
+        const response = await fetch(`${apiPrefix}/general-agent/chat`, {
             method: 'POST',
             headers: {
                 'Authorization': `Bearer ${staffCode}`
@@ -145,7 +146,7 @@ export const getChatHistory = async (staffCode: string): Promise<Message[]> => {
         throw new Error('Missing staffCode for chat history');
     }
 
-    const response = await fetch(`/agentV2/general-agent/chat?staff_code=${encodeURIComponent(staffCode)}`, {
+    const response = await fetch(`agentV2/general-agent/chat?staff_code=${encodeURIComponent(staffCode)}`, {
         method: 'GET',
         headers: {
             'Authorization': `Bearer ${staffCode}`

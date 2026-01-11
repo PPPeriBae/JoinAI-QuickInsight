@@ -1,5 +1,6 @@
 import { ApiResponse, Project, StartRequest } from '../types';
 
+
 interface StartOptions {
     staffCode: string;
     messageId: string;
@@ -31,8 +32,8 @@ export const startProject = async (
     if (options.file) {
         formData.append('file', options.file);
     }
-
-    const response = await fetch('/agentV2/general-agent/chat', {
+    const apiPrefix = import.meta.env.VITE_API_PREFIX || '/joinai/vibe-coding/quick-insight/agentV2';
+    const response = await fetch(`${apiPrefix}/general-agent/chat`, {
         method: 'POST',
         headers: {
             'Authorization': `Bearer ${options.staffCode}`
@@ -68,7 +69,8 @@ export const fetchProjectData = async (projectId: string, staffCode: string): Pr
         throw new Error('Missing staffCode for deepinsight query');
     }
 
-    const response = await fetch(`/agentV2/general-agent/deepinsight/projects?project_id=${encodeURIComponent(projectId)}`, {
+    const apiPrefix = import.meta.env.VITE_API_PREFIX || '/joinai/vibe-coding/quick-insight/agentV2';
+    const response = await fetch(`${apiPrefix}/general-agent/deepinsight/projects?project_id=${encodeURIComponent(projectId)}`, {
         method: 'GET',
         headers: {
             'Authorization': `Bearer ${staffCode}`

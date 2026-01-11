@@ -1,4 +1,3 @@
-
 interface AuthResponse {
     success: boolean;
     user?: {
