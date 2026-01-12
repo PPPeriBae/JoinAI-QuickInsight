@@ -761,7 +761,7 @@ const App: React.FC = () => {
       {/* Content Wrapper */}
       <div className="flex-1 flex flex-col overflow-hidden relative w-full">
         {/* Feature Intro Bar */}
-        <FeatureIntro onClose={() => { }} />
+        {/* <FeatureIntro onClose={() => { }} /> */}
 
         {/* Main Chat Area */}
         <main
