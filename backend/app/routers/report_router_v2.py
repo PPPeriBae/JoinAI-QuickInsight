@@ -1528,7 +1528,7 @@ async def _search_with_multiple_words(
 
         # 如果跳过验证（内网模式），直接返回原始URL
         if settings.skip_image_validation:
-            logger.info(f"[IMAGE-SEARCH] 返回原始 URL（内网模式）: {selected_url[:80]}...")
+            logger.info(f"[IMAGE-SEARCH] 返回原始 URL（内网模式）: {selected_url}")
             return {
                 "title": display_title,
                 "url": selected_url,  # 直接返回原始 URL

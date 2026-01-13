@@ -47,7 +47,7 @@ PPT_FRONTEND_CONTAINER="joinai-ppt-frontend-offline"
 REPORT_FRONTEND_CONTAINER="joinai-report-frontend-offline"
 
 QUICKINSIGHT_IMAGE="joinai-quickinsight"
-QUICKINSIGHT_TAG="amd64-v0112-static"
+QUICKINSIGHT_TAG="amd64-v0113-static"
 QUICKINSIGHT_DEV_IMAGE="joinai-quickinsight"
 QUICKINSIGHT_DEV_TAG="amd64-v0109"
 MOBILE_FRONTEND_CONTAINER="joinai-quickinsight-frontend"
