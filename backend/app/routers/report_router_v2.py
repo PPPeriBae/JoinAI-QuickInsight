@@ -24,7 +24,7 @@ from fastapi import APIRouter, HTTPException, File, UploadFile, Form
 from fastapi.responses import StreamingResponse, Response
 import httpx
 
-from .juzhi_llm_api import create_openai_client
+# 动态导入 LLM API 客户端将在 settings 加载后进行
 from .report.file_utils import extract_text_and_images, get_file_title, validate_file_extension
 from .report.models import SSEEventType
 from .report.prompt.prompt_v3 import get_report_prompt as get_report_prompt_v3
@@ -47,6 +47,19 @@ from app.services.blacklist_manager import BlacklistManager
 from app.services.anti_hotlink_detector import AntiHotlinkDetector
 from app.utils.logger import log_llm_request, log_llm_response
 from app.config import settings
+
+# 根据环境变量动态导入 LLM API 客户端
+# dev: 开发环境, test: 测试环境, prod: 生产环境
+if settings.app_env == "dev":
+    from .juzhi_llm_api import create_openai_client
+elif settings.app_env == "test":
+    from .juzhi_llm_api_ceshi import create_openai_client
+elif settings.app_env == "prod":
+    from .juzhi_llm_api_shengchan import create_openai_client
+else:
+    # 默认使用测试环境
+    from .juzhi_llm_api_ceshi import create_openai_client
+    logger.warning(f"未知的 app_env 值: {settings.app_env}，使用默认的测试环境 API")
 
 router = APIRouter()
 logger = logging.getLogger(__name__)

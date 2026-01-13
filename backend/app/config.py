@@ -32,6 +32,11 @@ class Settings(BaseSettings):
 
     # 图片验证配置
     skip_image_validation: bool = False  # 是否跳过图片URL验证（内网环境设为True）
+
+    # 应用环境配置（用于选择 LLM API 客户端）
+    # dev: 开发环境, test: 测试环境, prod: 生产环境
+    app_env: str = "test"  # 默认使用测试环境
+
     # BoCha搜索配置
     # 环境切换：dev=公网, prod=内网（盘智）
     bocha_env: str = "prod"  # 默认使用内网

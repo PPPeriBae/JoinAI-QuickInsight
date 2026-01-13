@@ -3,7 +3,6 @@ import $ from 'jquery';
 window.jQuery = window.$ = $;
 import ReactDOM from 'react-dom/client';
 import App from './App';
-import VConsole from 'vconsole';
 import './index.css';
 
 const markJsLoaded = () => {
@@ -36,10 +35,20 @@ if (document.readyState === 'loading') {
   markJsLoaded();
 }
 
-const initVConsole = () => {
+const initVConsole = async () => {
   if (typeof window === 'undefined') return;
+  if (!import.meta.env.DEV) return;
   if ((window as any).__vconsole) return;
-  (window as any).__vconsole = new VConsole();
+  const mod = await import('vconsole');
+  const VConsoleCtor =
+    (window as any).VConsole ??
+    (mod as any).default?.VConsole ??
+    (mod as any).default?.default ??
+    (mod as any).default ??
+    (mod as any).VConsole ??
+    mod;
+  if (typeof VConsoleCtor !== 'function') return;
+  (window as any).__vconsole = new VConsoleCtor();
 };
 
 const attachGlobalErrorOverlay = () => {

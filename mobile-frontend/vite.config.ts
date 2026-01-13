@@ -29,6 +29,12 @@ export default defineConfig(({ mode }) => {
           target: env.SSO_API_URL_TEST || 'http://10.255.82.77:8080',
           changeOrigin: true,
           secure: false,
+        },
+        // 代理中国移动资源文件（moaBridge.min.js 依赖）
+        '/resource': {
+          target: 'https://tj.moazq.chinamobile.com',
+          changeOrigin: true,
+          secure: false,
         }
       },
       watch: {

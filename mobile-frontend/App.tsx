@@ -14,7 +14,7 @@ import { FeatureIntro } from './components/Chat/FeatureIntro';
 import { SuggestionCard } from './components/Chat/SuggestionCard';
 import { SquarePen, Sun, Moon, ChevronDown, Sparkles } from './components/UI/Icons';
 import { Header } from './components/Layout/Header';
-import { verifyTicket } from './services/authService';
+import { verifyTicket } from './services/authService/index';
 import { ResearchView } from './components/DeepResearch/ResearchView';
 import { getFriendlyErrorMessage } from './utils/errorUtils';
 
