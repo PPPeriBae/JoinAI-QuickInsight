@@ -1185,9 +1185,15 @@ async def _check_image_url_valid(url: str, timeout: float = 2.0) -> tuple[bool, 
     Returns:
         (是否有效, 图片大小字节数)，大小为0表示未知
     """
-    # 如果配置为跳过验证（内网环境），直接返回有效
+    # 如果配置为跳过验证（内网环境），仍然进行黑名单检查，但跳过HTTP验证
     if settings.skip_image_validation:
-        logger.info(f"[IMAGE-FILTER] 跳过验证（内网模式）: {url[:80]}...")
+        # 内网模式：仍然进行黑名单检查（不需要网络请求）
+        if _is_url_blacklisted(url):
+            logger.warning(f"[IMAGE-FILTER] URL在黑名单中（内网模式）: {url[:80]}...")
+            return False, 0
+
+        # 跳过HTTP验证，直接返回有效
+        logger.info(f"[IMAGE-FILTER] 跳过HTTP验证（内网模式）: {url[:80]}...")
         return True, 0
 
     if not url:
