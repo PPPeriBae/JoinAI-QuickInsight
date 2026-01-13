@@ -1,0 +1,72 @@
+curl -X POST "bap/gw/rest/sso/common/ticket/auth/checkticket \
+?method=M_ABILITY_UNIUSER_200000021 \
+&format=json \
+&appId=21940 \
+&version=V1.0 \
+&accessToken=ACCESS_TOKEN_VALUE \
+&sign=placeholder_sign \
+&timestamp=20260112143055 \
+&busiSerial=e4a1c9f0d2b44e8b9f1a6a0c3d2e9f01" \
+-H "Content-Type: application/json;charset=UTF-8" \
+-d '{
+  "ticket": "ST-1234567890-abcdefg",
+  "clientId": "uni_3410_JoinAI-QuickInsight",
+  "clientSecret": "secret_placeholder_test"
+}'
+
+
+
+location /joinai/vibe-coding/quick-insight/agentV2/ {
+  # 转 发 给 后 端 容 器 ， 保 持 路 径 不 变
+  proxy_pass http://10.188.33.201:8079/agentV2/;
+  
+  proxy_set_header Host $host;
+  proxy_set_header X-Real-IP $remote_addr;
+  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+  
+  # SSE 流 式 响 应 ⽀ 持
+  proxy_buffering off;
+  proxy_cache off;
+  chunked_transfer_encoding on;
+  proxy_read_timeout 3600s;
+}
+
+location = /joinai/vibe-coding/quick-insight{
+ return 301 /joinai/vibe-coding/quick-insight/?$args;
+}
+
+location ^~ /joinai/vibe-coding/quick-insight/ {
+  proxy_pass http://10.188.33.201:8090;
+  proxy_http_version 1.1;
+  proxy_set_header Host $host;
+  proxy_set_header X-Real-IP $remote_addr;
+  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+  proxy_set_header X-Forwarded-Proto $scheme;
+  proxy_buffer_size 64k;
+  proxy_buffers 32 64k;
+  proxy_busy_buffers_size 128k;
+  proxy_temp_file_write_size 64k;
+  # Vite HMR 需 要 WebSocket ⽀ 持
+  #proxy_set_header Upgrade $http_upgrade;
+  #proxy_set_header Connection "upgrade";
+}
+
+location ^~ /joinai/vibe-coding/quick-insight/ {
+  proxy_pass http://10.188.33.201:8090;
+  proxy_http_version 1.1;
+  proxy_set_header Host $host;
+  proxy_set_header X-Real-IP $remote_addr;
+  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+  proxy_set_header X-Forwarded-Proto $scheme;
+
+  # 增加缓冲区大小，防止大文件写入临时文件
+  proxy_buffer_size 128k;           # 从 64k 增加到 128k
+  proxy_buffers 64 128k;            # 从 32*64k 增加到 64*128k
+  proxy_busy_buffers_size 256k;     # 从 128k 增加到 256k
+  proxy_temp_file_write_size 128k;  # 从 64k 增加到 128k
+
+  # 添加 gzip 压缩支持（如果上游没有压缩）
+  gzip on;
+  gzip_types text/plain text/css application/json application/javascript text/xml application/xml application/xml+rss text/javascript;
+  gzip_min_length 1000;
+}

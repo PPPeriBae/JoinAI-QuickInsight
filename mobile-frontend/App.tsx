@@ -76,6 +76,7 @@ const App: React.FC = () => {
   const staffCodeRef = useRef<string>(userInfo?.staffCode || '');
   const historyEndRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const stopGenerationRef = useRef(false);
 
   // Scroll to end of history when loaded
   useEffect(() => {
@@ -286,6 +287,7 @@ const App: React.FC = () => {
   const handleStopGeneration = () => {
     if (isLoading) {
       setIsLoading(false);
+      stopGenerationRef.current = true;
       if (abortControllerRef.current) {
         abortControllerRef.current.abort();
         abortControllerRef.current = null;
@@ -297,7 +299,7 @@ const App: React.FC = () => {
           const updated = [...prev];
           updated[lastIndex] = {
             ...updated[lastIndex],
-            content: updated[lastIndex].content || '灵犀已停止思考...',
+            content: updated[lastIndex].content || '灵犀已停止思考',
             isStreaming: false,
             meta: {
               ...updated[lastIndex].meta,
@@ -370,6 +372,8 @@ const App: React.FC = () => {
       }]);
       return;
     }
+
+    stopGenerationRef.current = false;
 
     let finalAttachment: Message['attachment'] = attachment;
     if (file) {
@@ -463,11 +467,19 @@ const App: React.FC = () => {
         const pollIntervals = [2000, 5000, 10000];
         let pollIndex = 0;
         while (!isComplete && mainRef.current) { // Basic mounted check
+          if (stopGenerationRef.current) {
+            break;
+          }
           try {
             const data = await fetchProjectData(project.id, staffCodeRef.current);
 
+            if (stopGenerationRef.current) {
+              break;
+            }
+
             setMessages(prev => prev.map(msg => {
               if (msg.id !== modelMsgId) return msg;
+              if (stopGenerationRef.current) return msg;
               return {
                 ...msg,
                 isStreaming: data.project.status === 'running',
@@ -718,7 +730,7 @@ const App: React.FC = () => {
       <div className="h-screen w-full flex items-center justify-center bg-[#f8fafc] dark:bg-slate-950 text-gray-500">
         <div className="flex flex-col items-center gap-2">
           <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin"></div>
-          <span>正在验证权限...</span>
+          {/* <span>正在验证权限...</span> */}
         </div>
       </div>
     );

@@ -22,7 +22,7 @@ from app.services.chat_session_service import get_chat_session_service
 from app.routers.chat.models import ChatHistoryResponse, ChatErrorResponse, ChatMessage
 from app.routers.report.file_utils import validate_file_extension
 from app.routers.report.models import SSEEventType
-
+from app.routers.deepinsight_helper import query_deepinsight_project
 # 导入现有的报告生成函数（复用逻辑）
 from app.routers.report_router_v2 import (
     _format_sse,
@@ -868,6 +868,7 @@ async def check_status(
     Returns:
         JSONResponse: 项目状态信息
     """
+    
     # 1. 提取用户staffCode
     staff_code = _extract_staff_code_from_header(authorization)
     if not staff_code:

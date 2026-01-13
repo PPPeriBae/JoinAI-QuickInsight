@@ -66,11 +66,12 @@ async def create_deepinsight_project(
         )
     
     # 调用DeepInsight API创建项目
-    create_url = f"{deepinsight_base_url}/api/projects/configured"
+    # create_url = f"{deepinsight_base_url}/api/projects/configured"
+    create_url = f"{deepinsight_base_url}/api/projects"
     create_payload = {
         "goal": goal,
         "max_steps": max_steps,
-        "config": config
+        #"config": config
     }
     
     logger.info(f"[DEEPINSIGHT-CREATE][SID:{session_id}] 调用API: {create_url}")
@@ -236,7 +237,7 @@ async def _update_mongodb_async(staff_code: str, project_id: str, query_result: 
         try:
             # 使用project_id查找对应的assistant消息
             collection = db["chat_sessions"]
-            update_result = collection.update_one(
+            update_result = await collection.update_one(
                 {
                     "staff_code": staff_code,
                     "messages.metadata.project_id": project_id,

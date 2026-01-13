@@ -94,7 +94,12 @@ FormData {
     "model": "qwen-max",
     "ticket": "ticket_value",
     "message_id": "client_generated_id",
-    "file": (Binary) // 可选
+    "file": (Binary), // 可选
+    "metadata": {
+        "goal": "用户输入的研究目标",
+        "max_steps": 30,
+        "config": { ... }
+    }
 }
 ```
 

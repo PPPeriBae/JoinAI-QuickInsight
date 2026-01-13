@@ -24,7 +24,7 @@ export default defineConfig(({ mode }) => {
           rewrite: (path) => path.replace(/^\/joinai\/vibe-coding\/quick-insight/, ''),
         },
         '/bap': {
-          target: env.SSO_API_URL || 'http://10.255.82.77:8080',
+          target: env.SSO_API_URL_TEST || 'http://10.255.82.77:8080',
           changeOrigin: true,
           secure: false,
         }

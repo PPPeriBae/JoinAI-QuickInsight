@@ -386,13 +386,13 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
                   )}
                 </div>
 
-                <button
+                {/* <button
                   onClick={() => setIsMenuOpen(!isMenuOpen)}
                   className={`p-2.5 rounded-full transition-all duration-300 flex-shrink-0 active:scale-95 ${isMenuOpen ? 'rotate-45 bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300' : 'text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800'}`}
                   title="More Actions"
                 >
                   <Plus size={20} />
-                </button>
+                </button> */}
               </>
             )}
 
@@ -406,13 +406,13 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
                   <Globe size={20} />
                 </button>
 
-                <button
+                {/* <button
                   onClick={() => setShowConfig(!showConfig)}
                   className={`p-2.5 rounded-full transition-all duration-300 flex-shrink-0 active:scale-95 ${showConfig ? 'text-primary bg-blue-50 dark:bg-blue-900/20' : 'text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800'}`}
                   title="Configuration"
                 >
                   <Settings size={20} />
-                </button>
+                </button> */}
               </div>
             )}
           </div>
