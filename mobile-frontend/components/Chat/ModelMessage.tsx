@@ -47,9 +47,10 @@ export const ModelMessage: React.FC<ModelMessageProps> = ({
     processed = processed.replace(/IMAGE_PLACEHOLDER_(\d+)/g, (match, pid) => {
       const imgInfo = images?.[pid];
       if (imgInfo?.url) {
-        // if ((failedUrlCounts[imgInfo.url] || 0) >= 3) {
-        //   return `${ERROR_PLACEHOLDER}#id=${pid}`;
-        // }
+        // Check if this URL has failed 3+ times, if so use error placeholder
+        if ((failedUrlCounts[imgInfo.url] || 0) >= 3) {
+          return `${ERROR_PLACEHOLDER}#id=${pid}`;
+        }
         return imgInfo.url;
       }
       return `${LOADING_PLACEHOLDER}#id=${pid}`;
@@ -133,6 +134,16 @@ export const ModelMessage: React.FC<ModelMessageProps> = ({
       if (!info?.url) return;
 
       const setupImage = (img: HTMLImageElement) => {
+        // Check if this URL has already failed 3+ times
+        if ((failedUrlCounts[info.url] || 0) >= 3) {
+          // Don't retry, hide the image instead
+          img.style.display = 'none';
+          if (img.nextElementSibling && img.nextElementSibling.classList.contains('img-caption')) {
+            (img.nextElementSibling as HTMLElement).style.display = 'none';
+          }
+          return;
+        }
+
         // Reset display in case it was hidden previously (e.g. retrial)
         img.style.display = '';
         if (img.nextElementSibling && img.nextElementSibling.classList.contains('img-caption')) {
