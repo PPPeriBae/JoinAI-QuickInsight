@@ -29,15 +29,14 @@ const markJsLoaded = () => {
   document.body.appendChild(marker);
 };
 
-if (document.readyState === 'loading') {
-  window.addEventListener('DOMContentLoaded', markJsLoaded);
-} else {
-  markJsLoaded();
-}
+// if (document.readyState === 'loading') {
+//   window.addEventListener('DOMContentLoaded', markJsLoaded);
+// } else {
+//   markJsLoaded();
+// }
 
 const initVConsole = async () => {
   if (typeof window === 'undefined') return;
-  if (!import.meta.env.DEV) return;
   if ((window as any).__vconsole) return;
   const mod = await import('vconsole');
   const VConsoleCtor =

@@ -37,8 +37,8 @@ export const ModelMessage: React.FC<ModelMessageProps> = ({
   const displayContent = useMemo(() => {
     // A simple gray placeholder with text "Image Generating..."
     const LOADING_PLACEHOLDER = "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22400%22%20height%3D%22300%22%20viewBox%3D%220%200%20400%20300%22%3E%3Crect%20width%3D%22100%25%22%20height%3D%22100%25%22%20fill%3D%22%23f1f5f9%22%2F%3E%3Ctext%20x%3D%2250%25%22%20y%3D%2250%25%22%20font-family%3D%22sans-serif%22%20font-size%3D%2214%22%20fill%3D%22%2394a3b8%22%20text-anchor%3D%22middle%22%20dy%3D%22.3em%22%3EGenerating%20Image...%3C%2Ftext%3E%3C%2Fsvg%3E";
-    // Reddish placeholder for Failed Image
-    const ERROR_PLACEHOLDER = "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22400%22%20height%3D%22300%22%20viewBox%3D%220%200%20400%20300%22%3E%3Crect%20width%3D%22100%25%22%20height%3D%22100%25%22%20fill%3D%22%23fee2e2%22%2F%3E%3Ctext%20x%3D%2250%25%22%20y%3D%2250%25%22%20font-family%3D%22sans-serif%22%20font-size%3D%2214%22%20fill%3D%22%23ef4444%22%20text-anchor%3D%22middle%22%20dy%3D%22.3em%22%3EImage%20Load%20Failed%3C%2Ftext%3E%3C%2Fsvg%3E";
+    // Transparent placeholder to hide failed images (avoid showing error red box)
+    const ERROR_PLACEHOLDER = "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%221%22%20height%3D%221%22%20viewBox%3D%220%200%201%201%22%3E%3C%2Fsvg%3E";
 
     let processed = content;
 
@@ -47,10 +47,11 @@ export const ModelMessage: React.FC<ModelMessageProps> = ({
     processed = processed.replace(/IMAGE_PLACEHOLDER_(\d+)/g, (match, pid) => {
       const imgInfo = images?.[pid];
       if (imgInfo?.url) {
-        // Check if this URL has failed 3+ times, if so use error placeholder
+        // Check if this URL has failed too many times
         if ((failedUrlCounts[imgInfo.url] || 0) >= 3) {
           return `${ERROR_PLACEHOLDER}#id=${pid}`;
         }
+        // Return original URL even if failed - setupImage will handle hiding
         return imgInfo.url;
       }
       return `${LOADING_PLACEHOLDER}#id=${pid}`;
@@ -111,7 +112,14 @@ export const ModelMessage: React.FC<ModelMessageProps> = ({
       img.style.display = 'none';
       img.classList.add('hidden'); // Ensure hidden class is added if available
 
-      // Hide the caption if it exists
+      // Hide the wrapper if it exists (covers image + caption)
+      // Check for both .image-wrapper and .image-container
+      const wrapper = img.closest('.image-wrapper, .image-container');
+      if (wrapper) {
+        (wrapper as HTMLElement).style.display = 'none';
+      }
+
+      // Fallback: Hide the caption if it exists and wrapper wasn't found/hidden (or just to be safe)
       const caption = img.nextElementSibling;
       if (caption && caption.classList.contains('img-caption')) {
         (caption as HTMLElement).style.display = 'none';
@@ -138,6 +146,15 @@ export const ModelMessage: React.FC<ModelMessageProps> = ({
         if ((failedUrlCounts[info.url] || 0) >= 3) {
           // Don't retry, hide the image instead
           img.style.display = 'none';
+          img.classList.add('hidden');
+
+          // Try to hide wrapper first (covers image + caption)
+          const wrapper = img.closest('.image-wrapper, .image-container');
+          if (wrapper) {
+            (wrapper as HTMLElement).style.display = 'none';
+          }
+
+          // Fallback: hide caption sibling
           if (img.nextElementSibling && img.nextElementSibling.classList.contains('img-caption')) {
             (img.nextElementSibling as HTMLElement).style.display = 'none';
           }
@@ -146,6 +163,13 @@ export const ModelMessage: React.FC<ModelMessageProps> = ({
 
         // Reset display in case it was hidden previously (e.g. retrial)
         img.style.display = '';
+        img.classList.remove('hidden');
+
+        const wrapper = img.closest('.image-wrapper, .image-container');
+        if (wrapper) {
+          (wrapper as HTMLElement).style.display = '';
+        }
+
         if (img.nextElementSibling && img.nextElementSibling.classList.contains('img-caption')) {
           (img.nextElementSibling as HTMLElement).style.display = '';
         }
@@ -192,9 +216,8 @@ export const ModelMessage: React.FC<ModelMessageProps> = ({
     Object.entries(images).forEach(([pid, info]) => replaceOne(pid, info));
 
     return () => {
-      container.removeEventListener('error', globalErrorHandler, true);
     };
-  }, [images, id, content]); // include content so late-arriving placeholders get replaced when HTML streams in
+  }, [images, id, content, failedUrlCounts]); // include content so late-arriving placeholders get replaced when HTML streams in
 
   // Citation Click Handling
   useEffect(() => {
