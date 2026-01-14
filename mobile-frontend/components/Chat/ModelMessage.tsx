@@ -32,9 +32,13 @@ export const ModelMessage: React.FC<ModelMessageProps> = ({
   mode
 }) => {
 
+  const [failedUrlCounts, setFailedUrlCounts] = useState<Record<string, number>>({});
+
   const displayContent = useMemo(() => {
     // A simple gray placeholder with text "Image Generating..."
     const LOADING_PLACEHOLDER = "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22400%22%20height%3D%22300%22%20viewBox%3D%220%200%20400%20300%22%3E%3Crect%20width%3D%22100%25%22%20height%3D%22100%25%22%20fill%3D%22%23f1f5f9%22%2F%3E%3Ctext%20x%3D%2250%25%22%20y%3D%2250%25%22%20font-family%3D%22sans-serif%22%20font-size%3D%2214%22%20fill%3D%22%2394a3b8%22%20text-anchor%3D%22middle%22%20dy%3D%22.3em%22%3EGenerating%20Image...%3C%2Ftext%3E%3C%2Fsvg%3E";
+    // Reddish placeholder for Failed Image
+    const ERROR_PLACEHOLDER = "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22400%22%20height%3D%22300%22%20viewBox%3D%220%200%20400%20300%22%3E%3Crect%20width%3D%22100%25%22%20height%3D%22100%25%22%20fill%3D%22%23fee2e2%22%2F%3E%3Ctext%20x%3D%2250%25%22%20y%3D%2250%25%22%20font-family%3D%22sans-serif%22%20font-size%3D%2214%22%20fill%3D%22%23ef4444%22%20text-anchor%3D%22middle%22%20dy%3D%22.3em%22%3EImage%20Load%20Failed%3C%2Ftext%3E%3C%2Fsvg%3E";
 
     let processed = content;
 
@@ -43,6 +47,9 @@ export const ModelMessage: React.FC<ModelMessageProps> = ({
     processed = processed.replace(/IMAGE_PLACEHOLDER_(\d+)/g, (match, pid) => {
       const imgInfo = images?.[pid];
       if (imgInfo?.url) {
+        // if ((failedUrlCounts[imgInfo.url] || 0) >= 3) {
+        //   return `${ERROR_PLACEHOLDER}#id=${pid}`;
+        // }
         return imgInfo.url;
       }
       return `${LOADING_PLACEHOLDER}#id=${pid}`;
@@ -80,7 +87,7 @@ export const ModelMessage: React.FC<ModelMessageProps> = ({
     // 4. Fallback: Replaced logic merged into Step 1.
 
     return processed;
-  }, [content, images]); // depend on images so we can swap to real URL on next render
+  }, [content, images, failedUrlCounts]); // depend on images so we can swap to real URL on next render
 
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [selectedSources, setSelectedSources] = useState<StepSource[]>([]);
@@ -88,25 +95,72 @@ export const ModelMessage: React.FC<ModelMessageProps> = ({
   // Imperative Image Update Effect to prevent flickering
   useEffect(() => {
     if (!images) return;
+    const handleImageError = (img: HTMLImageElement) => {
+      // Track error count
+      const src = img.getAttribute('src');
+      if (src && !src.startsWith('data:')) {
+        setFailedUrlCounts(prev => {
+          const count = prev[src] || 0;
+          if (count >= 3) return prev;
+          return { ...prev, [src]: count + 1 };
+        });
+      }
+
+      // Hide the image
+      img.style.display = 'none';
+      img.classList.add('hidden'); // Ensure hidden class is added if available
+
+      // Hide the caption if it exists
+      const caption = img.nextElementSibling;
+      if (caption && caption.classList.contains('img-caption')) {
+        (caption as HTMLElement).style.display = 'none';
+      }
+    };
+
     const container = document.getElementById(`message-content-${id}`);
     if (!container) return;
+
+    // Global Error Listener for this message container (Capture Phase)
+    // This catches errors for images rendered by Markdown or strictly via React
+    const globalErrorHandler = (e: Event) => {
+      if ((e.target as HTMLElement).tagName === 'IMG') {
+        handleImageError(e.target as HTMLImageElement);
+      }
+    };
+    container.addEventListener('error', globalErrorHandler, true);
 
     const replaceOne = (placeholderId: string, info: ImageMeta) => {
       if (!info?.url) return;
 
-      // 优先通过 data-placeholder-id（兼容 iframe 版本的占位符）
-      const byDataId = container.querySelector(`img[data-placeholder-id="${placeholderId}"]`) as HTMLImageElement | null;
-      if (byDataId) {
-        if (byDataId.src !== info.url) byDataId.src = info.url;
+      const setupImage = (img: HTMLImageElement) => {
+        // Reset display in case it was hidden previously (e.g. retrial)
+        img.style.display = '';
+        if (img.nextElementSibling && img.nextElementSibling.classList.contains('img-caption')) {
+          (img.nextElementSibling as HTMLElement).style.display = '';
+        }
+
+        // Attach specific error handler for this update
+        img.onerror = () => handleImageError(img);
+
+        if (img.src !== info.url) {
+          img.src = info.url;
+        }
+
         if (info.alt || info.originalAlt) {
-          byDataId.alt = info.alt || info.originalAlt || byDataId.alt;
-          const caption = byDataId.nextElementSibling;
+          img.alt = info.alt || info.originalAlt || img.alt;
+          const caption = img.nextElementSibling;
           if (caption && caption.classList.contains('img-caption')) {
             caption.textContent = info.alt || info.originalAlt || caption.textContent || '';
           }
         }
-        byDataId.classList.remove('img-loading', 'img-placeholder', 'animate-pulse');
-        byDataId.removeAttribute('data-placeholder-id');
+        img.classList.remove('img-loading', 'img-placeholder', 'animate-pulse');
+        img.removeAttribute('data-placeholder-id');
+      };
+
+      // 优先通过 data-placeholder-id（兼容 iframe 版本的占位符）
+      const byDataId = container.querySelector(`img[data-placeholder-id="${placeholderId}"]`) as HTMLImageElement | null;
+      if (byDataId) {
+        setupImage(byDataId);
         return;
       }
 
@@ -119,21 +173,16 @@ export const ModelMessage: React.FC<ModelMessageProps> = ({
         const placeholderMatch = rawSrc.match(/IMAGE_P[LA]*CE?H?O?L?DER_(\d+)/i);
         const matchedId = hashMatch?.[1] || placeholderMatch?.[1];
         if (matchedId && matchedId === placeholderId) {
-          if (img.src !== info.url) img.src = info.url;
-          if (info.alt || info.originalAlt) {
-            img.alt = info.alt || info.originalAlt || img.alt;
-            const caption = img.nextElementSibling;
-            if (caption && caption.classList.contains('img-caption')) {
-              caption.textContent = info.alt || info.originalAlt || caption.textContent || '';
-            }
-          }
-          img.classList.remove('img-loading', 'img-placeholder', 'animate-pulse');
-          img.removeAttribute('data-placeholder-id');
+          setupImage(img);
         }
       });
     };
 
     Object.entries(images).forEach(([pid, info]) => replaceOne(pid, info));
+
+    return () => {
+      container.removeEventListener('error', globalErrorHandler, true);
+    };
   }, [images, id, content]); // include content so late-arriving placeholders get replaced when HTML streams in
 
   // Citation Click Handling
