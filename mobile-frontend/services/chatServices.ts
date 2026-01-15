@@ -1,5 +1,6 @@
 import { Message, Role } from '../types';
 import { DEFAULT_MODEL } from './modelList';
+import { getRuntimeConfig } from '../src/utils/runtimeConfig';
 
 export interface DeepInsightConfig {
     goal: string;
@@ -74,7 +75,8 @@ export const sendChatRequest = async (
     }
 
     try {
-        const apiPrefix = import.meta.env.VITE_API_PREFIX || '/joinai/vibe-coding/quick-insight/agentV2';
+        const runtimeConfig = getRuntimeConfig();
+        const apiPrefix = runtimeConfig.VITE_API_PREFIX || '/joinai/vibe-coding/quick-insight/agentV2';
         const response = await fetch(`${apiPrefix}/general-agent/chat`, {
             method: 'POST',
             headers: {
@@ -146,7 +148,8 @@ export const getChatHistory = async (staffCode: string): Promise<Message[]> => {
         throw new Error('Missing staffCode for chat history');
     }
 
-    const apiPrefix = import.meta.env.VITE_API_PREFIX || '/joinai/vibe-coding/quick-insight/agentV2';
+    const runtimeConfig = getRuntimeConfig();
+    const apiPrefix = runtimeConfig.VITE_API_PREFIX || '/joinai/vibe-coding/quick-insight/agentV2';
     const response = await fetch(`${apiPrefix}/general-agent/chat?staff_code=${encodeURIComponent(staffCode)}`, {
         method: 'GET',
         headers: {

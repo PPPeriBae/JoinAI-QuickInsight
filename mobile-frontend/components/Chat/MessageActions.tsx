@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Copy, ThumbsUp, ThumbsDown, Check, X, Mail, RefreshCw, Download } from '../UI/Icons';
 import { Image as ImageIcon } from 'lucide-react';
 import html2canvas from 'html2canvas';
+import { getRuntimeConfig } from '../../src/utils/runtimeConfig';
 
 interface MessageActionsProps {
   content: string;
@@ -120,7 +121,8 @@ ${content}
         return Promise.all(promises).then(() => { });
       };
 
-      const apiPrefix = import.meta.env.VITE_API_PREFIX || '/joinai/vibe-coding/quick-insight/agentV2';
+      const runtimeConfig = getRuntimeConfig();
+      const apiPrefix = runtimeConfig.VITE_API_PREFIX || '/joinai/vibe-coding/quick-insight/agentV2';
       const normalizedPrefix = apiPrefix.replace(/\/$/, '');
       const proxyBase = `${normalizedPrefix}/general-agent/vibe-coding/backend/api/report/proxy-image?url=`;
 

@@ -4,6 +4,7 @@ window.jQuery = window.$ = $;
 import ReactDOM from 'react-dom/client';
 import App from './App';
 import './index.css';
+import { getRuntimeConfig } from './src/utils/runtimeConfig';
 
 const markJsLoaded = () => {
   if (typeof window === 'undefined') return;
@@ -107,10 +108,16 @@ if (document.readyState === 'loading') {
 }
 
 if (typeof window !== 'undefined') {
-  if (document.readyState === 'loading') {
-    window.addEventListener('DOMContentLoaded', initVConsole);
-  } else {
-    initVConsole();
+  // 只在 dev 或 test 环境下初始化 VConsole，prod 环境不显示
+  const runtimeConfig = getRuntimeConfig();
+  const env = runtimeConfig.VITE_ENV || 'test';
+
+  if (env !== 'prod') {
+    if (document.readyState === 'loading') {
+      window.addEventListener('DOMContentLoaded', initVConsole);
+    } else {
+      initVConsole();
+    }
   }
 }
 

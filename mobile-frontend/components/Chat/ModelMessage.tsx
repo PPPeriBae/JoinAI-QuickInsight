@@ -119,11 +119,20 @@ export const ModelMessage: React.FC<ModelMessageProps> = ({
         (wrapper as HTMLElement).style.display = 'none';
       }
 
-      // Fallback: Hide the caption if it exists and wrapper wasn't found/hidden (or just to be safe)
+      // Hide the caption if it exists (try multiple selectors)
       const caption = img.nextElementSibling;
-      if (caption && caption.classList.contains('img-caption')) {
+      if (caption && (caption.classList.contains('img-caption') || caption.tagName.toLowerCase() === 'figcaption')) {
         (caption as HTMLElement).style.display = 'none';
       }
+      
+      // Additional attempt to hide caption by looking for elements with common caption classes
+      const captionSelector = '.img-caption, figcaption, .image-caption, .caption';
+      const potentialCaptions = img.parentNode?.querySelectorAll(captionSelector) || [];
+      potentialCaptions.forEach((cap: Element) => {
+        if (cap !== img) {
+          (cap as HTMLElement).style.display = 'none';
+        }
+      });
     };
 
     const container = document.getElementById(`message-content-${id}`);
@@ -154,10 +163,20 @@ export const ModelMessage: React.FC<ModelMessageProps> = ({
             (wrapper as HTMLElement).style.display = 'none';
           }
 
-          // Fallback: hide caption sibling
-          if (img.nextElementSibling && img.nextElementSibling.classList.contains('img-caption')) {
-            (img.nextElementSibling as HTMLElement).style.display = 'none';
+          // Hide the caption if it exists (try multiple selectors)
+          const caption = img.nextElementSibling;
+          if (caption && (caption.classList.contains('img-caption') || caption.tagName.toLowerCase() === 'figcaption')) {
+            (caption as HTMLElement).style.display = 'none';
           }
+          
+          // Additional attempt to hide caption by looking for elements with common caption classes
+          const captionSelector = '.img-caption, figcaption, .image-caption, .caption';
+          const potentialCaptions = img.parentNode?.querySelectorAll(captionSelector) || [];
+          potentialCaptions.forEach((cap: Element) => {
+            if (cap !== img) {
+              (cap as HTMLElement).style.display = 'none';
+            }
+          });
           return;
         }
 
@@ -170,9 +189,20 @@ export const ModelMessage: React.FC<ModelMessageProps> = ({
           (wrapper as HTMLElement).style.display = '';
         }
 
-        if (img.nextElementSibling && img.nextElementSibling.classList.contains('img-caption')) {
-          (img.nextElementSibling as HTMLElement).style.display = '';
+        // Show the caption if it exists (try multiple selectors)
+        const caption = img.nextElementSibling;
+        if (caption && (caption.classList.contains('img-caption') || caption.tagName.toLowerCase() === 'figcaption')) {
+          (caption as HTMLElement).style.display = '';
         }
+        
+        // Additional attempt to show caption by looking for elements with common caption classes
+        const captionSelector = '.img-caption, figcaption, .image-caption, .caption';
+        const potentialCaptions = img.parentNode?.querySelectorAll(captionSelector) || [];
+        potentialCaptions.forEach((cap: Element) => {
+          if (cap !== img) {
+            (cap as HTMLElement).style.display = '';
+          }
+        });
 
         // Attach specific error handler for this update
         img.onerror = () => handleImageError(img);

@@ -1,4 +1,6 @@
 
+import { getEnvConfig } from '@/src/utils/runtimeConfig';
+
 interface AuthResponse {
     success: boolean;
     user?: {
@@ -18,28 +20,14 @@ export const verifyTicket = async (ticket: string): Promise<AuthResponse> => {
     };
 
     try {
-        const env = import.meta.env.VITE_ENV || 'test';
-        // Business Params (clientId)
-        const clientId = import.meta.env.VITE_SSO_CLIENT_ID || 'uni_3410_JoinAI-QuickInsight';
-        // System Params (appId) & OAuth (app_id)
-        const appId = import.meta.env.VITE_SSO_APP_ID || '21940';
-
-        let ssoUrl = '';
-        let tokenUrl = '';
-        let clientSecret = '';
-        let appKey = '';
-
-        if (env === 'test') {
-            ssoUrl = import.meta.env.VITE_SSO_URL_TEST || '/bap/gw/rest/sso/common/ticket/auth/checkticket';
-            tokenUrl = import.meta.env.VITE_TOKEN_URL_TEST || '/bap/gw/aopoauth/oauth/token';
-            clientSecret = import.meta.env.VITE_SSO_CLIENT_SECRET_TEST || 'secret_placeholder_test';
-            appKey = import.meta.env.VITE_SSO_APP_KEY_TEST || 'app_key_placeholder_test';
-        } else {
-            ssoUrl = import.meta.env.VITE_SSO_URL_PROD || '/bap/gw/rest/sso/common/ticket/auth/checkticket';
-            tokenUrl = import.meta.env.VITE_TOKEN_URL_PROD || '/bap/gw/aopoauth/oauth/token';
-            clientSecret = import.meta.env.VITE_SSO_CLIENT_SECRET_PROD || 'secret_placeholder_prod';
-            appKey = import.meta.env.VITE_SSO_APP_KEY_PROD || 'app_key_placeholder_prod';
-        }
+        const envConfig = getEnvConfig();
+        const env = envConfig.env;
+        const clientId = envConfig.ssoClientId;
+        const appId = envConfig.ssoAppId;
+        const ssoUrl = envConfig.ssoUrl;
+        const tokenUrl = envConfig.tokenUrl;
+        const clientSecret = envConfig.clientSecret;
+        const appKey = envConfig.appKey;
 
         // 1. Try to get AccessToken from Cookie
         // const getCookie = (name: string) => {
@@ -53,37 +41,32 @@ export const verifyTicket = async (ticket: string): Promise<AuthResponse> => {
         // let accessToken = getCookie('MOAAppToken') || '';
         // console.log('[Auth] AccessToken from Cookie:', accessToken ? '***' : 'empty');
 
-        let accessToken = '';
-        // 2. If no Cookie, Fetch Access Token from API
-        if (!accessToken) {
-            const fetchAccessToken = async (): Promise<string> => {
-                const params = new URLSearchParams({
-                    grant_type: 'client_credentials',
-                    app_id: appId,
-                    app_key: appKey
-                });
-                // Note: tokenUrl is relative, ensuring it goes through proxy (dev) or nginx (prod)
-                // Target: http://uampuat.hq.cmcc:8080/bap/gw/aopoauth/oauth/token
-                const fullTokenUrl = `${tokenUrl}?${params.toString()}`;
-                console.log('[Auth] Fetching Access Token from:', fullTokenUrl);
+        const fetchAccessToken = async (): Promise<string> => {
+            const params = new URLSearchParams({
+                grant_type: 'client_credentials',
+                app_id: appId,
+                app_key: appKey
+            });
+            const fullTokenUrl = `${tokenUrl}?${params.toString()}`;
+            console.log('[Auth] Fetching Access Token from:', fullTokenUrl);
 
-                const res = await fetch(fullTokenUrl, { method: 'POST' });
-                if (!res.ok) {
-                    console.error(`[Auth] OAuth failed: ${res.status}`);
-                    throw new Error(`Failed to fetch access token: ${res.status}`);
-                }
-                const data = await res.json();
-                if (data.access_token) return data.access_token;
-                if (data.accessToken) return data.accessToken;
-                return '';
-            };
-
-            try {
-                accessToken = await fetchAccessToken();
-                console.log('[Auth] Fetched AccessToken from API:', accessToken ? '***' : 'empty');
-            } catch (e) {
-                console.error('[Auth] Token fetch error:', e);
+            const res = await fetch(fullTokenUrl, { method: 'POST' });
+            if (!res.ok) {
+                console.error(`[Auth] OAuth failed: ${res.status}`);
+                throw new Error(`Failed to fetch access token: ${res.status}`);
             }
+            const data = await res.json();
+            if (data.access_token) return data.access_token;
+            if (data.accessToken) return data.accessToken;
+            return '';
+        };
+
+        let accessToken = '';
+        try {
+            accessToken = await fetchAccessToken();
+            console.log('[Auth] Fetched AccessToken from API:', accessToken ? '***' : 'empty');
+        } catch (e) {
+            console.error('[Auth] Token fetch error:', e);
         }
 
         // 2. Verify Ticket

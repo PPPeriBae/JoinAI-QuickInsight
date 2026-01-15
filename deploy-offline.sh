@@ -47,7 +47,7 @@ PPT_FRONTEND_CONTAINER="joinai-ppt-frontend-offline"
 REPORT_FRONTEND_CONTAINER="joinai-report-frontend-offline"
 
 QUICKINSIGHT_IMAGE="joinai-quickinsight"
-QUICKINSIGHT_TAG="amd64-v0113-static"
+QUICKINSIGHT_TAG="amd64-v0114-static-local"
 QUICKINSIGHT_DEV_IMAGE="joinai-quickinsight"
 QUICKINSIGHT_DEV_TAG="amd64-v0109"
 MOBILE_FRONTEND_CONTAINER="joinai-quickinsight-frontend"
@@ -522,11 +522,6 @@ start_mobile_frontend() {
             build_mobile_frontend_image
         fi
 
-        local env_mount_args=()
-        if [ -f .env ]; then
-            env_mount_args=(-v "$(pwd)/.env:/etc/joinai/.env:ro")
-        fi
-
         docker run -d \
             --name ${MOBILE_FRONTEND_CONTAINER} \
             --network ${NETWORK_NAME} \
@@ -534,7 +529,21 @@ start_mobile_frontend() {
             --env-file .env \
             -e SERVICE_MODE=mobile-frontend \
             -e NODE_ENV=production \
-            "${env_mount_args[@]}" \
+            -e VITE_ENV=${VITE_ENV:-test} \
+            -e VITE_SSO_CLIENT_ID=${VITE_SSO_CLIENT_ID:-} \
+            -e VITE_SSO_APP_ID=${VITE_SSO_APP_ID:-} \
+            -e VITE_SSO_URL_TEST=${VITE_SSO_URL_TEST:-} \
+            -e VITE_SSO_URL_PROD=${VITE_SSO_URL_PROD:-} \
+            -e VITE_TOKEN_URL_TEST=${VITE_TOKEN_URL_TEST:-} \
+            -e VITE_TOKEN_URL_PROD=${VITE_TOKEN_URL_PROD:-} \
+            -e VITE_SSO_CLIENT_SECRET_TEST=${VITE_SSO_CLIENT_SECRET_TEST:-} \
+            -e VITE_SSO_CLIENT_SECRET_PROD=${VITE_SSO_CLIENT_SECRET_PROD:-} \
+            -e VITE_SSO_APP_KEY_TEST=${VITE_SSO_APP_KEY_TEST:-} \
+            -e VITE_SSO_APP_KEY_PROD=${VITE_SSO_APP_KEY_PROD:-} \
+            -e VITE_API_PREFIX=${VITE_API_PREFIX:-} \
+            -e BACKEND_API_URL=${BACKEND_API_URL:-http://joinai-v5-backend-offline:8079} \
+            -e SSO_API_URL=${SSO_API_URL:-10.255.82.77:8080} \
+            -e MOA_BRIDGE=${MOA_BRIDGE:-https://tj.moazq.chinamobile.com} \
             --restart unless-stopped \
             ${QUICKINSIGHT_IMAGE}:${QUICKINSIGHT_TAG}
     fi
@@ -703,6 +712,9 @@ set_default_env() {
     export MOBILE_FRONTEND_PORT=${MOBILE_FRONTEND_PORT:-8090} # Update default to 8090 as requested
     export MONGODB_PORT=${MONGODB_PORT:-27017}
     export ENABLE_PPT_SERVICE=${ENABLE_PPT_SERVICE:-true}
+    export BACKEND_API_URL=${BACKEND_API_URL:-http://joinai-v5-backend-offline:8079}
+    export SSO_API_URL=${SSO_API_URL:-http://10.255.82.77:8080}
+    export MOA_BRIDGE=${MOA_BRIDGE:-https://tj.moazq.chinamobile.com}
 }
 
 # 启动服务（使用.env配置）

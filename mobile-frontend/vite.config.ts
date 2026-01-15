@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', '');
-  const isProduction = mode === 'production';
+  const isProduction = mode === 'prod';
 
   return {
     base: '/joinai/vibe-coding/quick-insight/',
@@ -26,13 +26,13 @@ export default defineConfig(({ mode }) => {
           rewrite: (path) => path.replace(/^\/joinai\/vibe-coding\/quick-insight/, ''),
         },
         '/bap': {
-          target: env.SSO_API_URL_TEST || 'http://10.255.82.77:8080',
+          target: env.SSO_API_URL || 'http://10.255.82.77:8080',
           changeOrigin: true,
           secure: false,
         },
         // 代理中国移动资源文件（moaBridge.min.js 依赖）
         '/resource': {
-          target: 'https://tj.moazq.chinamobile.com',
+          target: env.MOA_BRIDGE || 'https://tj.moazq.chinamobile.com',
           changeOrigin: true,
           secure: false,
         }
@@ -47,11 +47,6 @@ export default defineConfig(({ mode }) => {
       react(),
       // 移除 legacy 插件 - 现代浏览器不需要（iOS 12+, Android 5+）
     ],
-
-    define: {
-      'process.env.API_KEY': JSON.stringify(env.GEMINI_API_KEY),
-      'process.env.GEMINI_API_KEY': JSON.stringify(env.GEMINI_API_KEY)
-    },
 
     resolve: {
       alias: {

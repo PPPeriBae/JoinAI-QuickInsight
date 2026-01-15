@@ -1,5 +1,7 @@
 
 
+import { getRuntimeConfig } from '../src/utils/runtimeConfig';
+
 export interface ReportGenerationOptions {
     model?: string;
     useSearch?: boolean; // Kept for interface compatibility, maybe unused in new API or mapped to metadata
@@ -42,7 +44,8 @@ export const generateReport = async (
     if (file) formData.append('file', file);
 
     try { 
-        const apiPrefix = import.meta.env.VITE_API_PREFIX || '/joinai/vibe-coding/quick-insight/agentV2';
+        const runtimeConfig = getRuntimeConfig();
+        const apiPrefix = runtimeConfig.VITE_API_PREFIX || '/joinai/vibe-coding/quick-insight/agentV2';
         const response = await fetch(`${apiPrefix}/general-agent/chat`, {
             method: 'POST',
             headers: {

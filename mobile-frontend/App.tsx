@@ -17,6 +17,7 @@ import { Header } from './components/Layout/Header';
 import { verifyTicket } from './services/authService/index';
 import { ResearchView } from './components/DeepResearch/ResearchView';
 import { getFriendlyErrorMessage } from './utils/errorUtils';
+import { getRuntimeConfig } from './src/utils/runtimeConfig';
 
 
 const INITIAL_MESSAGE: Message = {
@@ -335,7 +336,8 @@ const App: React.FC = () => {
 
   // Normalize image URL so mobile clients can fetch backend images via the same origin.
   const normalizeImageUrl = (rawUrl: string): string => {
-    const apiPrefix = import.meta.env.VITE_API_PREFIX || '/joinai/vibe-coding/quick-insight/agentV2';
+    const runtimeConfig = getRuntimeConfig();
+    const apiPrefix = runtimeConfig.VITE_API_PREFIX || '/joinai/vibe-coding/quick-insight/agentV2';
     const normalizedPrefix = apiPrefix.replace(/\/$/, '');
     const rewriteAgentV2Path = (pathWithQuery: string) => {
       if (!pathWithQuery.startsWith('/agentV2/')) return null;
