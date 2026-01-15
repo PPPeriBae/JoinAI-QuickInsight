@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 from typing import Optional, Dict, Any
 from datetime import datetime
+from html import escape
 
 import httpx
 from fastapi import APIRouter, HTTPException, File, UploadFile, Form, Header, Query
@@ -47,6 +48,33 @@ logger = logging.getLogger(__name__)
 # DeepInsight服务配置
 DEEPINSIGHT_BASE_URL = os.getenv("DEEPINSIGHT_BASE_URL", "http://deepinsight-service:8000")
 DEEPINSIGHT_REQUEST_TIMEOUT = 30  # 请求超时30秒
+
+
+def _replace_image_placeholders_in_html(html_content: str, image_url_mapping: Dict[str, str]) -> str:
+    """
+    替换HTML中的图片占位符为实际URL
+
+    Args:
+        html_content: 包含占位符的HTML内容
+        image_url_mapping: placeholder_id到实际URL的映射 {placeholder_id: url}
+
+    Returns:
+        替换后的HTML内容
+    """
+    if not image_url_mapping:
+        return html_content
+
+    result = html_content
+    for placeholder_id, url in image_url_mapping.items():
+        # 对URL进行HTML转义，防止特殊字符破坏HTML
+        escaped_url = escape(url, quote=True)
+        # 匹配 src="placeholder_xxx" 的模式，替换为实际URL
+        pattern = f'src="placeholder_{placeholder_id}"'
+        replacement = f'src="{escaped_url}"'
+        result = result.replace(pattern, replacement)
+        logger.debug(f"替换占位符: placeholder_{placeholder_id} -> {escaped_url}")
+
+    return result
 
 
 def _extract_staff_code_from_header(authorization: Optional[str]) -> Optional[str]:
@@ -383,7 +411,8 @@ async def _handle_report_mode(
             detected_placeholder_ids = set()
             pending_search_tasks = []
             sent_image_ids = set()
-            
+            image_url_mapping = {}  # ✅ 新增：存储placeholder_id到URL的映射
+
             searcher = _get_image_searcher()
             used_urls: set = set()
             
@@ -475,6 +504,9 @@ async def _handle_report_mode(
                         try:
                             result = task.result()
                             if result and result['placeholder_id'] not in sent_image_ids:
+                                # ✅ 保存到映射字典
+                                image_url_mapping[result['placeholder_id']] = result['url']
+
                                 yield _format_sse(SSEEventType.IMAGE_READY, {
                                     **result,
                                     "message_id": assistant_message_id
@@ -513,6 +545,9 @@ async def _handle_report_mode(
                     try:
                         result = await task
                         if result and result['placeholder_id'] not in sent_image_ids:
+                            # ✅ 保存到映射字典
+                            image_url_mapping[result['placeholder_id']] = result['url']
+
                             yield _format_sse(SSEEventType.IMAGE_READY, {
                                 **result,
                                 "message_id": assistant_message_id
@@ -536,7 +571,17 @@ async def _handle_report_mode(
             })
             
             logger.info(f"[CHAT-REPORT][SID:{session_id}] 报告生成完成")
-            
+
+            # ✅ 替换HTML中的占位符为实际URL
+            final_html_content = _replace_image_placeholders_in_html(
+                full_html_content,
+                image_url_mapping
+            )
+            logger.info(
+                f"[CHAT-REPORT][SID:{session_id}] 图片替换完成: "
+                f"替换了 {len(image_url_mapping)} 个占位符"
+            )
+
             # 保存助手消息到会话历史
             db = get_database()
             if db is not None:
@@ -545,7 +590,7 @@ async def _handle_report_mode(
                     staff_code=staff_code,
                     message_id=assistant_message_id,
                     role="assistant",
-                    content=full_html_content,  # 保存完整的HTML内容
+                    content=final_html_content,  # ✅ 保存替换后的HTML内容
                     mode="report",
                     model=model,
                     metadata={
