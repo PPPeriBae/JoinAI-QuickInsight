@@ -121,28 +121,96 @@ class BridgeService {
             (window as any)[handlerName] = handler;
         }
     }
+    /**
+     * Check if running in MOA Bridge environment
+     */
     private isBridgeEnvironment(): boolean {
-        // Log environment for debugging
         const hasMoa = typeof (window as any).moaBridge !== 'undefined';
+        const hasVersionMethod = hasMoa && typeof (window as any).moaBridge.getVersionByUA === 'function';
+
+        // console.log(`[BridgeCheck] moaBridge exists: ${hasMoa}, has version method: ${hasVersionMethod}`);
+
+        return hasMoa && hasVersionMethod;
+    }
+
+    /**
+     * Check if native bridge (JsBridge/WebViewJavascriptBridge) exists
+     * Required for advanced features like speech recognition
+     */
+    private hasNativeBridge(): boolean {
         const hasJsBridge = typeof (window as any).JsBridge !== 'undefined';
         const hasWVJBridge = typeof (window as any).WebViewJavascriptBridge !== 'undefined';
         const hasAndroidBridge = typeof (window as any).AndroidBridge !== 'undefined';
 
-        // console.log(`[BridgeCheck] moa:${hasMoa}, JsBridge:${hasJsBridge}, WVJB:${hasWVJBridge}, AndroidBridge:${hasAndroidBridge}`);
+        return hasJsBridge || hasWVJBridge || hasAndroidBridge;
+    }
 
-        // moaBridge relies on the underlying native bridge. 
-        // We consider it a valid bridge environment if moaBridge exists AND at least one native bridge mechanism is present.
-        return hasMoa && (hasJsBridge || hasWVJBridge || hasAndroidBridge);
+    /**
+     * Check if MOA Bridge version meets minimum requirement
+     * @param major Minimum major version
+     * @param minor Minimum minor version
+     * @param patch Minimum patch version
+     */
+    private checkBridgeVersion(major: number, minor: number, patch: number): boolean {
+        if (!this.isBridgeEnvironment()) {
+            return false;
+        }
+
+        try {
+            const version = (window as any).moaBridge.getVersionByUA();
+            if (!version) {
+                console.warn('[Bridge] Version not returned');
+                return false;
+            }
+
+            const versionList = version.split('.').map((item: string) => parseInt(item));
+            if (versionList.length !== 3) {
+                console.warn('[Bridge] Invalid version format:', version);
+                return false;
+            }
+
+            // Version comparison logic
+            if (versionList[0] > major) return true;
+            if (versionList[0] === major && versionList[1] > minor) return true;
+            if (versionList[0] === major && versionList[1] === minor && versionList[2] >= patch) return true;
+
+            console.warn(`[Bridge] Version too low: ${version}. Required: ${major}.${minor}.${patch}+`);
+            return false;
+        } catch (e) {
+            console.error('[Bridge] Failed to check version:', e);
+            return false;
+        }
+    }
+
+    /**
+     * Determine if we should mock bridge functionality (for development)
+     */
+    private shouldMock(): boolean {
+        // In development environment, mock bridge functionality
+        // In production, return false if bridge is not available
+        const isDev = process.env.NODE_ENV === 'development' ||
+                      typeof process === 'undefined' ||
+                      !process.env.NODE_ENV;
+        return isDev && !this.isBridgeEnvironment();
     }
 
     /**
      * Check Album Permission using moaBridge
+     * Requires MOA Bridge version >= 3.2.20
      */
     checkAlbumPermission(): Promise<boolean> {
         return new Promise((resolve) => {
             if (!this.isBridgeEnvironment()) {
-                console.log('[Bridge] Native bridge not found, mocking Album permission: true');
-                resolve(true); // Mock true for dev
+                const mockValue = this.shouldMock();
+                console.log(`[Bridge] Native bridge not found, mocking Album permission: ${mockValue}`);
+                resolve(mockValue);
+                return;
+            }
+
+            // Check version requirement (3.2.20+)
+            if (!this.checkBridgeVersion(3, 2, 20)) {
+                console.warn('[Bridge] Album permission check requires version 3.2.20+');
+                resolve(false);
                 return;
             }
 
@@ -168,12 +236,21 @@ class BridgeService {
 
     /**
      * Check Camera Permission using moaBridge
+     * Requires MOA Bridge version >= 3.2.20
      */
     checkCameraPermission(): Promise<boolean> {
         return new Promise((resolve) => {
             if (!this.isBridgeEnvironment()) {
-                console.log('[Bridge] Native bridge not found, mocking Camera permission: true');
-                resolve(true); // Mock true for dev
+                const mockValue = this.shouldMock();
+                console.log(`[Bridge] Native bridge not found, mocking Camera permission: ${mockValue}`);
+                resolve(mockValue);
+                return;
+            }
+
+            // Check version requirement (3.2.20+)
+            if (!this.checkBridgeVersion(3, 2, 20)) {
+                console.warn('[Bridge] Camera permission check requires version 3.2.20+');
+                resolve(false);
                 return;
             }
 
@@ -198,24 +275,32 @@ class BridgeService {
 
     /**
      * Check Microphone Permission using moaBridge
+     * Requires MOA Bridge version >= 3.2.20 (iOS only in early versions)
      */
     checkMicrophonePermission(): Promise<boolean> {
         return new Promise((resolve) => {
             if (!this.isBridgeEnvironment()) {
-                console.log('[Bridge] Native bridge not found, mocking Microphone permission: true');
-                resolve(true); // Mock true for dev
+                const mockValue = this.shouldMock();
+                console.log(`[Bridge] Native bridge not found, mocking Microphone permission: ${mockValue}`);
+                resolve(mockValue);
+                return;
+            }
+
+            // Check version requirement (3.2.20+)
+            if (!this.checkBridgeVersion(3, 2, 20)) {
+                console.warn('[Bridge] Microphone permission check requires version 3.2.20+');
+                resolve(false);
                 return;
             }
 
             try {
-                // Way 2: Direct callback
+                // Direct callback (as per documentation method 2)
                 (window as any).moaBridge.getAudioAuthorizeState((state: any) => {
                     console.log('[Bridge] getAudioAuthorizeState callback:', state);
                     const isGranted = String(state) === 'true' || state === true;
                     resolve(isGranted);
                 });
             } catch (e) {
-                // Fallback for older versions or error
                 console.error('[Bridge] Failed to call getAudioAuthorizeState', e);
                 resolve(false);
             }
@@ -285,6 +370,7 @@ class BridgeService {
 
     /**
      * Initialize Speech Recognition Floating Window
+     * Requires MOA Bridge version >= 3.2.86 and native bridge (JsBridge)
      * @param callback Callback function to receive speech recognition results
      */
     initSpeechFloating(callback: (data: {
@@ -296,7 +382,19 @@ class BridgeService {
         }
     }) => void): void {
         if (!this.isBridgeEnvironment()) {
-            console.log('[Bridge] Native bridge not found, cannot init speech floating');
+            console.warn('[Bridge] MOA bridge not found, cannot init speech floating');
+            return;
+        }
+
+        // Check version requirement (3.2.86+)
+        if (!this.checkBridgeVersion(3, 2, 86)) {
+            console.warn('[Bridge] Speech recognition requires version 3.2.86+');
+            return;
+        }
+
+        // Check native bridge requirement
+        if (!this.hasNativeBridge()) {
+            console.warn('[Bridge] Native bridge (JsBridge/WebViewJavascriptBridge) not found. Speech recognition only works in MOA App, not in desktop browsers.');
             return;
         }
 
@@ -316,10 +414,23 @@ class BridgeService {
 
     /**
      * Show Speech Recognition Floating Window
+     * Requires MOA Bridge version >= 3.2.86 and native bridge
      */
     showSpeechFloatWithAnimation(): void {
         if (!this.isBridgeEnvironment()) {
-            console.log('[Bridge] Native bridge not found, cannot show speech floating');
+            console.warn('[Bridge] MOA bridge not found, cannot show speech floating');
+            return;
+        }
+
+        // Check version requirement (3.2.86+)
+        if (!this.checkBridgeVersion(3, 2, 86)) {
+            console.warn('[Bridge] Speech floating display requires version 3.2.86+');
+            return;
+        }
+
+        // Check native bridge requirement
+        if (!this.hasNativeBridge()) {
+            console.warn('[Bridge] Native bridge not found. This feature only works in MOA App.');
             return;
         }
 
@@ -333,10 +444,23 @@ class BridgeService {
 
     /**
      * Hide Speech Recognition Floating Window
+     * Requires MOA Bridge version >= 3.2.86 and native bridge
      */
     hideSpeechFloatWithAnimation(): void {
         if (!this.isBridgeEnvironment()) {
-            console.log('[Bridge] Native bridge not found, cannot hide speech floating');
+            console.warn('[Bridge] MOA bridge not found, cannot hide speech floating');
+            return;
+        }
+
+        // Check version requirement (3.2.86+)
+        if (!this.checkBridgeVersion(3, 2, 86)) {
+            console.warn('[Bridge] Speech floating hide requires version 3.2.86+');
+            return;
+        }
+
+        // Check native bridge requirement
+        if (!this.hasNativeBridge()) {
+            console.warn('[Bridge] Native bridge not found. This feature only works in MOA App.');
             return;
         }
 
@@ -350,10 +474,23 @@ class BridgeService {
 
     /**
      * Dismiss Speech Recognition Floating Window
+     * Requires MOA Bridge version >= 3.2.86 and native bridge
      */
     dismissSpeechFloating(): void {
         if (!this.isBridgeEnvironment()) {
-            console.log('[Bridge] Native bridge not found, cannot dismiss speech floating');
+            console.warn('[Bridge] MOA bridge not found, cannot dismiss speech floating');
+            return;
+        }
+
+        // Check version requirement (3.2.86+)
+        if (!this.checkBridgeVersion(3, 2, 86)) {
+            console.warn('[Bridge] Speech floating dismiss requires version 3.2.86+');
+            return;
+        }
+
+        // Check native bridge requirement
+        if (!this.hasNativeBridge()) {
+            console.warn('[Bridge] Native bridge not found. This feature only works in MOA App.');
             return;
         }
 
@@ -367,3 +504,8 @@ class BridgeService {
 }
 
 export const bridgeService = new BridgeService();
+
+// Expose to window for debugging (development only)
+if (typeof window !== 'undefined') {
+    (window as any).bridgeService = bridgeService;
+}
