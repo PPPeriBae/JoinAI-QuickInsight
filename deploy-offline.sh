@@ -39,15 +39,15 @@ log_ppt() {
 # 配置变量
 IMAGE_NAME="joinai-offline"
 # 默认使用 v5 版本，根据实际架构选择
-IMAGE_TAG="arm64-v5"
-# IMAGE_TAG="amd64-v5"
+# IMAGE_TAG="arm64-v5"
+IMAGE_TAG="amd64-v5"
 UI_FRONTEND_CONTAINER="joinai-ui-frontend-offline"
 BACKEND_CONTAINER="joinai-v5-backend-offline"
 PPT_FRONTEND_CONTAINER="joinai-ppt-frontend-offline"
 REPORT_FRONTEND_CONTAINER="joinai-report-frontend-offline"
 
 QUICKINSIGHT_IMAGE="joinai-quickinsight"
-QUICKINSIGHT_TAG="amd64-v0114-static-local"
+QUICKINSIGHT_TAG="amd64-v0118-static"
 QUICKINSIGHT_DEV_IMAGE="joinai-quickinsight"
 QUICKINSIGHT_DEV_TAG="amd64-v0109"
 MOBILE_FRONTEND_CONTAINER="joinai-quickinsight-frontend"
@@ -542,7 +542,7 @@ start_mobile_frontend() {
             -e VITE_SSO_APP_KEY_PROD=${VITE_SSO_APP_KEY_PROD:-} \
             -e VITE_API_PREFIX=${VITE_API_PREFIX:-} \
             -e BACKEND_API_URL=${BACKEND_API_URL:-http://joinai-v5-backend-offline:8079} \
-            -e SSO_API_URL=${SSO_API_URL:-10.255.82.77:8080} \
+            -e SSO_API_URL=${SSO_API_URL:-http://10.255.82.77:8080} \
             -e MOA_BRIDGE=${MOA_BRIDGE:-https://tj.moazq.chinamobile.com} \
             --restart unless-stopped \
             ${QUICKINSIGHT_IMAGE}:${QUICKINSIGHT_TAG}

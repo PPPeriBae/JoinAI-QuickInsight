@@ -65,6 +65,12 @@ export default defineConfig(({ mode }) => {
         },
       },
 
+      // ========== 修复 Script error：启用 crossorigin ==========
+      // Vite 会为动态导入的模块添加 crossorigin 属性
+      modulePreload: {
+        polyfill: true,
+      },
+
       // 代码分割配置
       rollupOptions: {
         output: {

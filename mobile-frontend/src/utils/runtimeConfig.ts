@@ -24,7 +24,7 @@ export const getRuntimeConfig = () => {
 export const getEnvConfig = () => {
   const runtimeConfig = getRuntimeConfig();
   const env = runtimeConfig.VITE_ENV || 'test';
-
+  console.log("当前环境模式：", env);
   return {
     env,
     ssoClientId: runtimeConfig.VITE_SSO_CLIENT_ID || 'uni_3410_JoinAI-QuickInsight',

@@ -30,6 +30,18 @@ location ^~ /joinai/vibe-coding/quick-insight/ {
   proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
   proxy_set_header X-Forwarded-Proto $scheme;
 
+  # ========== 🔴 关键：CORS 跨域配置 ==========
+  # Webview 环境需要允许所有来源（origin 可能是 file:// 或 null）
+  add_header Access-Control-Allow-Origin "*" always;
+  add_header Access-Control-Allow-Methods "GET, POST, OPTIONS" always;
+  add_header Access-Control-Allow-Headers "Origin, X-Requested-With, Content-Type, Accept, Authorization" always;
+  add_header Timing-Allow-Origin "*" always;
+
+  # 处理 OPTIONS 预检请求
+  if ($request_method = 'OPTIONS') {
+      return 204;
+  }
+
   # 增加缓冲区大小，防止大文件写入临时文件
   proxy_buffer_size 128k;           # 从 64k 增加到 128k
   proxy_buffers 64 128k;            # 从 32*64k 增加到 64*128k
@@ -46,6 +58,12 @@ location ^~ /joinai/vibe-coding/quick-insight/ {
       proxy_cache_valid 200 304 1h;
       add_header Cache-Control "public, max-age=3600";
       add_header X-Cache-Status $upstream_cache_status;
+
+      # ========== 🔴 关键修复：添加 CORS 头，解决 Script error ==========
+      add_header Access-Control-Allow-Origin "*" always;
+      add_header Access-Control-Allow-Methods "GET, OPTIONS" always;
+      add_header Access-Control-Allow-Headers "Origin, Content-Type, Accept" always;
+      add_header Timing-Allow-Origin "*" always;
   }
 
   # HTML 文件不缓存
@@ -54,6 +72,11 @@ location ^~ /joinai/vibe-coding/quick-insight/ {
       add_header Cache-Control "no-cache, no-store, must-revalidate";
       add_header Pragma "no-cache";
       add_header Expires "0";
+
+      # ========== CORS 头（与静态资源保持一致）==========
+      add_header Access-Control-Allow-Origin "*" always;
+      add_header Access-Control-Allow-Methods "GET, OPTIONS" always;
+      add_header Timing-Allow-Origin "*" always;
   }
 
   # Gzip 压缩 ==========

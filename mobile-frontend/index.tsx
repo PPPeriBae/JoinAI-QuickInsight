@@ -1,3 +1,6 @@
+// ========== 优先加载错误监控（必须在最前面）==========
+import './src/utils/errorMonitor';
+
 import $ from 'jquery';
 // @ts-ignore
 window.jQuery = window.$ = $;
