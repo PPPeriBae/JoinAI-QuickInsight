@@ -101,11 +101,11 @@ const attachGlobalErrorOverlay = () => {
   (window as any).__globalErrorOverlay = true;
 };
 
-if (document.readyState === 'loading') {
-  window.addEventListener('DOMContentLoaded', attachGlobalErrorOverlay);
-} else {
-  attachGlobalErrorOverlay();
-}
+// if (document.readyState === 'loading') {
+//   window.addEventListener('DOMContentLoaded', attachGlobalErrorOverlay);
+// } else {
+//   attachGlobalErrorOverlay();
+// }
 
 if (typeof window !== 'undefined') {
   // 只在 dev 或 test 环境下初始化 VConsole，prod 环境不显示

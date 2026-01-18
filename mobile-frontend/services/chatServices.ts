@@ -170,7 +170,7 @@ export const getChatHistory = async (staffCode: string): Promise<Message[]> => {
 
     const rawMessages = Array.isArray(resData.data) ? resData.data : (resData.data?.list || []);
 
-    return rawMessages.map((msg: any) => {
+    return rawMessages.map((msg: any, index: number) => {
         const role = msg.role === 'assistant'
             ? Role.MODEL
             : (msg.role === 'user' ? Role.USER : Role.SYSTEM);
@@ -194,8 +194,10 @@ export const getChatHistory = async (staffCode: string): Promise<Message[]> => {
             });
         }
 
+        const fallbackId = `${timestamp}-${index}`;
+
         return {
-            id: msg.message_id || msg.id || String(timestamp),
+            id: msg.message_id || msg.id || fallbackId,
             role,
             content: msg.content || msg.rich_content?.full_result?.output_text || '',
             mode: msg.mode,
