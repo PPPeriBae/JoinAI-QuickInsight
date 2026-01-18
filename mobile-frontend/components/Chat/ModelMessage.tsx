@@ -1,4 +1,4 @@
-import React, { useMemo, useEffect, useState } from 'react';
+import React, { useMemo, useEffect, useState, useRef } from 'react';
 import { SourceDrawer } from './SourceDrawer';
 import { Sparkles, Globe, LinkIcon, Check, Aperture } from '../UI/Icons';
 import { getIcon } from './HeroIcon';
@@ -33,6 +33,9 @@ export const ModelMessage: React.FC<ModelMessageProps> = ({
 }) => {
 
   const [failedUrlCounts, setFailedUrlCounts] = useState<Record<string, number>>({});
+
+  // Track processed images to avoid re-processing on every render
+  const processedImagesRef = useRef<Set<string>>(new Set());
 
   const displayContent = useMemo(() => {
     // A simple gray placeholder with text "Image Generating..."
@@ -243,7 +246,15 @@ export const ModelMessage: React.FC<ModelMessageProps> = ({
       });
     };
 
-    Object.entries(images).forEach(([pid, info]) => replaceOne(pid, info));
+    // Only process new images to avoid flickering
+    Object.entries(images).forEach(([pid, info]) => {
+      const key = `${pid}-${info.url}`;
+      // Only process if this image hasn't been processed yet
+      if (!processedImagesRef.current.has(key)) {
+        replaceOne(pid, info);
+        processedImagesRef.current.add(key);
+      }
+    });
 
     return () => {
     };

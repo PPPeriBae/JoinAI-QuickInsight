@@ -18,7 +18,13 @@ import { verifyTicket } from './services/authService/index';
 import { ResearchView } from './components/DeepResearch/ResearchView';
 import { getFriendlyErrorMessage } from './utils/errorUtils';
 import { getRuntimeConfig } from './src/utils/runtimeConfig';
+import { saveResearchTask, removeResearchTask, updateResearchTask, getRunningTasks, cleanupOldTasks } from './utils/researchTaskManager';
 
+// Generate unique message ID to avoid key conflicts
+let messageIdCounter = 0;
+const generateMessageId = (): string => {
+  return `${Date.now()}-${messageIdCounter++}-${Math.random().toString(36).substr(2, 9)}`;
+};
 
 const INITIAL_MESSAGE: Message = {
   id: 'welcome',
@@ -95,9 +101,14 @@ const App: React.FC = () => {
     setHistoryStatus('loading');
     try {
       const history = await getChatHistory(code);
-      setHistoryMessages(history);
+
+      // Filter out messages that already exist in current messages to avoid duplicate keys
+      const currentMessageIds = new Set(messages.map(m => m.id));
+      const uniqueHistory = history.filter(msg => !currentMessageIds.has(msg.id));
+
+      setHistoryMessages(uniqueHistory);
       setHistoryStatus('loaded');
-      if (history.length > 0) {
+      if (uniqueHistory.length > 0) {
         setShowScrollBottom(true);
       }
     } catch (err) {
@@ -157,6 +168,29 @@ const App: React.FC = () => {
       setIsLoadingAuth(false);
     });
   }, []);
+
+  // Resume unfinished research tasks on mount
+  useEffect(() => {
+    if (!isAuthorized || !staffCodeRef.current) return;
+
+    // Cleanup old tasks first
+    cleanupOldTasks();
+
+    // Get running tasks from localStorage
+    const runningTasks = getRunningTasks();
+
+    if (runningTasks.length > 0) {
+      console.log(`Resuming ${runningTasks.length} research task(s)...`);
+
+      // Resume each task
+      runningTasks.forEach(task => {
+        // Only resume if staffCode matches
+        if (task.staffCode === staffCodeRef.current) {
+          resumeResearchTask(task);
+        }
+      });
+    }
+  }, [isAuthorized]);
 
   // Pull to refresh logic
   const [pullY, setPullY] = useState(0);
@@ -327,11 +361,83 @@ const App: React.FC = () => {
 
   const handleNewTopic = () => {
     setMessages(prev => [...prev, {
-      id: Date.now().toString(),
+      id: generateMessageId(),
       role: Role.SYSTEM,
       content: '已开启新问题',
       timestamp: Date.now()
     }]);
+  };
+
+  // Resume research task from localStorage
+  const resumeResearchTask = async (task: { projectId: string; messageId: string; userQuery: string; staffCode: string }) => {
+    try {
+      // Check if message already exists to avoid duplicates
+      const existingMsg = messages.find(m => m.id === task.messageId);
+      if (existingMsg) {
+        console.log('Task already in messages, skipping resume:', task.projectId);
+        return;
+      }
+
+      // Fetch latest project data
+      const data = await fetchProjectData(task.projectId, task.staffCode);
+
+      // Create message with research state
+      const restoredMessage: Message = {
+        id: task.messageId,
+        role: Role.MODEL,
+        content: '',
+        timestamp: Date.now(),
+        isStreaming: data.project.status === 'running',
+        meta: {
+          researchState: data
+        }
+      };
+
+      setMessages(prev => [...prev, restoredMessage]);
+
+      // If still running, continue polling
+      if (data.project.status === 'running') {
+        let isComplete = false;
+        const pollIntervals = [2000, 5000, 10000];
+        let pollIndex = 0;
+
+        while (!isComplete && mainRef.current) {
+          if (stopGenerationRef.current) break;
+
+          try {
+            await new Promise(r => setTimeout(r, pollIntervals[Math.min(pollIndex, pollIntervals.length - 1)]));
+            const updatedData = await fetchProjectData(task.projectId, task.staffCode);
+
+            if (stopGenerationRef.current) break;
+
+            setMessages(prev => prev.map(msg => {
+              if (msg.id !== task.messageId) return msg;
+              return {
+                ...msg,
+                isStreaming: updatedData.project.status === 'running',
+                meta: { ...msg.meta, researchState: updatedData }
+              };
+            }));
+
+            if (updatedData.project.status !== 'running') {
+              isComplete = true;
+              removeResearchTask(task.projectId);
+            } else {
+              pollIndex += 1;
+            }
+          } catch (e) {
+            console.error("Resume polling error", e);
+            break;
+          }
+        }
+      } else {
+        // Task already completed, remove from localStorage
+        removeResearchTask(task.projectId);
+      }
+    } catch (err) {
+      console.error("Failed to resume research task:", err);
+      removeResearchTask(task.projectId);
+    }
   };
 
   // Normalize image URL so mobile clients can fetch backend images via the same origin.
@@ -367,7 +473,7 @@ const App: React.FC = () => {
   const handleSendMessage = async (text: string, file: File | null = null, attachment?: { mimeType: string; data: string }, useSearch: boolean = false, researchConfig?: AppConfig, model?: string) => {
     if (!staffCodeRef.current) {
       setMessages(prev => [...prev, {
-        id: Date.now().toString(),
+        id: generateMessageId(),
         role: Role.SYSTEM,
         content: '请先通过灵犀助手完成单点登录。',
         timestamp: Date.now()
@@ -395,7 +501,7 @@ const App: React.FC = () => {
     }
 
     const userMsg: Message = {
-      id: Date.now().toString(),
+      id: generateMessageId(),
       role: Role.USER,
       content: text,
       timestamp: Date.now(),
@@ -407,7 +513,7 @@ const App: React.FC = () => {
 
     // --- Research Mode Handler ---
     if (mode === 'research' && researchConfig) {
-      const modelMsgId = (Date.now() + 1).toString();
+      const modelMsgId = generateMessageId();
       const modelMsgPlaceholder: Message = {
         id: modelMsgId,
         role: Role.MODEL,
@@ -450,6 +556,16 @@ const App: React.FC = () => {
           }
         );
 
+        // Save research task to localStorage for recovery
+        saveResearchTask({
+          projectId: project.id,
+          messageId: modelMsgId,
+          userQuery: text,
+          timestamp: Date.now(),
+          status: 'running',
+          staffCode: staffCodeRef.current
+        });
+
         setMessages(prev => prev.map(msg => {
           if (msg.id !== modelMsgId) return msg;
           return {
@@ -491,6 +607,8 @@ const App: React.FC = () => {
 
             if (data.project.status !== 'running') {
               isComplete = true;
+              // Remove completed task from localStorage
+              removeResearchTask(data.project.id);
             } else {
               const waitMs = pollIntervals[Math.min(pollIndex, pollIntervals.length - 1)];
               pollIndex += 1;
