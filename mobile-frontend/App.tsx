@@ -907,7 +907,7 @@ const App: React.FC = () => {
           {/* Container for messages with bottom padding to avoid input overlap */}
           <div className="w-full pb-4 pt-0">
 
-            {/* Pull Indicator */}
+            {/* Pull Indicator / Load History Button */}
             <div
               style={{
                 height: pullY > 0 ? pullY : 'auto',
@@ -917,10 +917,24 @@ const App: React.FC = () => {
               }}
               className="w-full flex items-center justify-center overflow-hidden transition-all"
             >
-              <div className={`text-[10px] text-gray-400 dark:text-gray-500 flex items-center gap-2 py-3 ${pullY === 0 && historyStatus === 'idle' ? 'opacity-100' : 'opacity-0'} ${pullY > 0 ? '!opacity-100' : ''} transition-opacity duration-200`}>
-                {pullY > 50 ? <Sparkles size={14} className="animate-spin" /> : <ChevronDown size={14} />}
-                {pullY > 50 ? '释放加载历史' : '下拉加载历史消息'}
-              </div>
+              {/* Clickable button for loading history (works on desktop) */}
+              {pullY === 0 && historyStatus === 'idle' && (
+                <button
+                  onClick={() => staffCodeRef.current && loadHistory(staffCodeRef.current)}
+                  className="text-[10px] text-gray-400 dark:text-gray-500 hover:text-blue-500 dark:hover:text-blue-400 flex items-center gap-2 py-3 transition-colors duration-200 cursor-pointer active:scale-95"
+                >
+                  <ChevronDown size={14} />
+                  <span>点击加载历史消息</span>
+                </button>
+              )}
+
+              {/* Pull indicator (for mobile touch) */}
+              {pullY > 0 && (
+                <div className="text-[10px] text-gray-400 dark:text-gray-500 flex items-center gap-2 py-3">
+                  {pullY > 50 ? <Sparkles size={14} className="animate-spin" /> : <ChevronDown size={14} />}
+                  {pullY > 50 ? '释放加载历史' : '下拉加载历史消息'}
+                </div>
+              )}
             </div>
 
             {/* {userInfo?.staffCode && (
@@ -949,8 +963,42 @@ const App: React.FC = () => {
 
             {historyStatus === 'loaded' && historyMessages.length > 0 && (
               <>
-                {historyMessages.map((msg) => (
-                  msg.role === Role.MODEL ? (
+                {historyMessages.map((msg) => {
+                  if (msg.role === Role.SYSTEM) {
+                    return (
+                      <div key={msg.id} className="w-full flex items-center justify-center py-[10px]">
+                        <div className="h-[1px] flex-1 bg-gray-200 dark:bg-slate-800 mx-4"></div>
+                        <span className="text-[10px] text-[#a2a2a2]">{msg.content}</span>
+                        <div className="h-[1px] flex-1 bg-gray-200 dark:bg-slate-800 mx-4"></div>
+                      </div>
+                    );
+                  }
+
+                  // Check for DeepInsight Research View
+                  if (msg.meta?.researchState) {
+                    const nodes = Object.values(msg.meta.researchState.state?.all_nodes || {}) as NodeData[];
+                    const rootNode = nodes.find(n => n.task_id === 'root');
+                    const finalReport = (rootNode?.aux_data?.full_result && typeof rootNode.aux_data.full_result === 'string')
+                      ? rootNode.aux_data.full_result
+                      : null;
+
+                    return (
+                      <React.Fragment key={msg.id}>
+                        <div className="w-full max-w-3xl mx-auto px-4 py-4 animate-fade-in">
+                          <ResearchView data={msg.meta.researchState} isStreaming={false} />
+                        </div>
+                        {(finalReport || msg.content) && (
+                          <ModelMessage
+                            id={`${msg.id}-report`}
+                            content={finalReport || msg.content || ''}
+                            isStreaming={false}
+                          />
+                        )}
+                      </React.Fragment>
+                    );
+                  }
+
+                  return msg.role === Role.MODEL ? (
                     <ModelMessage
                       key={msg.id}
                       id={msg.id}
@@ -963,8 +1011,8 @@ const App: React.FC = () => {
                     />
                   ) : (
                     <UserMessage key={msg.id} content={msg.content} />
-                  )
-                ))}
+                  );
+                })}
                 <div ref={historyEndRef} className="w-full flex items-center justify-center py-[10px]">
                   <div className="h-[1px] flex-1 bg-gray-200 dark:bg-slate-800 mx-4"></div>
                   <span className="text-[10px] text-[#a2a2a2]">以上是历史消息</span>

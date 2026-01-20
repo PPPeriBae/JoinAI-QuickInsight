@@ -194,6 +194,11 @@ export const getChatHistory = async (staffCode: string): Promise<Message[]> => {
             });
         }
 
+        // Transform DeepInsight project_data to researchState for frontend compatibility
+        if (msg.mode === 'deepinsight' && msg.metadata?.project_data) {
+            meta.researchState = msg.metadata.project_data;
+        }
+
         return {
             id: msg.message_id || msg.id || String(timestamp),
             role,

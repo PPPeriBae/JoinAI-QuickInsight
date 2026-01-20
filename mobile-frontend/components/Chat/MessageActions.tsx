@@ -78,18 +78,34 @@ ${content}
 </body>
 </html>`;
 
-      // Create blob and download
-      const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `juzhi-export-${Date.now()}.html`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
+      const fileName = `juzhi-export-${Date.now()}.html`;
+
+      // Check if running in MOA Bridge environment
+      if ((window as any).moaBridge && typeof (window as any).moaBridge.download === 'function') {
+        // Use MOA Bridge download (base64 method)
+        const base64Content = btoa(unescape(encodeURIComponent(htmlContent)));
+        (window as any).moaBridge.download({
+          fileName: fileName,
+          base64: base64Content,
+          enableUploadToKnowledgeBase: false
+        });
+        console.log('[Download] Using MOA Bridge download');
+      } else {
+        // Fallback to browser download
+        const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = fileName;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+        console.log('[Download] Using browser download');
+      }
     } catch (err) {
       console.error('Failed to download:', err);
+      alert('下载失败，请重试');
     }
   };
 

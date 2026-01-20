@@ -113,19 +113,19 @@ async def create_deepinsight_project(
     if db is not None:
         session_service = get_chat_session_service(db)
         # 保存user消息
-        await session_service.add_message(
-            staff_code=staff_code,
-            message_id=message_id,
-            role="user",
-            content=query,
-            mode="deepinsight",
-            model=model,
-            metadata={
-                "session_id": session_id,
-                "goal": goal,
-                "max_steps": max_steps
-            }
-        )
+        # await session_service.add_message(
+        #     staff_code=staff_code,
+        #     message_id=message_id,
+        #     role="user",
+        #     content=query,
+        #     mode="deepinsight",
+        #     model=model,
+        #     metadata={
+        #         "session_id": session_id,
+        #         "goal": goal,
+        #         "max_steps": max_steps
+        #     }
+        # )
         
         # 保存assistant消息(初始状态)
         assistant_message_id = f"assistant_{message_id}"

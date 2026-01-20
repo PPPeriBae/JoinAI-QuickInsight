@@ -63,6 +63,22 @@ class ErrorMonitor {
   }
 
   private logError(error: ErrorDetail) {
+    // 🔧 过滤无用的 "Script error."（跨域脚本错误，无详细信息）
+    const isUselessScriptError =
+      error.message === 'Script error.' &&
+      !error.stack &&
+      !error.filename &&
+      error.lineno === 0 &&
+      error.colno === 0;
+
+    if (isUselessScriptError) {
+      // 只在开发环境输出警告
+      if (import.meta.env.DEV) {
+        console.warn('⚠️ Script error detected (likely CORS issue):', error);
+      }
+      return; // 不保存此类错误
+    }
+
     // 保存到内存
     this.errors.push(error);
     if (this.errors.length > this.maxErrors) {
