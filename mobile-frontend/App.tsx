@@ -373,27 +373,35 @@ const App: React.FC = () => {
     try {
       // Check if message already exists to avoid duplicates
       const existingMsg = messages.find(m => m.id === task.messageId);
-      if (existingMsg) {
-        console.log('Task already in messages, skipping resume:', task.projectId);
-        return;
-      }
 
       // Fetch latest project data
       const data = await fetchProjectData(task.projectId, task.staffCode);
 
-      // Create message with research state
-      const restoredMessage: Message = {
-        id: task.messageId,
-        role: Role.MODEL,
-        content: '',
-        timestamp: Date.now(),
-        isStreaming: data.project.status === 'running',
-        meta: {
-          researchState: data
-        }
-      };
+      if (existingMsg) {
+        // Update existing message with latest research state
+        setMessages(prev => prev.map(msg => {
+          if (msg.id !== task.messageId) return msg;
+          return {
+            ...msg,
+            isStreaming: data.project.status === 'running',
+            meta: { ...msg.meta, researchState: data }
+          };
+        }));
+      } else {
+        // Create message with research state
+        const restoredMessage: Message = {
+          id: task.messageId,
+          role: Role.MODEL,
+          content: '',
+          timestamp: Date.now(),
+          isStreaming: data.project.status === 'running',
+          meta: {
+            researchState: data
+          }
+        };
 
-      setMessages(prev => [...prev, restoredMessage]);
+        setMessages(prev => [...prev, restoredMessage]);
+      }
 
       // If still running, continue polling
       if (data.project.status === 'running') {

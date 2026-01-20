@@ -199,10 +199,27 @@ export const getChatHistory = async (staffCode: string): Promise<Message[]> => {
             meta.researchState = msg.metadata.project_data;
         }
 
+        // Improved content extraction for DeepInsight mode
+        let content = msg.content || msg.rich_content?.full_result?.output_text || '';
+        if (!content && msg.mode === 'deepinsight' && meta.researchState) {
+            const nodes = Object.values(meta.researchState.state?.all_nodes || {});
+            const rootNode: any = nodes.find((n: any) => n.task_id === 'root');
+            if (rootNode) {
+                const fr = rootNode.aux_data?.full_result ?? rootNode.full_result;
+                if (typeof fr === 'string') {
+                    content = fr;
+                } else if (fr && typeof fr === 'object' && fr.output_text) {
+                    content = fr.output_text;
+                } else if (rootNode.output_summary) {
+                    content = rootNode.output_summary;
+                }
+            }
+        }
+
         return {
             id: msg.message_id || msg.id || String(timestamp),
             role,
-            content: msg.content || msg.rich_content?.full_result?.output_text || '',
+            content,
             mode: msg.mode,
             timestamp: timestamp,
             meta: meta
