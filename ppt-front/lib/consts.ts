@@ -468,20 +468,26 @@ export const defaultHTML = `<!DOCTYPE html>
                     <div class="image-label">中国移动经典模板</div>
                 </div>
                 
-                <div class="carousel-item fade-in delay-2" data-template-id="simple">
-                    <img src="/agentV2/general-agent/ppt/ppt-templates/simple/simple.png" alt="中国移动简约模板">
-                    <div class="image-label">中国移动简约模板</div>
+                <div class="carousel-item fade-in delay-2" data-template-id="beta">
+                    <img src="/agentV2/general-agent/ppt/ppt-templates/beta/beta.png" alt="聚智beta模板">
+                    <div class="image-label">聚智beta模板</div>
                 </div>
                 
                 <div class="carousel-item fade-in delay-3" data-template-id="tech">
                     <img src="/agentV2/general-agent/ppt/ppt-templates/tech/tech.png" alt="中国移动科技模板">
                     <div class="image-label">中国移动科技模板</div>
                 </div>
+                
+                <div class="carousel-item fade-in delay-3" data-template-id="simple">
+                    <img src="/agentV2/general-agent/ppt/ppt-templates/simple/simple.png" alt="中国移动简约模板">
+                    <div class="image-label">中国移动简约模板</div>
+                </div>
             </div>
         </div>
         
         <div class="carousel-nav">
             <button class="nav-btn active"></button>
+            <button class="nav-btn"></button>
             <button class="nav-btn"></button>
             <button class="nav-btn"></button>
         </div>

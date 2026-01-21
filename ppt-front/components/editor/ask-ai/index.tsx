@@ -196,6 +196,9 @@ export function AskAI({
   // ✅ 模板选择器弹窗状态props
   openTemplateSelector,
   setOpenTemplateSelector,
+  
+  // ✅ 传递 iframeRef 用于 beta 模板 PDF 下载
+  iframeRef,
 }: {
   html: string;
   setHtml: (html: string) => void;
@@ -252,6 +255,9 @@ export function AskAI({
   // ✅ 模板选择器弹窗状态props类型
   openTemplateSelector: boolean;
   setOpenTemplateSelector: React.Dispatch<React.SetStateAction<boolean>>;
+  
+  // ✅ iframeRef 用于 beta 模板 PDF 下载
+  iframeRef?: React.RefObject<HTMLIFrameElement | null>;
 }) {
   const refThink = useRef<HTMLDivElement | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
@@ -644,6 +650,12 @@ const generateOutlineFromFile = async () => {
     // 防止重复点击
     if (isDownloading) return;
 
+    // ✅ beta 模板使用浏览器打印功能导出 PDF
+    if (selectedTemplate === 'beta') {
+      downloadBetaAsPDF();
+      return;
+    }
+
     setIsDownloading(true); // <--- 在开始时设置为 true
     toast.info('正在准备下载，请稍候...'); // <--- 给予用户提示
 
@@ -667,6 +679,100 @@ const generateOutlineFromFile = async () => {
       toast.error(`下载PPT失败: ${error.message}`);
     } finally {
       setIsDownloading(false); // <--- 在结束时（无论成功失败）设置为 false
+    }
+  };
+
+  // ✅ beta 模板下载 PDF 功能：使用 iframe 内容，打开新窗口打印
+  const downloadBetaAsPDF = () => {
+    // 直接从 iframe 获取内容，与 preview 组件使用相同的方式
+    if (!iframeRef?.current?.contentDocument) {
+      toast.error('无法获取预览内容');
+      return;
+    }
+
+    const iframeDoc = iframeRef.current.contentDocument;
+
+    // 获取 iframe 的完整 HTML 内容
+    const htmlContent = iframeDoc.documentElement.outerHTML;
+
+    // 打开一个尺寸为 1280x720 的新窗口
+    const printWindow = window.open('', '_blank', 'width=1280,height=720');
+    if (!printWindow) {
+      toast.error('无法打开打印窗口，请检查浏览器是否阻止了弹窗');
+      return;
+    }
+
+    // 写入 HTML 内容
+    printWindow.document.write(htmlContent);
+    printWindow.document.close();
+
+    // 添加打印专用样式
+    const printStyle = printWindow.document.createElement('style');
+    printStyle.textContent = `
+      @page {
+        size: 1280px 720px;
+        margin: 0;
+      }
+      @media print {
+        * {
+          -webkit-print-color-adjust: exact !important;
+          print-color-adjust: exact !important;
+        }
+        html, body {
+          margin: 0 !important;
+          padding: 0 !important;
+          background: white !important;
+          width: 1280px !important;
+          height: auto !important;
+        }
+        .slide {
+          width: 1280px !important;
+          height: 720px !important;
+          margin: 0 !important;
+          box-shadow: none !important;
+          position: relative !important;
+          overflow: hidden !important;
+          page-break-after: always;
+          page-break-inside: avoid;
+        }
+        .slide:last-child {
+          page-break-after: auto;
+        }
+      }
+      /* 预览时也设置正确的尺寸 */
+      body {
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 1280px !important;
+      }
+      .slide {
+        width: 1280px !important;
+        height: 720px !important;
+        margin: 0 !important;
+      }
+    `;
+    printWindow.document.head.appendChild(printStyle);
+
+    toast.info('请在打印对话框中选择"另存为PDF"');
+
+    // 等待资源加载完成后打印
+    const triggerPrint = () => {
+      setTimeout(() => {
+        printWindow.focus();
+        printWindow.print();
+      }, 500);
+    };
+
+    // 打印完成后关闭窗口
+    printWindow.onafterprint = () => {
+      printWindow.close();
+    };
+
+    // 监听窗口加载完成
+    if (printWindow.document.readyState === 'complete') {
+      triggerPrint();
+    } else {
+      printWindow.onload = triggerPrint;
     }
   };
 

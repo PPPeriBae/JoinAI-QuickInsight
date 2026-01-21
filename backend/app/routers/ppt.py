@@ -3,6 +3,7 @@ PPT生成路由
 """
 import json
 import base64
+import os
 from datetime import datetime
 import time
 import logging
@@ -12,7 +13,6 @@ import asyncio
 from pathlib import Path
 from typing import Optional
 from jinja2 import Template
-import asyncio
 
 from fastapi import APIRouter, HTTPException, File, UploadFile, Form
 from fastapi.responses import StreamingResponse, FileResponse
@@ -28,6 +28,8 @@ from .PPT.juzhi_html2pptx_new import html2pptx
 from .PPT.html_validator import validate_html_content
 from .PPT.outline_validator import JsonValidator
 from .PPT.html_parser import process_image_paths_in_html, extract_image_references, replace_image_urls_with_filenames, replace_css_paths
+from .PPT.planning import planning, get_fallback_prompt
+from .PPT.content_processor import search_gen
 
 from app.database import get_database
 from app.services.stats_service import StatsService
@@ -550,9 +552,12 @@ async def generate_ppt(session_dir: str = Form(...),
             date = outline.get("date", datetime.now().strftime("%Y-%m-%d"))
             
             if template == "simple":
+                # 简单模板不包含 speaker
                 cover_page_html = Template(ppt_prompt['cover_page_html']).render(title=title, date=date)
             else:
+                # 其他模板包含 title, date 和 speaker
                 cover_page_html = Template(ppt_prompt['cover_page_html']).render(title=title, speaker=speaker, date=date)
+            
             yield f"data: {json.dumps({'content': cover_page_html})}\n\n"
             
             full_html += cover_page_html
@@ -598,17 +603,49 @@ async def generate_ppt(session_dir: str = Form(...),
             # 过滤掉可能的首页/封面页，避免重复生成首页
             outline_pages = filter_cover_pages(outline_pages, sid)
 
+            # 如果使用beta模板，进行planning阶段
+            if template == "beta":
+                try:
+                    logger.info(f"[PPT-GENERATE][SID:{sid}] Beta模板，开始planning阶段")
+                    # 传入 create_openai_client 函数，适配不同环境
+                    planning_prompts = await planning(session_dir, model, create_openai_client)
+                    
+                    # 将planning提示词与outline_pages合并
+                    if planning_prompts:
+                        logger.info(f"[PPT-GENERATE][SID:{sid}] Planning生成了{len(planning_prompts)}条提示词，开始合并到outline_pages")
+                        for i in range(min(len(outline_pages), len(planning_prompts))):
+                            if planning_prompts[i]:  # 只有非空提示词才合并
+                                outline_pages[i] = f"{outline_pages[i]}\n\n## 布局规范\n{planning_prompts[i]}"
+                        logger.info(f"[PPT-GENERATE][SID:{sid}] Planning提示词合并完成")
+                    else:
+                        # Planning 返回空列表，使用组合兜底提示词
+                        logger.warning(f"[PPT-GENERATE][SID:{sid}] Planning返回空列表，使用兜底提示词")
+                        system_prompt = get_fallback_prompt()
+                        logger.info(f"[PPT-GENERATE][SID:{sid}] 兜底提示词长度: {len(system_prompt)}")
+                except Exception as e:
+                    # Planning 阶段异常，使用组合兜底提示词
+                    logger.error(f"[PPT-GENERATE][SID:{sid}] Planning阶段出错，使用兜底提示词: {str(e)}", exc_info=True)
+                    system_prompt = get_fallback_prompt()
+
             for i, page in enumerate(outline_pages):
                 page = f"页码{i+1}\n{page}"
                 logger.info(f"[PPT-GENERATE][SID:{sid}] Generating PPT page: {page}")
 
-                # if not image_desc:
-                #     if img_desc_file_path.exists():
-                #         logger.info(f"[PPT-GENERATE][SID:{sid}] Found img_desc.json when page {i+1}-{page}, loading image descriptions")
-                #         with open(img_desc_file_path, "r", encoding="utf-8") as f:
-                #             image_desc = json.load(f)
-
-                user_prompt = Template(ppt_prompt['user']).render(content=input_text, image_desc=image_desc, outline=page)
+                # Beta模板：user_prompt 不传入 image_desc（image_desc 只在 image_match_prompt 中使用）
+                # 其他模板：正常传入 image_desc
+                if template == "beta":
+                    user_prompt = Template(ppt_prompt['user']).render(
+                        content=input_text, 
+                        outline=page
+                    )
+                    # logger.info(f"[PPT-GENERATE][SID:{sid}] Beta模板：user_prompt 不传入 image_desc")
+                else:
+                    user_prompt = Template(ppt_prompt['user']).render(
+                        content=input_text, 
+                        image_desc=image_desc, 
+                        outline=page
+                    )
+                
                 if prompt:
                     user_prompt = f"{user_prompt}\n## 要求\n{prompt}"
 
@@ -669,10 +706,20 @@ async def generate_ppt(session_dir: str = Form(...),
                             finish_reason=finish_reason,
                             is_stream=True
                         ))
+                        logger.info(f"[PPT-GENERATE][SID:{sid}] 生成的HTML: {page_html}")
 
+            
                         # 检查page_html是否合法
                         is_valid, errors = validate_html_content(page_html)
                         if is_valid:
+                            logger.info(f"[PPT-GENERATE][SID:{sid}] 生成的HTML合法，开始处理图标/图片/图表")
+                            # 图标检索，图片匹配，图表生成
+                            page_html = await search_gen(
+                                page_html=page_html,
+                                session_dir=session_dir,
+                                img_desc=image_desc,
+                                model=model
+                            )
                             # 处理当前页面HTML中的图片路径
                             processed_page_html, original_image_paths = process_image_paths_in_html(page_html, sid)
                             # 从image_desc中删除原始图片路径，以免重复使用图片
@@ -712,7 +759,24 @@ async def generate_ppt(session_dir: str = Form(...),
                 #     raise HTTPException(status_code=500, detail=f"生成PPT页码{i+1}失败")
             
             # 生成结束页HTML
-            end_page_html = ppt_prompt['end_page_html']
+            # 检测是否需要加载 charts.js（仅 beta 模板需要）
+            charts_js_path = None
+            if template == "beta":
+                # 先检查 flag 文件，判断是否有图表需要生成
+                charts_flag_file = Path(session_dir) / ".charts_required"
+                if charts_flag_file.exists():
+                    # 有图表，检测 charts.js 是否已生成
+                    charts_js_file = Path(session_dir) / "charts.js"
+                    if charts_js_file.exists():
+                        base_service_path = os.getenv('NEXT_PUBLIC_API_URL', '/agentV2/general-agent/vibe-coding/backend') + "/api/files"
+                        charts_js_path = f"{base_service_path}/{sid}/charts.js"
+                        logger.info(f"[PPT-GENERATE][SID:{sid}] 检测到 charts.js，将在封底页加载")
+                    else:
+                        logger.warning(f"[PPT-GENERATE][SID:{sid}] 图表标记存在但 charts.js 未生成，跳过图表脚本加载")
+                else:
+                    logger.info(f"[PPT-GENERATE][SID:{sid}] 无图表内容，跳过图表脚本加载")
+            
+            end_page_html = Template(ppt_prompt['end_page_html']).render(charts_js_path=charts_js_path)
             yield f"data: {json.dumps({'content': end_page_html})}\n\n"
             full_html += end_page_html
 

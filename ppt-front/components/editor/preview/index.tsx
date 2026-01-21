@@ -177,7 +177,8 @@ export const Preview = ({
           const templateNames: Record<string, string> = {
             'cmit': '中国移动经典模板',
             'simple': '中国移动简约模板',
-            'tech': '中国移动科技模板'
+            'tech': '中国移动科技模板',
+            'beta': '聚智beta模板'
           };
           const templateName = templateNames[templateId] || templateId;
           toast.success(`已选择：${templateName}`, { 
@@ -233,6 +234,12 @@ export const Preview = ({
     }
     if (isDownloading) return;
 
+    // ✅ beta 模板使用浏览器打印功能导出 PDF
+    if (selectedTemplate === 'beta') {
+      downloadBetaAsPDF();
+      return;
+    }
+
     setIsDownloading(true);
     toast.info('正在准备下载，请稍候...');
 
@@ -256,6 +263,153 @@ export const Preview = ({
       toast.error(`下载PPT失败: ${error.message}`);
     } finally {
       setIsDownloading(false);
+    }
+  };
+
+  // ✅ beta 模板下载 PDF 功能：打开新窗口打印，确保尺寸为 1280x720
+  const downloadBetaAsPDF = () => {
+    if (!iframeRef?.current?.contentDocument) {
+      toast.error('无法获取预览内容');
+      return;
+    }
+
+    const iframeDoc = iframeRef.current.contentDocument;
+
+    // 获取 iframe 的完整 HTML 内容
+    const htmlContent = iframeDoc.documentElement.outerHTML;
+
+    // 打开一个尺寸为 1280x720 的新窗口
+    const printWindow = window.open('', '_blank', 'width=1280,height=720');
+    if (!printWindow) {
+      toast.error('无法打开打印窗口，请检查浏览器是否阻止了弹窗');
+      return;
+    }
+
+    // 写入 HTML 内容
+    printWindow.document.write(htmlContent);
+    printWindow.document.close();
+
+    // 添加打印专用样式
+    const printStyle = printWindow.document.createElement('style');
+    printStyle.textContent = `
+      @page {
+        size: 1280px 720px;
+        margin: 0;
+      }
+      @media print {
+        * {
+          -webkit-print-color-adjust: exact !important;
+          print-color-adjust: exact !important;
+        }
+        html, body {
+          margin: 0 !important;
+          padding: 0 !important;
+          background: white !important;
+          width: 1280px !important;
+          height: auto !important;
+        }
+        .slide {
+          width: 1280px !important;
+          height: 720px !important;
+          margin: 0 !important;
+          box-shadow: none !important;
+          position: relative !important;
+          overflow: hidden !important;
+          page-break-after: always;
+          page-break-inside: avoid;
+        }
+        .slide:last-child {
+          page-break-after: auto;
+        }
+      }
+      /* 预览时也设置正确的尺寸 */
+      body {
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 1280px !important;
+      }
+      .slide {
+        width: 1280px !important;
+        height: 720px !important;
+        margin: 0 !important;
+      }
+    `;
+    printWindow.document.head.appendChild(printStyle);
+
+    toast.info('请在打印对话框中选择"另存为PDF"');
+
+    // 等待 ECharts 渲染完成：监听 finished 事件并设置 2s 超时兜底
+    const waitEchartsFinished = async () =>
+      new Promise<void>((resolve) => {
+        const echarts = (printWindow as any).echarts;
+        if (!echarts) {
+          resolve();
+          return;
+        }
+
+        const chartNodes = Array.from(
+          printWindow.document.querySelectorAll<HTMLElement>('[id][_echarts_instance_]')
+        );
+        if (chartNodes.length === 0) {
+          resolve();
+          return;
+        }
+
+        const offList: Array<() => void> = [];
+        let resolved = false;
+        const done = () => {
+          if (resolved) return;
+          resolved = true;
+          offList.forEach((off) => off());
+          resolve();
+        };
+
+        const timeoutId = printWindow.setTimeout(done, 2000);
+
+        chartNodes.forEach((node) => {
+          const inst = echarts.getInstanceByDom?.(node);
+          if (!inst || !inst.on || !inst.off) return;
+          const handler = () => {
+            offList.splice(
+              offList.findIndex((fn) => fn === off),
+              1
+            );
+            if (offList.length === 0) {
+              printWindow.clearTimeout(timeoutId);
+              done();
+            }
+          };
+          const off = () => inst.off('finished', handler);
+          offList.push(off);
+          inst.on('finished', handler);
+        });
+
+        // 如果没有成功绑定监听（可能实例缺少 on/off），直接兜底
+        if (offList.length === 0) {
+          printWindow.clearTimeout(timeoutId);
+          done();
+        }
+      });
+
+    // 等待资源加载完成后打印
+    const triggerPrint = async () => {
+      await waitEchartsFinished();
+      setTimeout(() => {
+        printWindow.focus();
+        printWindow.print();
+      }, 200);
+    };
+
+    // 打印完成后关闭窗口
+    printWindow.onafterprint = () => {
+      printWindow.close();
+    };
+
+    // 监听窗口加载完成
+    if (printWindow.document.readyState === 'complete') {
+      triggerPrint();
+    } else {
+      printWindow.onload = triggerPrint;
     }
   };
 
@@ -417,6 +571,99 @@ export const Preview = ({
     });
   };
 
+// ✅ 辅助函数：从原始HTML中提取<head>内容（不包含<head>和</head>标签）
+const extractHeadContent = (htmlStr: string): string => {
+  const headMatch = htmlStr.match(/<head[^>]*>([\s\S]*?)<\/head>/i);
+  return headMatch ? headMatch[1].trim() : '';
+};
+
+// ✅ 辅助函数：从原始HTML中提取<body>主体内容（不含<body>和</body>）
+const extractBodyMainContent = (htmlStr: string): string => {
+  const bodyMatch = htmlStr.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+  return bodyMatch ? bodyMatch[1].trim() : htmlStr;
+};
+
+// ✅ 辅助函数：从原始HTML中提取body末尾的脚本（最后一个slide</div>之后、</body>之前的内容）
+// 这些脚本包括：charts.js（图表初始化）和 lucide.createIcons()（图标初始化）
+const extractBodyEndScripts = (htmlStr: string): string => {
+  // 匹配 </body> 之前的所有脚本内容
+  const bodyMatch = htmlStr.match(/<body[^>]*>([\s\S]*)<\/body>/i);
+  if (!bodyMatch) return '';
+  
+  const bodyContent = bodyMatch[1];
+  // 找到最后一个 class="slide" 的 </div> 后的内容
+  // 封底页结构: <div class="slide cover">...</div> 后面跟着脚本
+  const lastSlideEndPattern = /<\/div>\s*(?=(?:<script|<!--|\s*$))/gi;
+  let lastMatch = null;
+  let match;
+  while ((match = lastSlideEndPattern.exec(bodyContent)) !== null) {
+    lastMatch = match;
+  }
+  
+  if (!lastMatch) return '';
+  
+  const afterLastDiv = bodyContent.substring(lastMatch.index + lastMatch[0].length).trim();
+  return afterLastDiv;
+};
+
+// ✅ 确保head中包含base和模板CSS，不重复插入
+const ensureHeadWithBaseAndCss = (headContent: string, baseUrl: string, cssUrl: string): string => {
+  let updatedHead = headContent || '';
+
+  // base
+  if (!/<base\b[^>]*>/i.test(updatedHead)) {
+    updatedHead = `<base href="${baseUrl}">\n${updatedHead}`;
+  }
+
+  // 模板CSS（仅当未包含目标cssUrl时插入）
+  const hasCssLink = new RegExp(`<link[^>]+href=["']${cssUrl}["']`, 'i').test(updatedHead);
+  if (!hasCssLink) {
+    updatedHead = `<link rel="stylesheet" type="text/css" href="${cssUrl}">\n${updatedHead}`;
+  }
+
+  return updatedHead.trim();
+};
+
+  // ✅ 辅助函数：在DOM元素中清理图表容器，恢复到干净状态
+  // ECharts渲染后会修改DOM：添加_echarts_instance_属性、内联样式、用canvas替换内容
+  // 保存时需要清理这些渲染产物，让图表容器恢复为干净的空容器
+  // 这样页面重新加载时，charts.js 会重新初始化图表
+  const cleanChartContainersInDOM = (element: Element): void => {
+    // 查找所有可能是图表容器的元素（id包含"Chart"或"chart"）
+    const chartContainers = element.querySelectorAll('[id]');
+    chartContainers.forEach((container) => {
+      const chartId = container.getAttribute('id');
+      // 匹配图表容器：id包含"Chart"或"chart"（支持多种命名风格）
+      // 例如：UsageChart, SaleChart, X1chart, trendChart 等
+      if (!chartId || !(/Chart/i.test(chartId))) return;
+      
+      const htmlEl = container as HTMLElement;
+      
+      // 检测是否是被ECharts渲染过的容器
+      const hasEchartsInstance = htmlEl.hasAttribute('_echarts_instance_');
+      const hasEchartsStyle = htmlEl.style.userSelect === 'none' || 
+                              htmlEl.querySelector('canvas') !== null ||
+                              htmlEl.querySelector('[_echarts_instance_]') !== null;
+      
+      if (hasEchartsInstance || hasEchartsStyle) {
+        // 保存原始的class
+        const originalClass = htmlEl.getAttribute('class') || 'feature-item';
+        
+        // 移除ECharts添加的属性
+        htmlEl.removeAttribute('_echarts_instance_');
+        // 移除ECharts添加的内联样式
+        htmlEl.removeAttribute('style');
+        // 恢复class（可能被ECharts修改）
+        htmlEl.setAttribute('class', originalClass);
+        // 清空内容（移除canvas等渲染元素）
+        // 图表会在页面加载时由 charts.js 重新初始化
+        htmlEl.innerHTML = '';
+        
+        console.log(`[cleanChartContainersInDOM] 清理图表容器: ${chartId}`);
+      }
+    });
+  };
+
   // ✅ 进入编辑模式
   const toggleEditMode = () => {
     if (isEditMode) return; // 如果已经在编辑模式，不做任何操作
@@ -427,19 +674,23 @@ export const Preview = ({
       if (pptContainer) {
         const containerClone = pptContainer.cloneNode(true) as Element;
         cleanEditableAttributes(containerClone);
+        // ✅ 清理图表容器（移除ECharts渲染产物，恢复为干净的空容器）
+        cleanChartContainersInDOM(containerClone);
         const slides = containerClone.querySelectorAll('.slide');
         const cleanedContent = Array.from(slides).map(slide => slide.outerHTML).join('');
-        const extractedTitle = extractTitleFromHtml(html);
+        
+        // ✅ 从原始HTML中提取head内容和body末尾脚本（保留echarts、lucide等库和初始化脚本）
+        const headContent = extractHeadContent(html);
+        const bodyEndScripts = extractBodyEndScripts(html);
+        
         const preEditHtml = `<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${extractedTitle}</title>
-  <link rel="stylesheet" type="text/css" href="style.css">
+${headContent}
 </head>
 <body>
   ${cleanedContent}
+${bodyEndScripts}
 </body>
 </html>`;
         preEditHtmlRef.current = preEditHtml;
@@ -466,19 +717,23 @@ export const Preview = ({
     // 获取当前编辑后的HTML
     const containerClone = pptContainer.cloneNode(true) as Element;
     cleanEditableAttributes(containerClone);
+    // ✅ 清理图表容器（移除ECharts渲染产物，恢复为干净的空容器）
+    cleanChartContainersInDOM(containerClone);
     const slides = containerClone.querySelectorAll('.slide');
     const cleanedContent = Array.from(slides).map(slide => slide.outerHTML).join('');
-    const extractedTitle = extractTitleFromHtml(html);
+    
+    // ✅ 从原始HTML中提取head内容和body末尾脚本（与toggleEditMode使用相同的逻辑，保证比较一致）
+    const headContent = extractHeadContent(html);
+    const bodyEndScripts = extractBodyEndScripts(html);
+    
     const currentHtml = `<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${extractedTitle}</title>
-  <link rel="stylesheet" type="text/css" href="style.css">
+${headContent}
 </head>
 <body>
   ${cleanedContent}
+${bodyEndScripts}
 </body>
 </html>`;
 
@@ -1229,6 +1484,14 @@ export const Preview = ({
         </script>
       `;
 
+      // ✅ 提取原始 head、body 主体和尾部脚本，保留 echarts 等依赖
+      const originalHead = extractHeadContent(html);
+      const bodyMain = extractBodyMainContent(html);
+      const bodyEndScripts = extractBodyEndScripts(html);
+
+      // ✅ 确保 head 中包含 base 与模板 CSS
+      const mergedHead = ensureHeadWithBaseAndCss(originalHead, baseUrl, cssUrl);
+
       // ✅ 使用外部 CSS 文件链接，不再内联 CSS_CONTENT
       return `
         <!DOCTYPE html>
@@ -1236,15 +1499,15 @@ export const Preview = ({
         <head>
             <meta charset="UTF-8">
             <meta name="viewport" content="width=device-width, initial-scale=1.0">
-            <base href="${baseUrl}">
-            <link rel="stylesheet" type="text/css" href="${cssUrl}">
+            ${mergedHead}
             <style>
               ${pptStyles}
             </style>
             <title>Preview</title>
         </head>
         <body>
-            <div class="ppt-container">${html}</div>
+            <div class="ppt-container">${bodyMain}</div>
+            ${bodyEndScripts}
             ${scaleScript}
         </body>
         </html>

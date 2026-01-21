@@ -762,6 +762,9 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
                   // ✅ 模板选择器弹窗状态props
                   openTemplateSelector={openTemplateSelector}
                   setOpenTemplateSelector={setOpenTemplateSelector}
+                  
+                  // ✅ 传递 iframeRef 用于 beta 模板 PDF 下载
+                  iframeRef={iframeRef}
                   />
               </div>
             </div>
@@ -788,6 +791,12 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
           }}
           mode={mode}
           onHtmlChange={(newHtml: string) => {
+            if (mode === "ppt") {
+              // PPT 需要保留完整文档（含 head 中的 echarts 等依赖）
+              setHtml(newHtml);
+              return;
+            }
+            // UI 模式保持原行为，仅存 body 内容
             const parser = new DOMParser();
             const doc = parser.parseFromString(newHtml, 'text/html');
             const bodyContent = doc.body.innerHTML;
