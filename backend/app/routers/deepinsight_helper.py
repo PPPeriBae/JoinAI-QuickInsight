@@ -19,12 +19,11 @@ async def create_deepinsight_project(
     staff_code: str,
     message_id: str,
     model: str,
-    session_id: str,
     deepinsight_base_url: str
 ) -> JSONResponse:
     """
     创建DeepInsight项目
-    
+
     Args:
         client: HTTP客户端
         query: 用户查询
@@ -32,13 +31,12 @@ async def create_deepinsight_project(
         staff_code: 用户标识
         message_id: 消息ID
         model: 模型名称
-        session_id: 会话ID
         deepinsight_base_url: DeepInsight服务地址
-        
+
     Returns:
         JSONResponse
     """
-    logger.info(f"[DEEPINSIGHT-CREATE][SID:{session_id}] 创建项目")
+    logger.info(f"[DEEPINSIGHT-CREATE][MID:{message_id}] 创建项目")
     
     # 解析metadata
     if not metadata:
@@ -74,11 +72,11 @@ async def create_deepinsight_project(
         #"config": config
     }
     
-    logger.info(f"[DEEPINSIGHT-CREATE][SID:{session_id}] 调用API: {create_url}")
+    logger.info(f"[DEEPINSIGHT-CREATE][MID:{message_id}] 调用API: {create_url}")
     response = await client.post(create_url, json=create_payload)
     
     if response.status_code != 201:
-        logger.error(f"[DEEPINSIGHT-CREATE][SID:{session_id}] 创建失败: {response.status_code}")
+        logger.error(f"[DEEPINSIGHT-CREATE][MID:{message_id}] 创建失败: {response.status_code}")
         return JSONResponse(
             status_code=response.status_code,
             content={
@@ -93,7 +91,7 @@ async def create_deepinsight_project(
     project_id = project_data.get("id")
     
     if not project_id:
-        logger.error(f"[DEEPINSIGHT-CREATE][SID:{session_id}] 响应中缺少project_id")
+        logger.error(f"[DEEPINSIGHT-CREATE][MID:{message_id}] 响应中缺少project_id")
         return JSONResponse(
             status_code=500,
             content={
@@ -103,31 +101,17 @@ async def create_deepinsight_project(
             }
         )
     
-    logger.info(f"[DEEPINSIGHT-CREATE][SID:{session_id}] 项目创建成功: {project_id}")
-    
-    # 保存会话到MongoDB
+    logger.info(f"[DEEPINSIGHT-CREATE][MID:{message_id}] 项目创建成功: {project_id}")
+
+    # 保存assistant消息到MongoDB（用户消息已在chat_router中保存）
     from app.database import get_database
     from app.services.chat_session_service import get_chat_session_service
-    
+
     db = get_database()
     if db is not None:
         session_service = get_chat_session_service(db)
-        # 保存user消息
-        await session_service.add_message(
-            staff_code=staff_code,
-            message_id=message_id,
-            role="user",
-            content=query,
-            mode="deepinsight",
-            model=model,
-            metadata={
-                "session_id": session_id,
-                "goal": goal,
-                "max_steps": max_steps
-            }
-        )
-        
-        # 保存assistant消息(初始状态)
+
+        # 只保存assistant消息(初始状态)，用户消息已在chat_router.py中保存
         assistant_message_id = f"assistant_{message_id}"
         await session_service.add_message(
             staff_code=staff_code,
@@ -137,14 +121,13 @@ async def create_deepinsight_project(
             mode="deepinsight",
             model=model,
             metadata={
-                "session_id": session_id,
                 "user_message_id": message_id,
                 "project_id": project_id,
                 "project_data": project_data,
                 "updated_at": datetime.utcnow().isoformat()
             }
         )
-        logger.info(f"[DEEPINSIGHT-CREATE][SID:{session_id}] 会话已保存")
+        logger.info(f"[DEEPINSIGHT-CREATE][MID:{message_id}] assistant消息已保存")
     
     # 返回成功响应
     return JSONResponse(

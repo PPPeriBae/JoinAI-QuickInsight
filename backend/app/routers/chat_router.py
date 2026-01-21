@@ -145,12 +145,10 @@ async def unified_chat_endpoint(
             detail=f"不支持的mode: {mode}，支持的模式: {', '.join(supported_modes)}"
         )
     
-    session_id = str(uuid.uuid4()) # 每次都生成生成会话ID
-    
     logger.info(
-        f"[CHAT][SID:{session_id}] 收到请求: "
+        f"[CHAT][MID:{message_id}] 收到请求: "
         f"staffCode={staff_code[:10]}***, mode={mode}, query='{query[:50]}...', "
-        f"message_id={message_id}, model={model}, has_file={file is not None}"
+        f"model={model}, has_file={file is not None}"
     )
     
     # 3. 解析metadata（如果有）
@@ -158,9 +156,9 @@ async def unified_chat_endpoint(
     if metadata:
         try:
             metadata_dict = json.loads(metadata)
-            logger.info(f"[CHAT][SID:{session_id}] 收到metadata配置")
+            logger.info(f"[CHAT][MID:{message_id}] 收到metadata配置")
         except json.JSONDecodeError as e:
-            logger.warning(f"[CHAT][SID:{session_id}] metadata解析失败: {e}")
+            logger.warning(f"[CHAT][MID:{message_id}] metadata解析失败: {e}")
     
     # 4. 保存用户消息到会话历史
     db = get_database()
@@ -169,7 +167,6 @@ async def unified_chat_endpoint(
         file_name = file.filename if file and file.filename else None
         
         msg_metadata = {
-            "session_id": session_id,# 会话ID
             "use_search": use_search,
             "search_type": search_type
         }
@@ -194,7 +191,6 @@ async def unified_chat_endpoint(
             model=model,
             message_id=message_id,
             staff_code=staff_code,
-            session_id=session_id,
             use_search=use_search,
             search_type=search_type,
             file=file
@@ -211,7 +207,6 @@ async def unified_chat_endpoint(
             model=model,
             message_id=message_id,
             staff_code=staff_code,
-            session_id=session_id,
             metadata=metadata_dict,
             #project_id=project_id  # 传递project_id用于轮询
         )
@@ -224,7 +219,6 @@ async def _handle_report_mode(
     model: str,
     message_id: str,
     staff_code: str,
-    session_id: str,
     use_search: bool,
     search_type: str,
     file: Optional[UploadFile]
@@ -232,23 +226,22 @@ async def _handle_report_mode(
     """
     处理report模式的请求
     复用现有的报告生成逻辑
-    
+
     Args:
         query: 用户查询
         model: 模型名称
         message_id: 消息ID
         staff_code: 用户staffCode
-        session_id: 会话ID
         use_search: 是否使用搜索
         search_type: 搜索类型
         file: 上传的文件
-        
+
     Returns:
         SSE流式响应
     """
-    request_id = f"chat_report_{session_id}"
-    
-    logger.info(f"[CHAT-REPORT][SID:{session_id}] 开始处理报告生成请求")
+    request_id = f"chat_report_{message_id}"
+
+    logger.info(f"[CHAT-REPORT][MID:{message_id}] 开始处理报告生成请求")
     
     # 记录API调用统计
     try:
@@ -257,7 +250,7 @@ async def _handle_report_mode(
             stats_service = StatsService(db)
             await stats_service.record_ai_call("chat_report")
     except Exception as e:
-        logger.warning(f"[CHAT-REPORT][SID:{session_id}] 统计记录失败: {e}")
+        logger.warning(f"[CHAT-REPORT][MID:{message_id}] 统计记录失败: {e}")
     
     # 读取文件内容（如果有）
     file_content_bytes = None
@@ -266,7 +259,7 @@ async def _handle_report_mode(
         file_content_bytes = await file.read()
         file_filename = file.filename
         logger.info(
-            f"[CHAT-REPORT][SID:{session_id}] 文件已读取: "
+            f"[CHAT-REPORT][MID:{message_id}] 文件已读取: "
             f"{file_filename}, {len(file_content_bytes)} bytes"
         )
     
@@ -292,7 +285,7 @@ async def _handle_report_mode(
                     raise HTTPException(status_code=400, detail="不支持的文件类型")
                 
                 # 使用临时目录处理文件
-                with tempfile.TemporaryDirectory(prefix=f"chat_report_{session_id}_") as temp_dir:
+                with tempfile.TemporaryDirectory(prefix=f"chat_report_{message_id}_") as temp_dir:
                     temp_path = Path(temp_dir)
                     
                     # 保存文件
@@ -317,7 +310,7 @@ async def _handle_report_mode(
                 })
                 
                 logger.info(
-                    f"[CHAT-REPORT][SID:{session_id}] 文件解析完成: "
+                    f"[CHAT-REPORT][MID:{message_id}] 文件解析完成: "
                     f"{len(extracted_text)} 字符"
                 )
             
@@ -370,7 +363,7 @@ async def _handle_report_mode(
                         })
                         
                         logger.info(
-                            f"[CHAT-REPORT][SID:{session_id}] 搜索完成: "
+                            f"[CHAT-REPORT][MID:{message_id}] 搜索完成: "
                             f"{len(search_result.web_pages)} 条结果"
                         )
                     else:
@@ -382,7 +375,7 @@ async def _handle_report_mode(
                         })
                         
                 except BochaSearchError as e:
-                    logger.error(f"[CHAT-REPORT][SID:{session_id}] 搜索失败: {e}")
+                    logger.error(f"[CHAT-REPORT][MID:{message_id}] 搜索失败: {e}")
                     yield _format_sse(SSEEventType.ERROR, {
                         "message": f"搜索失败: {str(e)}",
                         "stage": "search",
@@ -430,7 +423,7 @@ async def _handle_report_mode(
                     
                     if not search_words:
                         logger.warning(
-                            f"[CHAT-REPORT][SID:{session_id}] "
+                            f"[CHAT-REPORT][MID:{message_id}] "
                             f"占位符{placeholder_id}没有有效搜索词"
                         )
                         return None
@@ -453,7 +446,7 @@ async def _handle_report_mode(
                             used_urls.add(url)
                             
                             logger.info(
-                                f"[CHAT-REPORT][SID:{session_id}] "
+                                f"[CHAT-REPORT][MID:{message_id}] "
                                 f"图片{placeholder_id}选中: LLM描述='{alt_text}'"
                             )
                             
@@ -466,7 +459,7 @@ async def _handle_report_mode(
                             }
                 except Exception as e:
                     logger.warning(
-                        f"[CHAT-REPORT][SID:{session_id}] "
+                        f"[CHAT-REPORT][MID:{message_id}] "
                         f"图片{placeholder['id']}搜索失败: {e}"
                     )
                 return None
@@ -492,7 +485,7 @@ async def _handle_report_mode(
                     if p["id"] not in detected_placeholder_ids:
                         detected_placeholder_ids.add(p["id"])
                         logger.info(
-                            f"[CHAT-REPORT][SID:{session_id}] "
+                            f"[CHAT-REPORT][MID:{message_id}] "
                             f"检测到占位符{p['id']}，立即启动搜索: alt='{p['alt'][:20]}...'"
                         )
                         task = asyncio.create_task(_search_single_image_task(p))
@@ -513,17 +506,17 @@ async def _handle_report_mode(
                                 })
                                 sent_image_ids.add(result['placeholder_id'])
                                 logger.info(
-                                    f"[CHAT-REPORT][SID:{session_id}] "
+                                    f"[CHAT-REPORT][MID:{message_id}] "
                                     f"图片实时发送: id={result['placeholder_id']}"
                                 )
                         except Exception as e:
                             logger.warning(
-                                f"[CHAT-REPORT][SID:{session_id}] "
+                                f"[CHAT-REPORT][MID:{message_id}] "
                                 f"图片搜索任务异常: {e}"
                             )
             
             logger.info(
-                f"[CHAT-REPORT][SID:{session_id}] HTML生成完成，"
+                f"[CHAT-REPORT][MID:{message_id}] HTML生成完成，"
                 f"流式过程中已启动 {len(pending_search_tasks)} 个搜索任务"
             )
             
@@ -533,7 +526,7 @@ async def _handle_report_mode(
                 if p["id"] not in detected_placeholder_ids:
                     detected_placeholder_ids.add(p["id"])
                     logger.info(
-                        f"[CHAT-REPORT][SID:{session_id}] "
+                        f"[CHAT-REPORT][MID:{message_id}] "
                         f"补充检测到占位符{p['id']}，启动搜索"
                     )
                     task = asyncio.create_task(_search_single_image_task(p))
@@ -554,23 +547,22 @@ async def _handle_report_mode(
                             })
                             sent_image_ids.add(result['placeholder_id'])
                             logger.info(
-                                f"[CHAT-REPORT][SID:{session_id}] "
+                                f"[CHAT-REPORT][MID:{message_id}] "
                                 f"图片补发: id={result['placeholder_id']}"
                             )
                     except Exception as e:
                         logger.warning(
-                            f"[CHAT-REPORT][SID:{session_id}] "
+                            f"[CHAT-REPORT][MID:{message_id}] "
                             f"图片搜索任务异常: {e}"
                         )
             
             # ========== 完成 ==========
             yield _format_sse(SSEEventType.DONE, {
                 "message": "报告生成完成",
-                "session_id": session_id,
                 "message_id": assistant_message_id
             })
             
-            logger.info(f"[CHAT-REPORT][SID:{session_id}] 报告生成完成")
+            logger.info(f"[CHAT-REPORT][MID:{message_id}] 报告生成完成")
 
             # ✅ 替换HTML中的占位符为实际URL
             final_html_content = _replace_image_placeholders_in_html(
@@ -578,7 +570,7 @@ async def _handle_report_mode(
                 image_url_mapping
             )
             logger.info(
-                f"[CHAT-REPORT][SID:{session_id}] 图片替换完成: "
+                f"[CHAT-REPORT][MID:{message_id}] 图片替换完成: "
                 f"替换了 {len(image_url_mapping)} 个占位符"
             )
 
@@ -594,14 +586,13 @@ async def _handle_report_mode(
                     mode="report",
                     model=model,
                     metadata={
-                        "session_id": session_id,
                         "user_message_id": message_id,
                         "image_count": len(sent_image_ids)
                     }
                 )
             
         except Exception as e:
-            logger.error(f"[CHAT-REPORT][SID:{session_id}] 生成失败: {e}", exc_info=True)
+            logger.error(f"[CHAT-REPORT][MID:{message_id}] 生成失败: {e}", exc_info=True)
             yield _format_sse(SSEEventType.ERROR, {
                 "message": f"生成失败: {str(e)}",
                 "stage": "unknown",
@@ -784,32 +775,30 @@ async def _handle_deepinsight_mode(
     model: str,
     message_id: str,
     staff_code: str,
-    session_id: str,
     metadata: Optional[Dict[str, Any]],
     project_id: Optional[str] = None
 ):
     """
     处理deepinsight模式的请求
-    
+
     支持两种模式:
     1. 创建新项目: project_id=None, 调用DeepInsight创建项目
     2. 查询项目状态: project_id不为None, 查询并返回状态
-    
+
     Args:
         query: 用户查询
         model: 模型名称
         message_id: 消息ID
         staff_code: 用户staffCode
-        session_id: 会话ID
         metadata: deepinsight配置
         project_id: 项目ID(可选,用于轮询查询)
-        
+
     Returns:
         JSONResponse: 标准格式响应
     """
     from app.routers.deepinsight_helper import create_deepinsight_project, query_deepinsight_project
-    
-    logger.info(f"[CHAT-DEEPINSIGHT][SID:{session_id}] mode={'query' if project_id else 'create'}")
+
+    logger.info(f"[CHAT-DEEPINSIGHT][MID:{message_id}] mode={'query' if project_id else 'create'}")
     
     # 记录API调用统计
     try:
@@ -818,7 +807,7 @@ async def _handle_deepinsight_mode(
             stats_service = StatsService(db)
             await stats_service.record_ai_call("chat_deepinsight")
     except Exception as e:
-        logger.warning(f"[CHAT-DEEPINSIGHT][SID:{session_id}] 统计记录失败: {e}")
+        logger.warning(f"[CHAT-DEEPINSIGHT][MID:{message_id}] 统计记录失败: {e}")
     
     try:
         async with httpx.AsyncClient(timeout=DEEPINSIGHT_REQUEST_TIMEOUT) as client:
@@ -840,7 +829,6 @@ async def _handle_deepinsight_mode(
                     staff_code=staff_code,
                     message_id=message_id,
                     model=model,
-                    session_id=session_id,
                     deepinsight_base_url=DEEPINSIGHT_BASE_URL
                 )
         # mock 返回数据
@@ -868,7 +856,7 @@ async def _handle_deepinsight_mode(
         # )
     
     except httpx.TimeoutException as e:
-        logger.error(f"[CHAT-DEEPINSIGHT][SID:{session_id}] DeepInsight请求超时: {e}")
+        logger.error(f"[CHAT-DEEPINSIGHT][MID:{message_id}] DeepInsight请求超时: {e}")
         return JSONResponse(
             status_code=504,
             content={
@@ -878,7 +866,7 @@ async def _handle_deepinsight_mode(
             }
         )
     except httpx.HTTPError as e:
-        logger.error(f"[CHAT-DEEPINSIGHT][SID:{session_id}] DeepInsight请求失败: {e}")
+        logger.error(f"[CHAT-DEEPINSIGHT][MID:{message_id}] DeepInsight请求失败: {e}")
         return JSONResponse(
             status_code=502,
             content={
@@ -888,7 +876,7 @@ async def _handle_deepinsight_mode(
             }
         )
     except Exception as e:
-        logger.error(f"[CHAT-DEEPINSIGHT][SID:{session_id}] 处理失败: {e}", exc_info=True)
+        logger.error(f"[CHAT-DEEPINSIGHT][MID:{message_id}] 处理失败: {e}", exc_info=True)
         return JSONResponse(
             status_code=500,
             content={
