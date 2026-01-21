@@ -46,6 +46,25 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       // 移除 legacy 插件 - 现代浏览器不需要（iOS 12+, Android 5+）
+
+      // 🔧 修复 Script error：为所有脚本添加 crossorigin 属性
+      {
+        name: 'add-crossorigin',
+        transformIndexHtml(html) {
+          // 为所有 script 标签添加 crossorigin="anonymous"
+          return html.replace(
+            /<script\s+([^>]*?)>/gi,
+            (match, attrs) => {
+              // 如果已经有 crossorigin 属性，跳过
+              if (/crossorigin/i.test(attrs)) {
+                return match;
+              }
+              // 添加 crossorigin="anonymous"
+              return `<script ${attrs} crossorigin="anonymous">`;
+            }
+          );
+        },
+      },
     ],
 
     resolve: {

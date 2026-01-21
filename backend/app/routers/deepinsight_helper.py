@@ -218,21 +218,23 @@ async def _update_mongodb_async(staff_code: str, project_id: str, query_result: 
     db = get_database()
     if db is not None:
         try:
-            # 使用project_id查找对应的assistant消息
+            # 使用 arrayFilters 确保同一条 message 同时满足条件
             collection = db["chat_sessions"]
             update_result = await collection.update_one(
-                {
-                    "staff_code": staff_code,
-                    "messages.metadata.project_id": project_id,
-                    "messages.role": "assistant",
-                    "messages.mode": "deepinsight"
-                },
+                {"staff_code": staff_code},
                 {
                     "$set": {
-                        "messages.$.metadata.project_data": query_result,
-                        "messages.$.metadata.updated_at": datetime.utcnow().isoformat()
+                        "messages.$[target].metadata.project_data": query_result,
+                        "messages.$[target].metadata.updated_at": datetime.utcnow().isoformat()
                     }
-                }
+                },
+                array_filters=[
+                    {
+                        "target.metadata.project_id": project_id,
+                        "target.role": "assistant",
+                        "target.mode": "deepinsight"
+                    }
+                ]
             )
 
             if update_result.modified_count > 0:

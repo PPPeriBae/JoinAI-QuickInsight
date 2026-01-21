@@ -61,6 +61,8 @@ def _replace_image_placeholders_in_html(html_content: str, image_url_mapping: Di
     Returns:
         替换后的HTML内容
     """
+    import re
+
     if not image_url_mapping:
         return html_content
 
@@ -68,11 +70,15 @@ def _replace_image_placeholders_in_html(html_content: str, image_url_mapping: Di
     for placeholder_id, url in image_url_mapping.items():
         # 对URL进行HTML转义，防止特殊字符破坏HTML
         escaped_url = escape(url, quote=True)
-        # 匹配 src="placeholder_xxx" 的模式，替换为实际URL
-        pattern = f'src="placeholder_{placeholder_id}"'
+        # 匹配 src="IMAGE_PLACEHOLDER_xxx" 的模式，替换为实际URL
+        # 兼容 LLM 拼写错误：PLACEHOLDER / PACEHOLDER / PLACEHODLER 等
+        pattern = re.compile(
+            f'src=["\']IMAGE_P[LA]*CE?H?O?L?DER_{placeholder_id}["\']',
+            re.IGNORECASE
+        )
         replacement = f'src="{escaped_url}"'
-        result = result.replace(pattern, replacement)
-        logger.debug(f"替换占位符: placeholder_{placeholder_id} -> {escaped_url}")
+        result = pattern.sub(replacement, result)
+        logger.debug(f"替换占位符: IMAGE_PLACEHOLDER_{placeholder_id} -> {escaped_url}")
 
     return result
 
