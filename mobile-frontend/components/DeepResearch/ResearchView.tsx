@@ -10,6 +10,17 @@ interface ResearchViewProps {
 }
 
 export const ResearchView: React.FC<ResearchViewProps> = ({ data, isStreaming }) => {
+    const project = data?.project;
+    if (!project) {
+        return (
+            <div className="w-full bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm my-2">
+                <div className="p-4 text-xs text-slate-500 dark:text-slate-400">
+                    研究数据暂不可用
+                </div>
+            </div>
+        );
+    }
+
     // Sort nodes logic
     const sortedNodes = useMemo(() => {
         if (!data?.state?.all_nodes) return [];
@@ -48,7 +59,7 @@ export const ResearchView: React.FC<ResearchViewProps> = ({ data, isStreaming })
             <div className="p-4">
                 {/* Progress Overview */}
                 <div className="mb-4 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 font-medium px-1">
-                    <span className="text-content text-slate-700 dark:text-slate-300">研究目标: {data?.project.goal}</span>
+                    <span className="text-content text-slate-700 dark:text-slate-300">研究目标: {project.goal || '未提供'}</span>
                     <span>{childNodes.filter(n => n.status === 'DONE').length} / {childNodes.length || '?'} Steps</span>
                 </div>
 
@@ -78,7 +89,7 @@ export const ResearchView: React.FC<ResearchViewProps> = ({ data, isStreaming })
             </div>
 
             {/* Footer Status */}
-            {isStreaming && data?.project.completion_status === 'running' && (
+            {isStreaming && project.completion_status === 'running' && (
                 <div className="bg-slate-100 dark:bg-slate-800 px-4 py-2 border-t border-slate-200 dark:border-slate-700 flex items-center justify-center gap-2 text-xs text-blue-600 dark:text-blue-400 font-medium animate-pulse">
                     <Activity className="w-3 h-3 animate-spin" />
                     灵犀正在思考...
