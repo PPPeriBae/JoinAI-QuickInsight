@@ -111,6 +111,25 @@ const App: React.FC = () => {
       if (uniqueHistory.length > 0) {
         setShowScrollBottom(true);
       }
+
+      // Check for running research tasks in history and resume polling
+      for (const msg of uniqueHistory) {
+        if (msg.meta?.researchState) {
+          const projectStatus = msg.meta.researchState.project?.status;
+          const projectId = msg.meta.researchState.project?.id;
+
+          if (projectStatus === 'running' && projectId) {
+            console.log(`Found running research task in history: ${projectId}`);
+            // Resume polling for this task
+            resumeHistoryResearchTask({
+              projectId,
+              messageId: msg.id,
+              userQuery: msg.meta.researchState.project.goal || '',
+              staffCode: code
+            });
+          }
+        }
+      }
     } catch (err) {
       console.error("Failed to load history", err);
       setHistoryStatus('error');
@@ -366,6 +385,62 @@ const App: React.FC = () => {
       content: '已开启新问题',
       timestamp: Date.now()
     }]);
+  };
+
+  // Resume research task from history messages
+  const resumeHistoryResearchTask = async (task: { projectId: string; messageId: string; userQuery: string; staffCode: string }) => {
+    try {
+      // Fetch latest project data
+      const data = await fetchProjectData(task.projectId, task.staffCode);
+
+      // Update history message with latest research state
+      setHistoryMessages(prev => prev.map(msg => {
+        if (msg.id !== task.messageId) return msg;
+        return {
+          ...msg,
+          isStreaming: data.project.status === 'running',
+          meta: { ...msg.meta, researchState: data }
+        };
+      }));
+
+      // If still running, continue polling
+      if (data.project.status === 'running') {
+        let isComplete = false;
+        const pollIntervals = [2000, 5000, 10000];
+        let pollIndex = 0;
+
+        while (!isComplete && mainRef.current) {
+          if (stopGenerationRef.current) break;
+
+          try {
+            await new Promise(r => setTimeout(r, pollIntervals[Math.min(pollIndex, pollIntervals.length - 1)]));
+            const updatedData = await fetchProjectData(task.projectId, task.staffCode);
+
+            if (stopGenerationRef.current) break;
+
+            setHistoryMessages(prev => prev.map(msg => {
+              if (msg.id !== task.messageId) return msg;
+              return {
+                ...msg,
+                isStreaming: updatedData.project.status === 'running',
+                meta: { ...msg.meta, researchState: updatedData }
+              };
+            }));
+
+            if (updatedData.project.status !== 'running') {
+              isComplete = true;
+            } else {
+              pollIndex += 1;
+            }
+          } catch (e) {
+            console.error("History resume polling error", e);
+            break;
+          }
+        }
+      }
+    } catch (err) {
+      console.error("Failed to resume history research task:", err);
+    }
   };
 
   // Resume research task from localStorage
@@ -990,16 +1065,19 @@ const App: React.FC = () => {
                       ? rootNode.aux_data.full_result
                       : null;
 
+                    // Check if task is still running
+                    const isTaskRunning = msg.meta.researchState.project?.status === 'running' || msg.isStreaming;
+
                     return (
                       <React.Fragment key={msg.id}>
                         <div className="w-full max-w-3xl mx-auto px-4 py-4 animate-fade-in">
-                          <ResearchView data={msg.meta.researchState} isStreaming={false} />
+                          <ResearchView data={msg.meta.researchState} isStreaming={isTaskRunning} />
                         </div>
-                        {(finalReport || msg.content) && (
+                        {(finalReport || msg.content || isTaskRunning) && (
                           <ModelMessage
                             id={`${msg.id}-report`}
                             content={finalReport || msg.content || ''}
-                            isStreaming={false}
+                            isStreaming={isTaskRunning}
                           />
                         )}
                       </React.Fragment>
@@ -1022,9 +1100,9 @@ const App: React.FC = () => {
                   );
                 })}
                 <div ref={historyEndRef} className="w-full flex items-center justify-center py-[10px]">
-                  <div className="h-[1px] flex-1 bg-gray-200 dark:bg-slate-800 mx-4"></div>
+                  {/* <div className="h-[1px] flex-1 bg-gray-200 dark:bg-slate-800 mx-4"></div>
                   <span className="text-[10px] text-[#a2a2a2]">以上是历史消息</span>
-                  <div className="h-[1px] flex-1 bg-gray-200 dark:bg-slate-800 mx-4"></div>
+                  <div className="h-[1px] flex-1 bg-gray-200 dark:bg-slate-800 mx-4"></div> */}
                 </div>
               </>
             )}

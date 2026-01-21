@@ -206,19 +206,50 @@ async def query_deepinsight_project(
     query_result = response.json()
     logger.info(f"[DEEPINSIGHT-QUERY] 查询成功: {project_id}")
     
-    # 异步更新MongoDB（不阻塞响应）
-    import asyncio
-    asyncio.create_task(_update_mongodb_async(staff_code, project_id, query_result))
+    # 检查项目状态
+    project = query_result.get("project", {})
+    status = project.get("status", "")
     
-    # 先返回响应给前端，不等待MongoDB更新完成
-    return JSONResponse(
-        status_code=200,
-        content={
-            "code": 0,
-            "message": "success",
-            "data": query_result
-        }
-    )
+    if status == "failed":
+        logger.error(f"[DEEPINSIGHT-QUERY] 项目执行失败: {project_id}")
+        return JSONResponse(
+            status_code=200,
+            content={
+                "code": 50010,
+                "message": "服务器繁忙，请稍后尝试",
+                "data": query_result
+            }
+        )
+    elif status in ["running", "completed"]:
+        # 异步更新MongoDB（不阻塞响应）
+        import asyncio
+        asyncio.create_task(_update_mongodb_async(staff_code, project_id, query_result))
+
+        # 先返回响应给前端，不等待MongoDB更新完成
+        return JSONResponse(
+            status_code=200,
+            content={
+                "code": 0,
+                "message": "success",
+                "data": query_result
+            }
+        )
+    else:
+        # 对于其他未知状态，也返回成功，但可以记录警告
+        logger.warning(f"[DEEPINSIGHT-QUERY] 未知项目状态: {completion_status} for project: {project_id}")
+        # 异步更新MongoDB（不阻塞响应）
+        import asyncio
+        asyncio.create_task(_update_mongodb_async(staff_code, project_id, query_result))
+
+        # 先返回响应给前端，不等待MongoDB更新完成
+        return JSONResponse(
+            status_code=200,
+            content={
+                "code": 0,
+                "message": "success",
+                "data": query_result
+            }
+        )
 
 
 async def _update_mongodb_async(staff_code: str, project_id: str, query_result: dict):
