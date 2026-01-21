@@ -19,10 +19,10 @@ export const PPT_TEMPLATES: PPTTemplate[] = [
     enabled: true,
   },
   {
-    id: "simple",
-    name: "中国移动简约模板",
-    description: "简洁商务风格，适合正式场合",
-    previewImage: "/agentV2/general-agent/ppt/ppt-templates/simple/simple.png",
+    id: "beta",
+    name: "聚智beta模板",
+    description: "智能优化PPT，支持图表、表格等多样化内容",
+    previewImage: "/agentV2/general-agent/ppt/ppt-templates/beta/beta.png",
     enabled: true,
   },
   {
@@ -30,6 +30,13 @@ export const PPT_TEMPLATES: PPTTemplate[] = [
     name: "中国移动科技模板",
     description: "现代科技感设计，适合科技类演示",
     previewImage: "/agentV2/general-agent/ppt/ppt-templates/tech/tech.png",
+    enabled: true,
+  },
+  {
+    id: "simple",
+    name: "中国移动简约模板",
+    description: "简洁商务风格，适合正式场合",
+    previewImage: "/agentV2/general-agent/ppt/ppt-templates/simple/simple.png",
     enabled: true,
   },
 ];

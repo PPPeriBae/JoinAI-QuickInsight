@@ -13,6 +13,7 @@ system: |-
   ## 输出格式
   - 严格使用**json**格式输出大纲。
   - 包含总标题title、主讲人speaker、日期date以及分页大纲pages。
+  - title字数不超过20字，speaker字数不超过10字。
   - pages中每页大纲包含页标题title以及内容sections，内容sections包含多个子标题section_title。
   - **子标题数量规则**：
     - 每页2–4个子标题；

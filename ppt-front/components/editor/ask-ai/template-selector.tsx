@@ -54,13 +54,16 @@ export function TemplateSelector({
             模板选择
           </header>
           <main className="px-4 pt-5 pb-6">
-            {/* 模板预览网格 */}
-            <div className="grid grid-cols-3 gap-4">
+            {/* 模板预览横向滚动 */}
+            <div className="flex gap-4 overflow-x-auto pb-2" style={{
+              scrollbarWidth: 'thin',
+              scrollbarColor: '#94a3b8 #e2e8f0'
+            }}>
               {PPT_TEMPLATES.map((template) => (
                 <div
                   key={template.id}
                   className={cn(
-                    "relative cursor-pointer rounded-lg border-2 transition-all duration-200 overflow-hidden",
+                    "relative cursor-pointer rounded-lg border-2 transition-all duration-200 overflow-hidden flex-shrink-0 w-[150px]",
                     {
                       "border-indigo-500 ring-2 ring-indigo-500/20":
                         selectedTemplate === template.id,

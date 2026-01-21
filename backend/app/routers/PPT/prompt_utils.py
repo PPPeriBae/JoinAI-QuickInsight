@@ -8,7 +8,7 @@ def get_prompt(prompt_file, template=""):
     
     Args:
         prompt_file: 提示词文件名（不含.yaml后缀）
-        template: 模板名称（cmit/simple/tech）
+        template: 模板名称（cmit/simple/tech/beta）
     
     Returns:
         dict: 提示词配置字典
@@ -26,7 +26,11 @@ def get_prompt(prompt_file, template=""):
         with open(template_path / "example.html", "r", encoding="utf-8") as f:
             example_html = f.read()
         # prompt["system"] = Template(prompt["system"]).render(css=css, example_html=example_html)
-        prompt["system"] = Template(prompt["system"]).render(example_html=example_html)
+        if template == "beta":
+            # 渲染 default_prompt，system无需渲染
+            prompt["default_prompt"] = Template(prompt["default_prompt"]).render(example_html=example_html)
+        else:
+            prompt["system"] = Template(prompt["system"]).render(example_html=example_html)
     else:
         # 其他prompt（outline, images）从prompts根目录加载
         prompt = yaml.safe_load((prompt_path / f"{prompt_file}.yaml").read_text(encoding="utf-8"))
