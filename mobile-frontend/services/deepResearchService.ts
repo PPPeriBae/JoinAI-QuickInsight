@@ -70,7 +70,7 @@ export const fetchProjectData = async (projectId: string, staffCode: string): Pr
     if (!staffCode) {
         throw new Error('Missing staffCode for deepinsight query');
     }
-
+    console.log('查询项目数据:', projectId);
     const runtimeConfig = getRuntimeConfig();
     const apiPrefix = runtimeConfig.VITE_API_PREFIX || '/joinai/vibe-coding/quick-insight/agentV2';
     const response = await fetch(`${apiPrefix}/general-agent/deepinsight/projects?project_id=${encodeURIComponent(projectId)}`, {
