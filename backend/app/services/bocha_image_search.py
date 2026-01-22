@@ -2,8 +2,10 @@
 博查图片搜索器
 
 支持公网/内网环境切换：
-- BOCHA_ENV=dev: 使用公网接口（Bearer Token）
-- BOCHA_ENV=prod: 使用内网接口（盘智，自定义 Header）
+- BOCHA_ENV=public: 使用公网接口（Bearer Token）
+- BOCHA_ENV=dev: 使用内网办公环境接口（磐智，自定义 Header）
+- BOCHA_ENV=test: 使用内网测试环境接口（磐智，自定义 Header）
+- BOCHA_ENV=prod: 使用内网生产环境接口（磐智，自定义 Header）
 """
 import requests
 import json
@@ -38,14 +40,36 @@ class BochaImageSearcher:
         self._env = settings.bocha_env.lower()
 
         if self._env == "prod":
-            # 内网模式（盘智）
+            # 生产环境
             self._app_key = settings.bocha_panzhi_app_key
             self._app_id = settings.bocha_panzhi_app_id
-            self._url = settings.bocha_panzhi_url
+            self._url = settings.bocha_panzhi_url_prod
 
             if not all([self._app_key, self._app_id, self._url]):
                 logger.warning("[BOCHA-IMAGE-SEARCH] 内网配置不完整，回退到公网")
-                self._env = "dev"
+                self._env = "public"
+                self._init_public(api_key, url)
+            else:
+                logger.info(f"[BOCHA-IMAGE-SEARCH] 使用内网接口: {self._url}")
+        elif self._env == "test":
+            # 测试环境
+            self._app_key = settings.bocha_panzhi_app_key
+            self._app_id = settings.bocha_panzhi_app_id
+            self._url = settings.bocha_panzhi_url_test
+            if not all([self._app_key, self._app_id, self._url]):
+                logger.warning("[BOCHA-IMAGE-SEARCH] 内网配置不完整，回退到公网")
+                self._env = "public"
+                self._init_public(api_key, url)
+            else:
+                logger.info(f"[BOCHA-IMAGE-SEARCH] 使用内网接口: {self._url}")
+        elif self._env == "dev":
+            # 办公环境
+            self._app_key = settings.bocha_panzhi_app_key
+            self._app_id = settings.bocha_panzhi_app_id
+            self._url = settings.bocha_panzhi_url
+            if not all([self._app_key, self._app_id, self._url]):
+                logger.warning("[BOCHA-IMAGE-SEARCH] 内网配置不完整，回退到公网")
+                self._env = "public"
                 self._init_public(api_key, url)
             else:
                 logger.info(f"[BOCHA-IMAGE-SEARCH] 使用内网接口: {self._url}")
@@ -54,7 +78,7 @@ class BochaImageSearcher:
 
     def _init_public(self, api_key, url):
         """初始化公网模式"""
-        self._env = "dev"
+        self._env = "public"
         self.api_key = api_key or settings.bocha_api_key
         self.url = (url or settings.bocha_ai_search_url).replace("web-search", "ai-search")
         logger.info(f"[BOCHA-IMAGE-SEARCH] 使用公网接口: {self.url}")

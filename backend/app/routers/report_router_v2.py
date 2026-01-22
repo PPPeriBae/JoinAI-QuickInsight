@@ -24,7 +24,6 @@ from fastapi import APIRouter, HTTPException, File, UploadFile, Form
 from fastapi.responses import StreamingResponse, Response
 import httpx
 
-from .juzhi_llm_api import create_openai_client
 from .report.file_utils import extract_text_and_images, get_file_title, validate_file_extension
 from .report.models import SSEEventType
 from .report.prompt.prompt_v3 import get_report_prompt as get_report_prompt_v3
@@ -50,6 +49,22 @@ from app.config import settings
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
+
+# 根据环境变量动态导入 LLM API 客户端
+# dev: 开发环境, test: 测试环境, prod: 生产环境
+if settings.app_env == "dev":
+    from .juzhi_llm_api import create_openai_client
+    logger.info(f"使用开发环境大模型API，app_env: {settings.app_env}")
+elif settings.app_env == "test":
+    from .juzhi_llm_api_ceshi import create_openai_client
+    logger.info(f"使用测试环境大模型API，app_env: {settings.app_env}")
+elif settings.app_env == "prod":
+    from .juzhi_llm_api_shengchan import create_openai_client
+    logger.info(f"使用生产环境大模型API，app_env: {settings.app_env}")
+else:
+    # 默认使用办公环境/开发环境
+    from .juzhi_llm_api import create_openai_client
+    logger.warning(f"未知的 app_env 值: {settings.app_env}，使用默认的开发环境 API")
 
 # 全局黑名单管理器和防盗链检测器（在应用启动时初始化）
 blacklist_manager: Optional[BlacklistManager] = None

@@ -12,12 +12,28 @@ import logging
 from typing import List
 import mimetypes
 import math
-
+from app.config import settings
 logger = logging.getLogger(__name__)
+
+# 根据环境变量动态导入 磐智 API 客户端
+# dev: 开发环境, test: 测试环境, prod: 生产环境
+if settings.app_env == "dev":
+    BASE_URL = "http://172.16.251.142:9050/html2pptx/test/upload" 
+    logger.info(f"使用开发环境聚智html2pptx_url:{BASE_URL}")
+elif settings.app_env == "test":
+    BASE_URL = "http://10.250.142.4:9050/html2pptx/test/upload"
+    logger.info(f"使用测试环境聚智html2pptx_url:{BASE_URL}")
+elif settings.app_env == "prod":
+    BASE_URL = "http://10.246.162.200:9050/html2pptx/test/upload"
+    logger.info(f"使用生产环境聚智html2pptx_url:{BASE_URL}")
+else:
+    # 默认使用办公环境
+    BASE_URL = "http://172.16.251.142:9050/html2pptx/test/upload" 
+    logger.info(f"使用开发环境聚智html2pptx_url:{BASE_URL}")
 
 # --- 配置 ---
 # BASE_URL = "http://10.246.162.200:9050/html2pptx/test/upload" # 生产
-BASE_URL = "http://172.16.251.142:9050/html2pptx/test/upload" # 本地
+# BASE_URL = "http://172.16.251.142:9050/html2pptx/test/upload" # 本地
 # BASE_URL = "http://10.250.142.4:9050/html2pptx/test/upload" # 测试
 TIMEOUT_SECONDS = 300 # 有些转换可能耗时较长
 appid = "mcptools"  # use your appid
