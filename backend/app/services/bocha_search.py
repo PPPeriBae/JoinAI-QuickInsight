@@ -2,8 +2,10 @@
 BoCha搜索统一封装
 
 支持公网/内网环境切换：
-- BOCHA_ENV=dev: 使用公网接口（Bearer Token）
-- BOCHA_ENV=prod: 使用内网接口（盘智，自定义 Header）
+- BOCHA_ENV=public: 使用公网接口（Bearer Token）
+- BOCHA_ENV=dev: 使用内网办公环境接口（磐智，自定义 Header）
+- BOCHA_ENV=test: 使用内网测试环境接口（磐智，自定义 Header）
+- BOCHA_ENV=prod: 使用内网生产环境接口（磐智，自定义 Header）
 """
 from __future__ import annotations
 
@@ -206,8 +208,10 @@ class BochaSearchService:
     统一处理BoCha AI/Web搜索
 
     支持公网/内网环境切换：
-    - BOCHA_ENV=dev: 使用公网接口
-    - BOCHA_ENV=prod: 使用内网接口（盘智）
+    - BOCHA_ENV=public: 使用公网接口（Bearer Token）
+    - BOCHA_ENV=dev: 使用内网办公环境接口（磐智，自定义 Header）
+    - BOCHA_ENV=test: 使用内网测试环境接口（磐智，自定义 Header）
+    - BOCHA_ENV=prod: 使用内网生产环境接口（磐智，自定义 Header）
     """
 
     def __init__(
@@ -229,14 +233,14 @@ class BochaSearchService:
         self._web_client = None
         self._internal_client = None
 
-        if self._env == "prod":
+        if self._env == "dev" or self._env == "test" or self._env == "prod":
             # 使用内网接口（盘智）
             if not all([internal_app_key, internal_app_id, internal_url]):
                 logger.warning(
                     "[BOCHA-SERVICE] 内网配置不完整，回退到公网。"
                     "请检查 BOCHA_PANZHI_APP_KEY, BOCHA_PANZHI_APP_ID, BOCHA_PANZHI_URL"
                 )
-                self._env = "dev"
+                self._env = "public"
             else:
                 logger.info(f"[BOCHA-SERVICE] 使用内网接口: {internal_url}")
                 self._internal_client = BochaInternalSearchClient(
@@ -248,7 +252,7 @@ class BochaSearchService:
                     )
                 )
 
-        if self._env == "dev":
+        if self._env == "public":
             # 使用公网接口
             if not api_key:
                 raise ValueError("BoCha搜索需要配置 api_key")
@@ -607,6 +611,12 @@ def get_bocha_search_service() -> BochaSearchService:
         env = settings.bocha_env.lower()
 
         logger.info(f"正在初始化BoCha搜索服务... (环境: {env})")
+        if env == "prod":
+            internal_url=settings.bocha_panzhi_url_prod
+        elif env == "test":
+            internal_url=settings.bocha_panzhi_url_test
+        elif env == "dev":
+            internal_url=settings.bocha_panzhi_url
 
         _cached_service = BochaSearchService(
             # 公网配置
@@ -617,7 +627,7 @@ def get_bocha_search_service() -> BochaSearchService:
             # 内网配置
             internal_app_key=settings.bocha_panzhi_app_key,
             internal_app_id=settings.bocha_panzhi_app_id,
-            internal_url=settings.bocha_panzhi_url,
+            internal_url=internal_url,
             # 环境
             env=env,
         )

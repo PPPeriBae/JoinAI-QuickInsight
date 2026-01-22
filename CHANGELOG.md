@@ -6,6 +6,110 @@
 
 ---
 
+## [Unreleased] - 2026-01-22
+
+### ✨ **新增多环境配置系统**
+
+**功能描述**：
+- 新增 `APP_ENV` 环境变量，支持 dev（办公环境）、test（测试环境）、prod（生产环境）三种运行环境
+- 实现后端服务根据环境变量自动切换 API 端点和配置
+- 移除硬编码的注释切换方式，提升配置管理的灵活性和可维护性
+
+**修改文件**：
+- [.env](.env)：
+  - 新增 `APP_ENV=test` 环境变量
+  - 更新博查搜索配置说明：`dev=办公环境, prod=生产环境, test=测试环境, public=公网环境`
+  - 新增 `BOCHA_PANZHI_URL_TEST` 和 `BOCHA_PANZHI_URL_PROD` 配置项
+  - 原 `BOCHA_PANZHI_URL` 改为办公环境（本地）使用
+
+- [backend/app/config.py](backend/app/config.py)：
+  - 新增 `app_env` 配置项，默认值为 "dev"
+  - 新增 `bocha_panzhi_url_test` 和 `bocha_panzhi_url_prod` 配置项
+
+**效果**：
+- ✅ 支持通过环境变量快速切换运行环境
+- ✅ 避免手动修改代码注释来切换环境
+- ✅ 提升部署效率和配置安全性
+
+---
+
+### 🔧 **优化后端路由环境切换机制**
+
+**功能描述**：
+- 后端路由模块根据 `APP_ENV` 环境变量动态导入对应环境的 LLM API 客户端
+- 移除硬编码的注释切换方式（`# 本地`、`# 生产`、`# 测试`）
+- 增加环境切换日志，便于调试和问题排查
+
+**修改文件**：
+- [backend/app/routers/ai.py](backend/app/routers/ai.py:25-44)：
+  - 移除硬编码的 import 注释
+  - 新增基于 `settings.app_env` 的动态 import 逻辑
+  - dev 环境使用 `juzhi_llm_api`
+  - test 环境使用 `juzhi_llm_api_ceshi`
+  - prod 环境使用 `juzhi_llm_api_shengchan`
+
+- [backend/app/routers/ppt.py](backend/app/routers/ppt.py:31-52)：
+  - 同 ai.py，实现动态环境切换
+
+- [backend/app/routers/report_router_v2.py](backend/app/routers/report_router_v2.py:53-67)：
+  - 同 ai.py，实现动态环境切换
+
+- [backend/app/routers/PPT/juzhi_html2pptx_new.py](backend/app/routers/PPT/juzhi_html2pptx_new.py:17-32)：
+  - 根据 `settings.app_env` 动态设置 `BASE_URL`
+  - dev: `http://172.16.251.142:9050/html2pptx/test/upload`
+  - test: `http://10.250.142.4:9050/html2pptx/test/upload`
+  - prod: `http://10.246.162.200:9050/html2pptx/test/upload`
+
+**效果**：
+- ✅ 代码更简洁，无需手动注释/取消注释
+- ✅ 环境切换更安全，减少人为错误
+- ✅ 日志记录清晰，便于问题定位
+
+---
+
+### 🔧 **优化博查搜索服务多环境支持**
+
+**功能描述**：
+- 博查搜索服务支持 dev/test/prod 三个环境的 URL 配置
+- 优化环境判断逻辑，将公网环境标识从 "dev" 改为 "public"
+- 增强环境配置的语义化和可读性
+
+**修改文件**：
+- [backend/app/services/bocha_search.py](backend/app/services/bocha_search.py:232-248)：
+  - 修改环境判断：`if self._env == "dev" or self._env == "test" or self._env == "prod"`
+  - 配置不完整时回退到 "public" 环境（原为 "dev"）
+  - 在 `get_bocha_search_service()` 中根据环境选择对应的 URL
+
+- [backend/app/services/bocha_image_search.py](backend/app/services/bocha_image_search.py:40-76)：
+  - 新增 test 环境支持（使用 `settings.bocha_panzhi_url_test`）
+  - 新增 dev 环境支持（使用 `settings.bocha_panzhi_url`）
+  - prod 环境使用 `settings.bocha_panzhi_url_prod`
+  - 公网环境标识改为 "public"
+
+**效果**：
+- ✅ 博查搜索支持完整的三环境配置
+- ✅ 环境标识更清晰（public vs dev）
+- ✅ 配置回退机制更合理
+
+---
+
+### 🎨 **前端模型配置调整**
+
+**功能描述**：
+- 临时注释掉 SiliconFlow 提供的 DeepSeek V3.2 和 V3.1 Terminus 模型
+- 保留模型配置代码，便于后续恢复
+
+**修改文件**：
+- [ppt-front/lib/providers.ts](ppt-front/lib/providers.ts:46-58)：注释 DeepSeek V3.2 和 V3.1 Terminus
+- [report-front/lib/providers.ts](report-front/lib/providers.ts:46-58)：注释 DeepSeek V3.2 和 V3.1 Terminus
+- [ui-front/lib/providers.ts](ui-front/lib/providers.ts:46-58)：注释 DeepSeek V3.2 和 V3.1 Terminus
+
+**效果**：
+- ✅ 前端模型选择列表更简洁
+- ✅ 保留代码便于后续恢复
+
+---
+
 ## [Unreleased] - 2025-12-23
 
 ### 🐛 **修复聚智快览引用链接无法跳转的问题**

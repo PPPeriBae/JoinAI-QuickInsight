@@ -22,16 +22,26 @@ from app.database import get_database
 from app.services.stats_service import StatsService
 from app.utils.logger import log_llm_request, log_llm_response
 from openai import AsyncOpenAI
-# 本地
-from .juzhi_llm_api import create_openai_client
-# 生产
-# from .juzhi_llm_api_shengchan import create_openai_client
-# 测试
-# from .juzhi_llm_api_ceshi import create_openai_client
+
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
 
+# 根据环境变量动态导入 LLM API 客户端
+# dev: 开发环境, test: 测试环境, prod: 生产环境
+if settings.app_env == "dev":
+    from .juzhi_llm_api import create_openai_client
+    logger.info(f"使用开发环境大模型API，app_env: {settings.app_env}")
+elif settings.app_env == "test":
+    from .juzhi_llm_api_ceshi import create_openai_client
+    logger.info(f"使用测试环境大模型API，app_env: {settings.app_env}")
+elif settings.app_env == "prod":
+    from .juzhi_llm_api_shengchan import create_openai_client
+    logger.info(f"使用生产环境大模型API，app_env: {settings.app_env}")
+else:
+    # 默认使用办公环境/开发环境
+    from .juzhi_llm_api import create_openai_client
+    logger.warning(f"未知的 app_env 值: {settings.app_env}，使用默认的开发环境 API")
 
 @router.post("/ask-ai")
 async def ask_ai(request: AIGenerateRequest):

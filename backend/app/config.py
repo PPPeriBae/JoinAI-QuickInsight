@@ -29,6 +29,9 @@ class Settings(BaseSettings):
 
     # 离线模式配置
     offline_mode: bool = False  # 禁用离线模式，使用真实AI API
+
+    # 运行环境
+    app_env: str = "dev" # dev=办公环境, test=测试环境, prod=生产环境
     
     # BoCha搜索配置
     # 环境切换：dev=公网, prod=内网（盘智）
@@ -44,6 +47,8 @@ class Settings(BaseSettings):
     bocha_panzhi_app_key: str = ""
     bocha_panzhi_app_id: str = ""
     bocha_panzhi_url: str = ""
+    bocha_panzhi_url_test: str = ""
+    bocha_panzhi_url_prod: str = ""
 
     # 模型配置
     # SiliconFlow API配置
