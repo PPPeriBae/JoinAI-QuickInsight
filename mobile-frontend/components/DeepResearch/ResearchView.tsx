@@ -64,6 +64,11 @@ export const ResearchView: React.FC<ResearchViewProps> = ({ data, isStreaming })
                 </div>
 
                 {/* Master Plan */}
+                {/* {rootNode && (
+                    <CollapsibleSection title="总体规划" icon={LayoutList} defaultOpen={isStreaming}>
+                        <NodeCard node={rootNode} isRoot={true} />
+                    </CollapsibleSection>
+                )} */}
                 {rootNode && (
                     <CollapsibleSection title="总体规划" icon={LayoutList} defaultOpen={!finalReport}>
                         <NodeCard node={rootNode} isRoot={true} />

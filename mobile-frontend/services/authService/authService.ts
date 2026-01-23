@@ -48,7 +48,7 @@ export const verifyTicket = async (ticket: string): Promise<AuthResponse> => {
                 app_key: appKey
             });
             const fullTokenUrl = `${tokenUrl}?${params.toString()}`;
-            console.log('[Auth] Fetching Access Token from:', fullTokenUrl);
+            console.log('[Auth] Fetching Access Token:',tokenUrl);
 
             const res = await fetch(fullTokenUrl, { method: 'POST' });
             if (!res.ok) {
@@ -103,7 +103,7 @@ export const verifyTicket = async (ticket: string): Promise<AuthResponse> => {
         const fullUrl = `${ssoUrl}?${queryString}`;
 
         console.log('[Auth] Verify URL:', ssoUrl);
-        console.log('[Auth] Business Params:', JSON.stringify(businessParams));
+        // console.log('[Auth] Business Params:', JSON.stringify(businessParams));
 
         const response = await fetch(fullUrl, {
             method: 'POST',

@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
-import { Copy, ThumbsUp, ThumbsDown, Check, X, Mail, RefreshCw, Download } from '../UI/Icons';
-import { Image as ImageIcon } from 'lucide-react';
+import { ThumbsUp, ThumbsDown, Check, X, Mail, RefreshCw } from '../UI/Icons';
 import html2canvas from 'html2canvas';
 import { getRuntimeConfig } from '../../src/utils/runtimeConfig';
 
@@ -310,14 +309,38 @@ ${content}
           className="p-2.5 text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-full transition-colors relative active:scale-95"
           title="复制内容"
         >
-          {copied ? <Check size={18} className="text-green-500" /> : <Copy size={18} />}
+          {copied ? <Check size={18} className="text-green-500" /> : (
+            <svg width="18px" height="18px" viewBox="0 0 38 38" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlnsXlink="http://www.w3.org/1999/xlink">
+              <title>批处理</title>
+              <g id="------图标" stroke="none" strokeWidth="1" fill="none" fillRule="evenodd">
+                <g id="图标" fillRule="nonzero" transform="translate(-864, -2649)">
+                  <g id="批处理" fillRule="evenodd" transform="translate(864, 2649)">
+                    <g id="icon/batch_processing-">
+                      <path d="M28,8 C29.1045695,8 30,8.8954305 30,10 L30,34 C30,35.1045695 29.1045695,36 28,36 L4,36 C2.8954305,36 2,35.1045695 2,34 L2,10 C2,8.8954305 2.8954305,8 4,8 L28,8 Z M26.44,11.56 L5.56,11.56 L5.56,32.44 L26.44,32.44 L26.44,11.56 Z M21.452599,15.4562335 L24,18 L14.1017575,28.3052822 L8.45441559,22.5455844 L11,20 L14.0999396,23.2122956 L21.452599,15.4562335 Z M34,2 C35.1045695,2 36,2.8954305 36,4 L36,27 L32.42,27 L32.42,5.58 L11,5.58 L11,2 L34,2 Z" id="批处理" fill="currentColor" fillRule="nonzero"></path>
+                      <rect id="矩形备份-19" x="0" y="0" width="38" height="38"></rect>
+                    </g>
+                  </g>
+                </g>
+              </g>
+            </svg>
+          )}
         </button>
         <button
           onClick={handleDownload}
           className="p-2.5 text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-full transition-colors active:scale-95"
           title="下载 HTML"
         >
-          <Download size={18} />
+          <svg width="18px" height="18px" viewBox="0 0 38 38" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlnsXlink="http://www.w3.org/1999/xlink">
+            <title>icon/download</title>
+            <g id="------图标" stroke="none" strokeWidth="1" fill="none" fillRule="evenodd">
+              <g id="图标" fillRule="nonzero" transform="translate(-739, -2146)">
+                <g id="icon/download" transform="translate(739, 2146)">
+                  <rect id="矩形备份-18" x="0" y="0" width="38" height="38"></rect>
+                  <path d="M6.55555556,19 L6.55555556,31.4444444 L31.4444444,31.4444444 L31.4444444,19 L35,19 L35,33.2222222 C35,34.2040618 34.2040618,35 33.2222222,35 L4.77777778,35 C3.79593822,35 3,34.2040618 3,33.2222222 L3,19 L6.55555556,19 Z M20.7777778,3 L20.7777778,15.4444444 L25.186389,15.4444444 C25.4318488,15.4444444 25.6308334,15.643429 25.6308334,15.8888889 C25.6308334,15.9898096 25.5964864,16.0877253 25.5334418,16.1665311 L19.3470528,23.8995173 C19.1937152,24.0911893 18.9140297,24.1222655 18.7223578,23.9689279 C18.696729,23.9484249 18.6734502,23.9251461 18.6529472,23.8995173 L12.4665582,16.1665311 C12.3132207,15.9748592 12.3442968,15.6951737 12.5359688,15.5418361 C12.6147746,15.4787914 12.7126904,15.4444444 12.813611,15.4444444 L17.2222222,15.4444444 L17.2222222,3 L20.7777778,3 Z" id="download-下载" fill="currentColor" fillRule="evenodd"></path>
+                </g>
+              </g>
+            </g>
+          </svg>
         </button>
 
         {messageId && (
@@ -326,7 +349,17 @@ ${content}
             className="p-2.5 text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-full transition-colors active:scale-95"
             title="保存为图片"
           >
-            <ImageIcon size={18} />
+            <svg width="18px" height="18px" viewBox="0 0 38 38" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlnsXlink="http://www.w3.org/1999/xlink">
+              <title>icon/picture</title>
+              <g id="------图标" stroke="none" strokeWidth="1" fill="none" fillRule="evenodd">
+                <g id="图标" fillRule="nonzero" transform="translate(-1242, -1767)">
+                  <g id="icon/picture" transform="translate(1242, 1767)">
+                    <path d="M33.413115,5 C34.2895274,5 35,5.71685791 35,6.60047404 L35,32.399526 C35,33.2834434 34.2715111,34 33.413115,34 L4.58688498,34 C3.7104726,34 3,33.2831421 3,32.399526 L3,6.60047404 C3,5.71655664 3.72848892,5 4.58688498,5 L33.413115,5 Z M25.4025953,18.7775836 L17.8221045,29.2293356 L11.0337314,22.3938211 L6.2,27.2591111 L6.2,30.7777778 L31.8,30.7777778 L31.8,27.5813333 L25.4025953,18.7775836 Z M31.8,8.22222222 L6.2,8.22222222 L6.2,22.9300556 L11.0337314,18.0647562 L17.4611268,24.5367864 L25.400264,13.5905436 L31.8,22.3983889 L31.8,8.22222222 Z M11.4,11.4444444 C12.5045695,11.4444444 13.4,12.3460932 13.4,13.4583333 C13.4,14.5705735 12.5045695,15.4722222 11.4,15.4722222 C10.2954305,15.4722222 9.4,14.5705735 9.4,13.4583333 C9.4,12.3460932 10.2954305,11.4444444 11.4,11.4444444 Z" id="photo-图片" fill="currentColor" fillRule="evenodd"></path>
+                    <rect id="矩形备份-18" x="0" y="0" width="38" height="38"></rect>
+                  </g>
+                </g>
+              </g>
+            </svg>
           </button>
         )}
 

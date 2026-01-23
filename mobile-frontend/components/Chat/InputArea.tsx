@@ -1,6 +1,6 @@
 
 import React, { useState, useRef, useEffect } from 'react';
-import { SendHorizontal, Mic, Plus, Globe, X, Camera, FileText, FileSpreadsheet, File as FileIcon, FileCode, Square, ArrowDown, Sparkles } from '../UI/Icons';
+import { SendHorizontal, Mic, Plus, Globe, X, Camera, FileText, FileSpreadsheet, File as FileIcon, FileCode, ArrowDown, Sparkles } from '../UI/Icons';
 import { HiChevronDoubleDown } from "react-icons/hi";
 import { Folder, Image as LucideImage, FileDigit, FileType, Brain, Settings, MessageSquare, MessageCircleMore } from 'lucide-react';
 import { bridgeService } from '../../services/bridgeService';
@@ -8,6 +8,7 @@ import { PermissionDialog } from '../UI/PermissionDialog';
 import { AppConfig } from '../../types';
 import { ConfigModal } from '../../components/DeepResearch/ConfigModal';
 import { SUPPORTED_MODELS, DEFAULT_MODEL } from '../../services/modelList';
+import { Tooltip } from '../UI/Tooltip';
 
 interface InputAreaProps {
   onSend: (message: string, file?: File | null, attachment?: { mimeType: string; data: string }, useSearch?: boolean, researchConfig?: AppConfig, model?: string) => void;
@@ -282,8 +283,20 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
                 onClick={onStopGeneration}
                 className="h-[38px] px-4 bg-white dark:bg-slate-800 rounded-full shadow-[0_2px_8px_rgba(0,0,0,0.08)] border border-gray-100 dark:border-slate-700 flex items-center gap-2 text-return text-gray-return dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors active:scale-95"
               >
-                <Square size={18} className="text-red-500 fill-red-500" />
-                停止生成
+                <svg width="18px" height="18px" viewBox="0 0 38 38" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlnsXlink="http://www.w3.org/1999/xlink">
+                  <title>icon/radio_check</title>
+                  <g id="------图标" stroke="none" strokeWidth="1" fill="none" fillRule="evenodd">
+                    <g id="图标" fillRule="nonzero" transform="translate(-1242, -2900)">
+                      <g id="icon/radio_check" transform="translate(1242, 2900)">
+                        <rect id="矩形备份-18" x="0" y="0" width="38" height="38"></rect>
+                        <g id="基本图标/单选框选中备份" strokeWidth="1" fillRule="evenodd" transform="translate(2, 2)" fill="#4A90E5">
+                          <path d="M17,0 C26.3888407,0 34,7.61115925 34,17 C34,26.3888407 26.3888407,34 17,34 C7.61115925,34 0,26.3888407 0,17 C0,7.61115925 7.61115925,0 17,0 Z M17,3.6 C9.59938435,3.6 3.6,9.59938435 3.6,17 C3.6,24.4006156 9.59938435,30.4 17,30.4 C24.4006156,30.4 30.4,24.4006156 30.4,17 C30.4,9.59938435 24.4006156,3.6 17,3.6 Z M17,8 C21.9705627,8 26,12.0294373 26,17 C26,21.9705627 21.9705627,26 17,26 C12.0294373,26 8,21.9705627 8,17 C8,12.0294373 12.0294373,8 17,8 Z" id="Shape"></path>
+                        </g>
+                      </g>
+                    </g>
+                  </g>
+                </svg>
+                停止回答
               </button>
             )}
 
@@ -343,13 +356,14 @@ export const InputArea: React.FC<InputAreaProps> = ({ onSend, isLoading, onStopG
 
             {mode === 'chat' && (
               <>
-                <button
-                  onClick={() => onModeChange?.('research')}
-                  className={`p-2.5 rounded-full transition-all duration-300 flex-shrink-0 active:scale-95 text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800`}
-                  title="Switch to Deep Research"
-                >
-                  <Globe size={20} />
-                </button>
+                <Tooltip content="DeepResearch模式" position="top" align="start">
+                  <button
+                    onClick={() => onModeChange?.('research')}
+                    className={`p-2.5 rounded-full transition-all duration-300 flex-shrink-0 active:scale-95 text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800`}
+                  >
+                    <Globe size={20} />
+                  </button>
+                </Tooltip>
 
                 {/* Model Selector */}
                 <div className="relative" ref={modelSelectorRef}>

@@ -10,7 +10,7 @@ interface NodeCardProps {
 }
 
 export const NodeCard: React.FC<NodeCardProps> = ({ node, isRoot = false }) => {
-    const [isExpanded, setIsExpanded] = useState(isRoot);
+    const [isExpanded, setIsExpanded] = useState(false);
 
     const executionDetails = node.aux_data?.execution_details;
     let fullResult = node.aux_data?.full_result;
