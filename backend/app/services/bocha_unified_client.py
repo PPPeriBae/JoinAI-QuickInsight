@@ -2,8 +2,10 @@
 统一博查搜索客户端
 
 根据 BOCHA_ENV 环境变量自动选择公网或内网接口：
-- dev: 使用公网接口（Bearer Token 认证）
-- prod: 使用内网接口（自定义 Header 认证）
+- BOCHA_ENV=public: 使用公网接口（Bearer Token）
+- BOCHA_ENV=dev: 使用内网办公环境接口（磐智，自定义 Header）
+- BOCHA_ENV=test: 使用内网测试环境接口（磐智，自定义 Header）
+- BOCHA_ENV=prod: 使用内网生产环境接口（磐智，自定义 Header）
 
 返回格式完全一致，业务代码无需关心底层实现。
 """
@@ -75,12 +77,12 @@ class BochaUnifiedClient:
     @property
     def is_internal(self) -> bool:
         """是否使用内网接口"""
-        return self.env == "prod"
+        return self._env in ["dev", "test", "prod"]
     
     @property
     def is_public(self) -> bool:
         """是否使用公网接口"""
-        return self.env == "dev"
+        return self.env == "public"
     
     async def search(
         self,

@@ -3,16 +3,13 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 
 // 版本信息数据
 const VERSION_INFO = {
-  version: "v0.2.0",
-  buildDate: "2025-08-28",
-  content: `🎉 聚智PPT助手正式上线！！！
-    ✅ 任意文档生成大纲
-    ✅ 大纲生成移动样式PPT，前端渲染预览
-    ✅ 在线简单编辑
-    ✅ 无损HTML2PPT转换，下载至本地文件`,
-  upcoming: `💥 带图片生成 
-    💥 复杂编辑功能
-    💥 更多样式支持`,
+  version: "v0.1.0",
+  buildDate: "2026-01-22",
+  content: `🎉 聚智快览v0.1.0正式上线！！！
+    ✅ 用精准搜索，汇聚权威知识；
+    ✅ 用智能解析，梳理多维信息；
+    ✅ 用美学设计，融合图文表达。`,
+  upcoming: `💥 更多样式支持`,
 };
 
 export function VersionInfo() {
