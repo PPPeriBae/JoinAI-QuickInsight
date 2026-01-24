@@ -2,6 +2,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 
 import { Message, Role, AppConfig, NodeData } from './types';
+import noAuthImage from './public/no-auth.png';
 
 import { searchWeb } from './services/bochaService';
 // import { generateReport, ReportEvent } from './services/reportService';
@@ -110,6 +111,25 @@ const App: React.FC = () => {
       setHistoryStatus('loaded');
       if (uniqueHistory.length > 0) {
         setShowScrollBottom(true);
+      }
+
+      // Check for running research tasks in history and resume polling
+      for (const msg of uniqueHistory) {
+        if (msg.meta?.researchState) {
+          const projectStatus = msg.meta.researchState.project?.status;
+          const projectId = msg.meta.researchState.project?.id;
+
+          if (projectStatus === 'running' && projectId) {
+            console.log(`Found running research task in history: ${projectId}`);
+            // Resume polling for this task
+            resumeHistoryResearchTask({
+              projectId,
+              messageId: msg.id,
+              userQuery: msg.meta.researchState.project.goal || '',
+              staffCode: code
+            });
+          }
+        }
       }
     } catch (err) {
       console.error("Failed to load history", err);
@@ -282,7 +302,14 @@ const App: React.FC = () => {
   };
 
   useEffect(() => {
-    scrollToBottom();
+    // Check if the last message is a DeepInsight message that's streaming
+    const lastMessage = messages[messages.length - 1];
+    const isDeepInsightStreaming = lastMessage?.meta?.researchState && lastMessage?.isStreaming;
+
+    // Only auto-scroll for Report mode, not for DeepInsight mode
+    if (!isDeepInsightStreaming) {
+      scrollToBottom();
+    }
   }, [messages]);
 
   // Initial scroll on load/restore
@@ -338,6 +365,7 @@ const App: React.FC = () => {
             isStreaming: false,
             meta: {
               ...updated[lastIndex].meta,
+              stopped: true,
               steps: updated[lastIndex].meta?.steps?.map(step => {
                 if (step.status === 'loading') {
                   const duration = step.timestamp ? Math.floor((Date.now() - step.timestamp) / 1000) : 0;
@@ -368,43 +396,48 @@ const App: React.FC = () => {
     }]);
   };
 
-  // Resume research task from localStorage
-  const resumeResearchTask = async (task: { projectId: string; messageId: string; userQuery: string; staffCode: string }) => {
+  const getProjectStatus = (data: any): string | undefined => {
+    // Check both status and completion_status fields
+    const status = data?.project?.status || data?.project?.completion_status;
+    // Normalize status values - handle various failure states
+    if (status === 'error' || status === 'failure' || status === 'failed') {
+      return 'failed';
+    }
+    console.log('获取项目data:', data);
+    console.log('获取项目状态Status:', status);
+    return status;
+  };
+
+  // Resume research task from history messages
+  const resumeHistoryResearchTask = async (task: { projectId: string; messageId: string; userQuery: string; staffCode: string }) => {
     try {
-      // Check if message already exists to avoid duplicates
-      const existingMsg = messages.find(m => m.id === task.messageId);
-
       // Fetch latest project data
+      console.log('恢复研究任务:');
       const data = await fetchProjectData(task.projectId, task.staffCode);
+      const initialStatus = getProjectStatus(data);
 
-      if (existingMsg) {
-        // Update existing message with latest research state
-        setMessages(prev => prev.map(msg => {
-          if (msg.id !== task.messageId) return msg;
-          return {
-            ...msg,
-            isStreaming: data.project.status === 'running',
-            meta: { ...msg.meta, researchState: data }
-          };
-        }));
-      } else {
-        // Create message with research state
-        const restoredMessage: Message = {
-          id: task.messageId,
-          role: Role.MODEL,
-          content: '',
-          timestamp: Date.now(),
-          isStreaming: data.project.status === 'running',
-          meta: {
-            researchState: data
-          }
+      // Update history message with latest research state
+      setHistoryMessages(prev => prev.map(msg => {
+        if (msg.id !== task.messageId) return msg;
+
+        // Handle different status states
+        let messageContent = msg.content;
+        if (initialStatus === 'running') {
+          messageContent = ''; // Content will be shown from ResearchView
+        } else if (initialStatus === 'failed') {
+          messageContent = '服务器繁忙，请稍后尝试';
+        }
+
+        return {
+          ...msg,
+          content: messageContent,
+          isStreaming: initialStatus === 'running',
+          meta: { ...msg.meta, researchState: data }
         };
-
-        setMessages(prev => [...prev, restoredMessage]);
-      }
+      }));
 
       // If still running, continue polling
-      if (data.project.status === 'running') {
+      if (initialStatus === 'running') {
         let isComplete = false;
         const pollIntervals = [2000, 5000, 10000];
         let pollIndex = 0;
@@ -418,16 +451,169 @@ const App: React.FC = () => {
 
             if (stopGenerationRef.current) break;
 
-            setMessages(prev => prev.map(msg => {
+            const updatedStatus = getProjectStatus(updatedData);
+
+            // Update message based on status
+            setHistoryMessages(prev => prev.map(msg => {
               if (msg.id !== task.messageId) return msg;
+
+              let messageContent = msg.content;
+              if (updatedStatus === 'failed') {
+                messageContent = '服务器繁忙，请稍后尝试';
+              } else if (updatedStatus === 'completed') {
+                messageContent = ''; // Will show full_result from ResearchView
+              }
+
               return {
                 ...msg,
-                isStreaming: updatedData.project.status === 'running',
+                content: messageContent,
+                isStreaming: updatedStatus === 'running',
                 meta: { ...msg.meta, researchState: updatedData }
               };
             }));
 
-            if (updatedData.project.status !== 'running') {
+            if (updatedStatus !== 'running') {
+              isComplete = true;
+            } else {
+              pollIndex += 1;
+            }
+          } catch (e) {
+            console.error("History resume polling error", e);
+            // Update message to show error
+            setHistoryMessages(prev => prev.map(msg => {
+              if (msg.id !== task.messageId) return msg;
+              return {
+                ...msg,
+                content: '服务器繁忙，请稍后尝试',
+                isStreaming: false,
+                meta: {
+                  ...msg.meta,
+                  researchState: msg.meta.researchState ? {
+                    ...msg.meta.researchState,
+                    project: {
+                      ...msg.meta.researchState.project,
+                      status: 'failed'
+                    }
+                  } : msg.meta.researchState
+                }
+              };
+            }));
+            break;
+          }
+        }
+      }
+    } catch (err) {
+      console.error("Failed to resume history research task:", err);
+      // Update message to show error
+      setHistoryMessages(prev => prev.map(msg => {
+        if (msg.id !== task.messageId) return msg;
+        return {
+          ...msg,
+          content: '服务器繁忙，请稍后尝试',
+          isStreaming: false,
+          meta: {
+            ...msg.meta,
+            researchState: msg.meta.researchState ? {
+              ...msg.meta.researchState,
+              project: {
+                ...msg.meta.researchState.project,
+                status: 'failed'
+              }
+            } : msg.meta.researchState
+          }
+        };
+      }));
+    }
+  };
+
+  // Resume research task from localStorage
+  const resumeResearchTask = async (task: { projectId: string; messageId: string; userQuery: string; staffCode: string }) => {
+    try {
+      // Check if message already exists to avoid duplicates
+      const existingMsg = messages.find(m => m.id === task.messageId);
+
+      // Fetch latest project data
+      const data = await fetchProjectData(task.projectId, task.staffCode);
+      const initialStatus = getProjectStatus(data);
+
+      if (existingMsg) {
+        // Update existing message with latest research state
+        setMessages(prev => prev.map(msg => {
+          if (msg.id !== task.messageId) return msg;
+
+          // Handle different status states
+          let messageContent = msg.content;
+          if (initialStatus === 'running') {
+            messageContent = ''; // Content will be shown from ResearchView
+          } else if (initialStatus === 'failed') {
+            messageContent = '服务器繁忙，请稍后尝试';
+          }
+
+          return {
+            ...msg,
+            content: messageContent,
+            isStreaming: initialStatus === 'running',
+            meta: { ...msg.meta, researchState: data }
+          };
+        }));
+      } else {
+        // Create message with research state
+        let messageContent = '';
+        if (initialStatus === 'failed') {
+          messageContent = '服务器繁忙，请稍后尝试';
+        }
+
+        const restoredMessage: Message = {
+          id: task.messageId,
+          role: Role.MODEL,
+          content: messageContent,
+          timestamp: Date.now(),
+          isStreaming: initialStatus === 'running',
+          meta: {
+            researchState: data
+          }
+        };
+
+        setMessages(prev => [...prev, restoredMessage]);
+      }
+
+      // If still running, continue polling
+      if (initialStatus === 'running') {
+        let isComplete = false;
+        const pollIntervals = [2000, 5000, 10000];
+        let pollIndex = 0;
+
+        while (!isComplete && mainRef.current) {
+          if (stopGenerationRef.current) break;
+
+          try {
+            await new Promise(r => setTimeout(r, pollIntervals[Math.min(pollIndex, pollIntervals.length - 1)]));
+            const updatedData = await fetchProjectData(task.projectId, task.staffCode);
+
+            if (stopGenerationRef.current) break;
+
+            const updatedStatus = getProjectStatus(updatedData);
+
+            // Update message based on status
+            setMessages(prev => prev.map(msg => {
+              if (msg.id !== task.messageId) return msg;
+
+              let messageContent = msg.content;
+              if (updatedStatus === 'failed') {
+                messageContent = '服务器繁忙，请稍后尝试';
+              } else if (updatedStatus === 'completed') {
+                messageContent = ''; // Will show full_result from ResearchView
+              }
+
+              return {
+                ...msg,
+                content: messageContent,
+                isStreaming: updatedStatus === 'running',
+                meta: { ...msg.meta, researchState: updatedData }
+              };
+            }));
+
+            if (updatedStatus !== 'running') {
               isComplete = true;
               removeResearchTask(task.projectId);
             } else {
@@ -435,15 +621,56 @@ const App: React.FC = () => {
             }
           } catch (e) {
             console.error("Resume polling error", e);
+            // Update message to show error
+            setMessages(prev => prev.map(msg => {
+              if (msg.id !== task.messageId) return msg;
+              return {
+                ...msg,
+                content: '服务器繁忙，请稍后尝试',
+                isStreaming: false,
+                meta: {
+                  ...msg.meta,
+                  researchState: msg.meta.researchState ? {
+                    ...msg.meta.researchState,
+                    project: {
+                      ...msg.meta.researchState.project,
+                      status: 'failed'
+                    }
+                  } : msg.meta.researchState
+                }
+              };
+            }));
+            removeResearchTask(task.projectId);
             break;
           }
         }
       } else {
-        // Task already completed, remove from localStorage
+        // Task already completed or failed, remove from localStorage
         removeResearchTask(task.projectId);
       }
     } catch (err) {
       console.error("Failed to resume research task:", err);
+      // Update message to show error
+      setMessages(prev => prev.map(msg => {
+        if (msg.id === task.messageId) {
+          return {
+            ...msg,
+            content: '服务器繁忙，请稍后尝试',
+            isStreaming: false,
+            meta: {
+              ...msg.meta,
+              researchState: msg.meta.researchState ? {
+                ...msg.meta.researchState,
+                project: {
+                  ...msg.meta.researchState.project,
+                  status: 'failed'
+                }
+              } : msg.meta.researchState
+            }
+          };
+        }
+        return msg;
+      }));
       removeResearchTask(task.projectId);
     }
   };
@@ -594,26 +821,56 @@ const App: React.FC = () => {
         let pollIndex = 0;
         while (!isComplete && mainRef.current) { // Basic mounted check
           if (stopGenerationRef.current) {
+            // Update message state before breaking
+            // setMessages(prev => prev.map(msg => {
+            //   if (msg.id !== modelMsgId) return msg;
+            //   return {
+            //     ...msg,
+            //     content: msg.content || '灵犀已停止思考',
+            //     isStreaming: false,
+            //     meta: { ...msg.meta }
+            //   };
+            // }));
             break;
           }
           try {
             const data = await fetchProjectData(project.id, staffCodeRef.current);
 
             if (stopGenerationRef.current) {
+              // Update message state before breaking
+              // setMessages(prev => prev.map(msg => {
+              //   if (msg.id !== modelMsgId) return msg;
+              //   return {
+              //     ...msg,
+              //     content: msg.content || '灵犀已停止思考',
+              //     isStreaming: false,
+              //     meta: { ...msg.meta, researchState: data }
+              //   };
+              // }));
               break;
             }
 
+            const updatedStatus = getProjectStatus(data);
+
             setMessages(prev => prev.map(msg => {
               if (msg.id !== modelMsgId) return msg;
-              if (stopGenerationRef.current) return msg;
+
+              let messageContent = msg.content;
+              if (updatedStatus === 'failed') {
+                messageContent = '服务器繁忙，请稍后尝试';
+              } else if (updatedStatus === 'completed') {
+                messageContent = '';
+              }
+
               return {
                 ...msg,
-                isStreaming: data.project.status === 'running',
+                content: messageContent,
+                isStreaming: updatedStatus === 'running',
                 meta: { ...msg.meta, researchState: data }
               };
             }));
 
-            if (data.project.status !== 'running') {
+            if (updatedStatus !== 'running') {
               isComplete = true;
               // Remove completed task from localStorage
               removeResearchTask(data.project.id);
@@ -624,6 +881,26 @@ const App: React.FC = () => {
             }
           } catch (e) {
             console.error("Polling error", e);
+            setMessages(prev => prev.map(msg => {
+              if (msg.id !== modelMsgId) return msg;
+              return {
+                ...msg,
+                content: '服务器繁忙，请稍后尝试',
+                isStreaming: false,
+                meta: {
+                  ...msg.meta,
+                  researchState: msg.meta.researchState ? {
+                    ...msg.meta.researchState,
+                    project: {
+                      ...msg.meta.researchState.project,
+                      status: 'failed'
+                    }
+                  } : msg.meta.researchState
+                }
+              };
+            }));
+            // Remove failed task from localStorage
+            removeResearchTask(project.id);
             break;
           }
         }
@@ -857,7 +1134,7 @@ const App: React.FC = () => {
     return (
       <div className="h-screen w-full flex items-center justify-center bg-[#f8fafc] dark:bg-slate-950 text-gray-500">
         <div className="flex flex-col items-center gap-2">
-          <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin"></div>
+          {/* <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin"></div> */}
           {/* <span>正在验证权限...</span> */}
         </div>
       </div>
@@ -866,27 +1143,26 @@ const App: React.FC = () => {
 
   if (!isAuthorized) {
     return (
-      <div className="h-screen w-full flex items-center justify-center bg-[#f8fafc] dark:bg-slate-950">
-        <div className="flex flex-col items-center gap-4 max-w-sm text-center px-4 animate-fade-in">
-          <div className="w-16 h-16 bg-red-100 dark:bg-red-900/30 rounded-2xl flex items-center justify-center mb-2 shadow-sm">
-            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-red-600 dark:text-red-400">
-              <circle cx="12" cy="12" r="10"></circle>
-              <line x1="12" y1="8" x2="12" y2="12"></line>
-              <line x1="12" y1="16" x2="12.01" y2="16"></line>
-            </svg>
-          </div>
-          <div>
-            <h1 className="text-xl font-bold text-gray-900 dark:text-white mb-2">认证失败</h1>
-            <p className="text-gray-500 dark:text-gray-400 text-sm">
-              {authError || '未提供有效的身份验证凭据 (Ticket)，请从灵犀助手重新进入。'}
-            </p>
-          </div>
-          {authError && (
-            <div className="mt-4 p-3 bg-gray-100 dark:bg-slate-800 rounded-lg text-xs text-left w-full overflow-x-auto break-all font-mono text-gray-600 dark:text-gray-400">
-              {authError}
-            </div>
-          )}
+      <div className="h-screen w-full flex flex-col items-center justify-center bg-[#f8fafc] dark:bg-slate-950 p-4">
+        <img
+          src={noAuthImage}
+          alt="无权限"
+          className="max-w-full object-contain"
+          style={{ width: 280, height: 'auto' }}
+        />
+        <div
+          className="mt-4 mb-8 text-center px-4"
+          style={{ fontSize: 18, color: '#666666' }}
+        >
+          {'抱歉,您暂无访问权限'}
         </div>
+        {/* <button
+          onClick={() => window.history.back()}
+          className="flex items-center justify-center rounded-lg text-white active:scale-95 transition-transform"
+          style={{ width: 280, height: 48, backgroundColor: '#4A90E5', fontSize: 16 }}
+        >
+          返回
+        </button> */}
       </div>
     );
   }
@@ -990,16 +1266,32 @@ const App: React.FC = () => {
                       ? rootNode.aux_data.full_result
                       : null;
 
+                    // Check task status
+                    const projectStatus = msg.meta.researchState.project?.status;
+                    const isTaskRunning = projectStatus === 'running' && !msg.meta?.stopped;
+                    const isTaskFailed = projectStatus === 'failed';
+                    const isTaskCompleted = projectStatus === 'completed';
+
+                    // Determine content to display
+                    let displayContent = '';
+                    if (isTaskFailed) {
+                      displayContent = msg.content || '服务器繁忙，请稍后尝试';
+                    } else if (isTaskCompleted && finalReport) {
+                      displayContent = finalReport;
+                    } else if (!isTaskRunning && msg.content) {
+                      displayContent = msg.content;
+                    }
+
                     return (
                       <React.Fragment key={msg.id}>
-                        <div className="w-full max-w-3xl mx-auto px-4 py-4 animate-fade-in">
-                          <ResearchView data={msg.meta.researchState} isStreaming={false} />
+                        <div className="w-full max-w-3xl mx-auto px-4 mb-[20px] animate-fade-in">
+                          <ResearchView data={msg.meta.researchState} isStreaming={isTaskRunning} />
                         </div>
-                        {(finalReport || msg.content) && (
+                        {(displayContent || isTaskRunning) && (
                           <ModelMessage
                             id={`${msg.id}-report`}
-                            content={finalReport || msg.content || ''}
-                            isStreaming={false}
+                            content={displayContent}
+                            isStreaming={isTaskRunning}
                           />
                         )}
                       </React.Fragment>
@@ -1022,9 +1314,9 @@ const App: React.FC = () => {
                   );
                 })}
                 <div ref={historyEndRef} className="w-full flex items-center justify-center py-[10px]">
-                  <div className="h-[1px] flex-1 bg-gray-200 dark:bg-slate-800 mx-4"></div>
+                  {/* <div className="h-[1px] flex-1 bg-gray-200 dark:bg-slate-800 mx-4"></div>
                   <span className="text-[10px] text-[#a2a2a2]">以上是历史消息</span>
-                  <div className="h-[1px] flex-1 bg-gray-200 dark:bg-slate-800 mx-4"></div>
+                  <div className="h-[1px] flex-1 bg-gray-200 dark:bg-slate-800 mx-4"></div> */}
                 </div>
               </>
             )}
@@ -1052,16 +1344,32 @@ const App: React.FC = () => {
                   ? rootNode.aux_data.full_result
                   : null;
 
+                // Check task status
+                const projectStatus = msg.meta.researchState.project?.status;
+                const isTaskRunning = projectStatus === 'running' && !msg.meta?.stopped;
+                const isTaskFailed = projectStatus === 'failed';
+                const isTaskCompleted = projectStatus === 'completed';
+
+                // Determine content to display
+                let displayContent = '';
+                if (isTaskFailed) {
+                  displayContent = msg.content || '服务器繁忙，请稍后尝试';
+                } else if (isTaskCompleted && finalReport) {
+                  displayContent = finalReport;
+                } else if (!isTaskRunning && msg.content) {
+                  displayContent = msg.content;
+                }
+
                 return (
                   <React.Fragment key={msg.id}>
-                    <div className="w-full max-w-3xl mx-auto px-4 py-4 animate-fade-in">
-                      <ResearchView data={msg.meta.researchState} isStreaming={msg.isStreaming} />
+                    <div className="w-full max-w-3xl mx-auto px-4 mb-[20px] animate-fade-in">
+                      <ResearchView data={msg.meta.researchState} isStreaming={isTaskRunning} />
                     </div>
-                    {(finalReport || msg.content || msg.isStreaming) && (
+                    {(displayContent || isTaskRunning) && (
                       <ModelMessage
                         id={`${msg.id}-report`}
-                        content={finalReport || msg.content || ''}
-                        isStreaming={msg.isStreaming}
+                        content={displayContent}
+                        isStreaming={isTaskRunning}
                       />
                     )}
                   </React.Fragment>
