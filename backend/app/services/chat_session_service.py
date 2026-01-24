@@ -205,6 +205,58 @@ class ChatSessionService:
         except PyMongoError as e:
             logger.error(f"获取消息数量失败: {e}", exc_info=True)
             return 0
+
+    async def update_message(
+        self,
+        staff_code: str,
+        message_id: str,
+        content: Optional[str] = None,
+        status: Optional[str] = None,
+        metadata_updates: Optional[Dict[str, Any]] = None
+    ) -> bool:
+        """
+        更新指定消息内容或元数据
+
+        Args:
+            staff_code: 用户staffCode标识
+            message_id: 消息ID
+            content: 更新后的内容（可选）
+            status: 状态（generating/stopped/done/error）（可选）
+            metadata_updates: 需要合并的metadata字段（可选）
+
+        Returns:
+            是否更新成功
+        """
+        try:
+            now = datetime.utcnow()
+            set_fields: Dict[str, Any] = {"updated_at": now}
+
+            if content is not None:
+                set_fields["messages.$.content"] = content
+
+            if status is not None:
+                set_fields["messages.$.status"] = status
+
+            if metadata_updates:
+                for key, value in metadata_updates.items():
+                    set_fields[f"messages.$.metadata.{key}"] = value
+
+            result = await self.collection.update_one(
+                {"staff_code": staff_code, "messages.message_id": message_id},
+                {"$set": set_fields}
+            )
+
+            if result.modified_count > 0:
+                logger.info(
+                    f"消息已更新: staffCode={staff_code}, message_id={message_id}, status={status}"
+                )
+                return True
+
+            logger.warning(f"消息未更新: staffCode={staff_code}, message_id={message_id}")
+            return False
+        except PyMongoError as e:
+            logger.error(f"更新消息失败: {e}", exc_info=True)
+            return False
     
     async def clear_session(self, staff_code: str) -> bool:
         """
@@ -242,4 +294,3 @@ def get_chat_session_service(db: AsyncIOMotorDatabase) -> ChatSessionService:
         ChatSessionService实例
     """
     return ChatSessionService(db)
-

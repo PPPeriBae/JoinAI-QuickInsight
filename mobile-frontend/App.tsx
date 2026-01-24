@@ -6,7 +6,7 @@ import noAuthImage from './public/no-auth.png';
 
 import { searchWeb } from './services/bochaService';
 // import { generateReport, ReportEvent } from './services/reportService';
-import { sendChatRequest, ChatEvent, getChatHistory } from './services/chatServices';
+import { sendChatRequest, ChatEvent, getChatHistory, stopChatRequest } from './services/chatServices';
 import { startProject, fetchProjectData } from './services/deepResearchService';
 import { ModelMessage } from './components/Chat/ModelMessage';
 import { UserMessage } from './components/Chat/UserMessage';
@@ -350,6 +350,13 @@ const App: React.FC = () => {
     if (isLoading) {
       setIsLoading(false);
       stopGenerationRef.current = true;
+      const lastMessage = messages[messages.length - 1];
+      const backendId = lastMessage?.meta?.backendId;
+      if (backendId && staffCodeRef.current) {
+        stopChatRequest(backendId, staffCodeRef.current).catch(err => {
+          console.warn('Stop request failed:', err);
+        });
+      }
       if (abortControllerRef.current) {
         abortControllerRef.current.abort();
         abortControllerRef.current = null;
@@ -1036,6 +1043,9 @@ const App: React.FC = () => {
               break;
             case 'generate_start':
               stepStartTimes[1] = Date.now();
+              if (event.data.message_id) {
+                newMeta.backendId = event.data.message_id;
+              }
               if (newSteps[1]) newSteps[1] = {
                 ...newSteps[1],
                 status: 'loading',

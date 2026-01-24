@@ -226,3 +226,33 @@ export const getChatHistory = async (staffCode: string): Promise<Message[]> => {
         };
     });
 };
+
+export const stopChatRequest = async (messageId: string, staffCode: string) => {
+    if (!staffCode) {
+        throw new Error('Missing staffCode for stop request');
+    }
+
+    const runtimeConfig = getRuntimeConfig();
+    const apiPrefix = runtimeConfig.VITE_API_PREFIX || '/joinai/vibe-coding/quick-insight/agentV2';
+    const response = await fetch(`${apiPrefix}/general-agent/chat/stop`, {
+        method: 'POST',
+        headers: {
+            'Authorization': `Bearer ${staffCode}`,
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ message_id: messageId })
+    });
+
+    if (!response.ok) {
+        let errorMsg = `HTTP error! status: ${response.status}`;
+        try {
+            const errorData = await response.json();
+            if (errorData.message) errorMsg += `: ${errorData.message}`;
+        } catch {
+            // ignore
+        }
+        throw new Error(errorMsg);
+    }
+
+    return response.json();
+};
