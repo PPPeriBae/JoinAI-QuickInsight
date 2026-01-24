@@ -268,7 +268,7 @@ class BochaSearchService:
     @property
     def is_internal(self) -> bool:
         """是否使用内网接口"""
-        return self._env == "prod"
+        return self._env in ["dev", "test", "prod"]
 
     async def search(
         self,

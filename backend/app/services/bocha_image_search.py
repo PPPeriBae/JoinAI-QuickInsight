@@ -111,7 +111,7 @@ class BochaImageSearcher:
     @property
     def is_internal(self):
         """是否使用内网接口"""
-        return self._env == "prod"
+        return self._env in ["dev", "test", "prod"]
 
     def search(self, query, category="all", count=10):
         """
