@@ -1,0 +1,17 @@
+services:
+  mobile-frontend-dev:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    ports:
+      - "8090:8090" # 如果你要 8090
+    environment:
+      - CHOKIDAR_USEPOLLING=true
+      - CHOKIDAR_INTERVAL=100
+    env_file:
+      - ./.env.local
+    volumes:
+      - .:/app
+      - /app/node_modules
+    platform: linux/arm64
+
