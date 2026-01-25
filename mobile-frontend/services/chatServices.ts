@@ -48,6 +48,30 @@ export interface ChatEvent {
     data: any;
 }
 
+export interface ChatTaskRuntime {
+    content_partial?: string;
+    steps?: any[];
+    search_results?: any;
+    images?: Record<string, any>;
+}
+
+export interface ChatTaskItem {
+    task_id: string;
+    mode: 'report' | 'ui' | 'ppt' | 'deepinsight';
+    status: string;
+    stop_reason?: string;
+    assistant_message_id?: string;
+    user_message_id?: string;
+    user_query?: string;
+    use_search?: boolean;
+    search_type?: string;
+    file_name?: string;
+    model?: string;
+    project_id?: string;
+    updated_at?: string;
+    runtime?: ChatTaskRuntime;
+}
+
 export const sendChatRequest = async (
     request: ChatRequest,
     staffCode: string,
@@ -194,6 +218,36 @@ export const getChatHistory = async (staffCode: string): Promise<Message[]> => {
             });
         }
 
+        if (Array.isArray(meta.steps)) {
+            const searchSources = Array.isArray(meta.search_results?.sources)
+                ? meta.search_results.sources.map((item: any) => ({
+                    title: item.title,
+                    url: item.url,
+                    snippet: item.snippet
+                }))
+                : [];
+            meta.steps = meta.steps.map((step: any) => {
+                const durationMs = typeof step.duration_ms === 'number' ? step.duration_ms : undefined;
+                const updatedAt = step.updated_at ? new Date(step.updated_at).getTime() : undefined;
+                return {
+                    ...step,
+                    sources: step.id === 'search' && searchSources.length > 0 ? searchSources : step.sources,
+                    duration: typeof durationMs === 'number' ? Math.floor(durationMs / 1000) : step.duration,
+                    timestamp: updatedAt || step.timestamp
+                };
+            });
+        }
+
+        if (meta.search_results && Array.isArray(meta.search_results.sources)) {
+            meta.searchResults = meta.search_results.sources.map((item: any) => ({
+                id: item.id,
+                name: item.title,
+                url: item.url,
+                snippet: item.snippet,
+                siteName: item.site_name
+            }));
+        }
+
         // Transform DeepInsight project_data to researchState for frontend compatibility
         if (msg.mode === 'deepinsight' && msg.metadata?.project_data) {
             meta.researchState = msg.metadata.project_data;
@@ -225,4 +279,100 @@ export const getChatHistory = async (staffCode: string): Promise<Message[]> => {
             meta: meta
         };
     });
+};
+
+export const getChatTasks = async (
+    staffCode: string,
+    params?: { status?: string; mode?: string; limit?: number }
+): Promise<ChatTaskItem[]> => {
+    if (!staffCode) {
+        throw new Error('Missing staffCode for chat tasks');
+    }
+
+    const runtimeConfig = getRuntimeConfig();
+    const apiPrefix = runtimeConfig.VITE_API_PREFIX || '/joinai/vibe-coding/quick-insight/agentV2';
+    const searchParams = new URLSearchParams();
+    searchParams.set('staff_code', staffCode);
+    if (params?.status) searchParams.set('status', params.status);
+    if (params?.mode) searchParams.set('mode', params.mode);
+    if (params?.limit) searchParams.set('limit', String(params.limit));
+
+    const response = await fetch(`${apiPrefix}/general-agent/chat/tasks?${searchParams.toString()}`, {
+        method: 'GET',
+        headers: {
+            'Authorization': `Bearer ${staffCode}`
+        },
+    });
+
+    if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+    }
+
+    const resData = await response.json();
+    if (resData.code !== '0' && resData.code !== 0 && resData.code !== '000000') {
+        throw new Error(resData.message || 'Failed to fetch tasks');
+    }
+
+    return Array.isArray(resData.data) ? resData.data : [];
+};
+
+export const getChatTaskSnapshot = async (
+    staffCode: string,
+    taskId: string,
+    includeRuntime = false,
+    runtimeContentLimit = 2000
+): Promise<ChatTaskItem | null> => {
+    if (!staffCode) {
+        throw new Error('Missing staffCode for chat task snapshot');
+    }
+
+    const runtimeConfig = getRuntimeConfig();
+    const apiPrefix = runtimeConfig.VITE_API_PREFIX || '/joinai/vibe-coding/quick-insight/agentV2';
+    const searchParams = new URLSearchParams();
+    searchParams.set('task_id', taskId);
+    if (includeRuntime) searchParams.set('include_runtime', 'true');
+    searchParams.set('runtime_content_limit', String(runtimeContentLimit));
+
+    const response = await fetch(`${apiPrefix}/general-agent/chat/task?${searchParams.toString()}`, {
+        method: 'GET',
+        headers: {
+            'Authorization': `Bearer ${staffCode}`
+        },
+    });
+
+    if (!response.ok) {
+        if (response.status === 404) return null;
+        throw new Error(`HTTP error! status: ${response.status}`);
+    }
+
+    const resData = await response.json();
+    if (resData.code !== '0' && resData.code !== 0 && resData.code !== '000000') {
+        throw new Error(resData.message || 'Failed to fetch task snapshot');
+    }
+
+    return resData.data || null;
+};
+
+export const stopChatTask = async (staffCode: string, taskId: string): Promise<void> => {
+    if (!staffCode) {
+        throw new Error('Missing staffCode for stop task');
+    }
+    if (!taskId) return;
+
+    const runtimeConfig = getRuntimeConfig();
+    const apiPrefix = runtimeConfig.VITE_API_PREFIX || '/joinai/vibe-coding/quick-insight/agentV2';
+    const formData = new FormData();
+    formData.append('task_id', taskId);
+
+    const response = await fetch(`${apiPrefix}/general-agent/chat/stop`, {
+        method: 'POST',
+        headers: {
+            'Authorization': `Bearer ${staffCode}`
+        },
+        body: formData
+    });
+
+    if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+    }
 };

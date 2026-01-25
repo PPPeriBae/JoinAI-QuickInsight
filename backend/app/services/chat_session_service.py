@@ -47,7 +47,10 @@ class ChatSessionService:
         mode: str,
         model: str,
         file_name: Optional[str] = None,
-        metadata: Optional[Dict[str, Any]] = None
+        metadata: Optional[Dict[str, Any]] = None,
+        task_id: Optional[str] = None,
+        status: Optional[str] = None,
+        stop_reason: Optional[str] = None,
     ) -> bool:
         """
         添加消息到用户会话
@@ -76,7 +79,16 @@ class ChatSessionService:
                 "model": model,
                 "timestamp": now,
             }
-            
+
+            if task_id:
+                message["task_id"] = task_id
+
+            if status:
+                message["status"] = status
+
+            if stop_reason:
+                message["stop_reason"] = stop_reason
+
             if file_name:
                 message["file_name"] = file_name
                 
@@ -230,6 +242,22 @@ class ChatSessionService:
             logger.error(f"清空会话失败: {e}", exc_info=True)
             return False
 
+    async def message_exists(
+        self,
+        staff_code: str,
+        message_id: str,
+        role: Optional[str] = None
+    ) -> bool:
+        try:
+            query: Dict[str, Any] = {"staff_code": staff_code, "messages.message_id": message_id}
+            if role:
+                query["messages.role"] = role
+            session = await self.collection.find_one(query, {"_id": 1})
+            return session is not None
+        except PyMongoError as e:
+            logger.error(f"检查消息是否存在失败: {e}", exc_info=True)
+            return False
+
 
 def get_chat_session_service(db: AsyncIOMotorDatabase) -> ChatSessionService:
     """
@@ -242,4 +270,3 @@ def get_chat_session_service(db: AsyncIOMotorDatabase) -> ChatSessionService:
         ChatSessionService实例
     """
     return ChatSessionService(db)
-

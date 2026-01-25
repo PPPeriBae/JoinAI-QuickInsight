@@ -106,13 +106,27 @@ async def create_deepinsight_project(
     # 保存assistant消息到MongoDB（用户消息已在chat_router中保存）
     from app.database import get_database
     from app.services.chat_session_service import get_chat_session_service
+    from app.services.chat_task_service import get_chat_task_service
 
     db = get_database()
     if db is not None:
         session_service = get_chat_session_service(db)
+        task_service = get_chat_task_service(db)
 
         # 只保存assistant消息(初始状态)，用户消息已在chat_router.py中保存
         assistant_message_id = f"assistant_{message_id}"
+        # 创建/更新任务记录（deepinsight 使用 project_id 作为 task_id）
+        await task_service.create_task(
+            task_id=project_id,
+            staff_code=staff_code,
+            mode="deepinsight",
+            user_message_id=message_id,
+            assistant_message_id=assistant_message_id,
+            model=model,
+            user_query=query,
+            project_id=project_id,
+            status="running",
+        )
         await session_service.add_message(
             staff_code=staff_code,
             message_id=assistant_message_id,
@@ -120,6 +134,8 @@ async def create_deepinsight_project(
             content="",  # deepinsight不使用content字段
             mode="deepinsight",
             model=model,
+            task_id=project_id,
+            status="running",
             metadata={
                 "user_message_id": message_id,
                 "project_id": project_id,
@@ -192,7 +208,20 @@ async def query_deepinsight_project(
     # 检查项目状态
     project = query_result.get("project", {})
     status = project.get("status", "")
-    
+
+    # 更新 task 状态（deepinsight 使用 project.status 驱动）
+    from app.database import get_database
+    from app.services.chat_task_service import get_chat_task_service
+    db = get_database()
+    if db is not None:
+        task_service = get_chat_task_service(db)
+        mapped_status = status if status in ["running", "completed", "failed"] else "running"
+        stop_reason = "error" if mapped_status == "failed" else "unknown"
+        await task_service.update_task(project_id, {
+            "status": mapped_status,
+            "stop_reason": stop_reason,
+        })
+
     if status == "failed":
         logger.error(f"[DEEPINSIGHT-QUERY] 项目执行失败: {project_id}")
         return JSONResponse(
@@ -249,6 +278,9 @@ async def _update_mongodb_async(staff_code: str, project_id: str, query_result: 
     db = get_database()
     if db is not None:
         try:
+            project_status = (query_result.get("project") or {}).get("status", "")
+            terminal_status = project_status if project_status in ["completed", "failed"] else None
+            stop_reason = "error" if terminal_status == "failed" else "unknown"
             # 使用 arrayFilters 确保同一条 message 同时满足条件
             collection = db["chat_sessions"]
             update_result = await collection.update_one(
@@ -256,7 +288,11 @@ async def _update_mongodb_async(staff_code: str, project_id: str, query_result: 
                 {
                     "$set": {
                         "messages.$[target].metadata.project_data": query_result,
-                        "messages.$[target].metadata.updated_at": datetime.utcnow().isoformat()
+                        "messages.$[target].metadata.updated_at": datetime.utcnow().isoformat(),
+                        **({
+                            "messages.$[target].status": terminal_status,
+                            "messages.$[target].stop_reason": stop_reason,
+                        } if terminal_status else {})
                     }
                 },
                 array_filters=[

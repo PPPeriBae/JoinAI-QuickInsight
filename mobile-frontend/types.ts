@@ -23,7 +23,7 @@ export interface StepSource {
 
 export interface Step {
   title: string;
-  status: 'pending' | 'loading' | 'done' | 'error';
+  status: 'pending' | 'loading' | 'done' | 'error' | 'stopped';
   description?: string;
   timestamp?: number;
   duration?: number;
@@ -167,6 +167,7 @@ export interface Message {
     images?: Record<string, ImageMeta>;
     steps?: Step[];
     backendId?: string;
+    taskId?: string;
     researchState?: ApiResponse; // Store full research project state here
   };
   attachment?: {

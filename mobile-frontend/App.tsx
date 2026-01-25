@@ -6,7 +6,7 @@ import noAuthImage from './public/no-auth.png';
 
 import { searchWeb } from './services/bochaService';
 // import { generateReport, ReportEvent } from './services/reportService';
-import { sendChatRequest, ChatEvent, getChatHistory } from './services/chatServices';
+import { sendChatRequest, ChatEvent, getChatHistory, getChatTasks, getChatTaskSnapshot, stopChatTask } from './services/chatServices';
 import { startProject, fetchProjectData } from './services/deepResearchService';
 import { ModelMessage } from './components/Chat/ModelMessage';
 import { UserMessage } from './components/Chat/UserMessage';
@@ -85,6 +85,7 @@ const App: React.FC = () => {
   const historyEndRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const stopGenerationRef = useRef(false);
+  const activeResumeTaskIdsRef = useRef<Set<string>>(new Set());
 
   // Scroll to end of history when loaded
   useEffect(() => {
@@ -131,6 +132,8 @@ const App: React.FC = () => {
           }
         }
       }
+
+      await resumeRunningTasks(code);
     } catch (err) {
       console.error("Failed to load history", err);
       setHistoryStatus('error');
@@ -210,6 +213,12 @@ const App: React.FC = () => {
         }
       });
     }
+  }, [isAuthorized]);
+
+  // Resume running tasks on mount/return
+  useEffect(() => {
+    if (!isAuthorized || !staffCodeRef.current) return;
+    resumeRunningTasks(staffCodeRef.current);
   }, [isAuthorized]);
 
   // Pull to refresh logic
@@ -346,10 +355,19 @@ const App: React.FC = () => {
     }
   };
 
-  const handleStopGeneration = () => {
+  const handleStopGeneration = async () => {
     if (isLoading) {
       setIsLoading(false);
       stopGenerationRef.current = true;
+      try {
+        const lastModel = messages.slice().reverse().find(m => m.role === Role.MODEL);
+        const taskId = lastModel?.meta?.taskId || lastModel?.meta?.backendId || '';
+        if (taskId && staffCodeRef.current) {
+          await stopChatTask(staffCodeRef.current, taskId);
+        }
+      } catch (err) {
+        console.warn('Failed to stop task:', err);
+      }
       if (abortControllerRef.current) {
         abortControllerRef.current.abort();
         abortControllerRef.current = null;
@@ -523,6 +541,233 @@ const App: React.FC = () => {
           }
         };
       }));
+    }
+  };
+
+  const updateReportStep = (steps: any[], stepId: string, updates: any) => {
+    if (!Array.isArray(steps)) return steps;
+    return steps.map(step => step.id === stepId ? { ...step, ...updates } : step);
+  };
+
+  const mapRuntimeSteps = (runtimeSteps: any[], searchResultsPayload?: any) => {
+    if (!Array.isArray(runtimeSteps)) return [];
+    const sources = Array.isArray(searchResultsPayload?.sources)
+      ? searchResultsPayload.sources.map((item: any) => ({
+          title: item.title,
+          url: item.url,
+          snippet: item.snippet
+        }))
+      : [];
+    return runtimeSteps.map(step => {
+      const durationMs = typeof step.duration_ms === 'number' ? step.duration_ms : undefined;
+      const updatedAt = step.updated_at ? new Date(step.updated_at).getTime() : undefined;
+      return {
+        ...step,
+        sources: step.id === 'search' && sources.length > 0 ? sources : step.sources,
+        duration: typeof durationMs === 'number' ? Math.floor(durationMs / 1000) : step.duration,
+        timestamp: updatedAt || step.timestamp
+      };
+    });
+  };
+
+  const mapRuntimeSearchResults = (payload: any) => {
+    if (!payload || !Array.isArray(payload.sources)) return [];
+    return payload.sources.map((item: any) => ({
+      id: item.id,
+      name: item.title,
+      url: item.url,
+      snippet: item.snippet,
+      siteName: item.site_name
+    }));
+  };
+
+  const applyReportEventToHistory = (messageId: string, event: ChatEvent) => {
+    setHistoryMessages(prev => prev.map(msg => {
+      if (msg.id !== messageId) return msg;
+
+      const meta = { ...(msg.meta || {}) };
+      let steps = Array.isArray(meta.steps) ? [...meta.steps] : [];
+      let content = msg.content || '';
+      let isStreaming = msg.isStreaming;
+      const eventType = event.event.toLowerCase();
+
+      switch (eventType) {
+        case 'search_start':
+          steps = updateReportStep(steps, 'search', { status: 'loading', description: '正在搜索相关资料...' });
+          isStreaming = true;
+          break;
+        case 'search_done':
+          steps = updateReportStep(steps, 'search', {
+            status: 'done',
+            description: event.data?.message || '搜索完成'
+          });
+          if (event.data?.sources) {
+            meta.searchResults = event.data.sources.map((item: any) => ({
+              id: item.id,
+              name: item.title,
+              url: item.url,
+              snippet: item.snippet,
+              siteName: item.site_name
+            }));
+          }
+          break;
+        case 'generate_start':
+          steps = updateReportStep(steps, 'generate', { status: 'loading', description: '正在生成内容...' });
+          isStreaming = true;
+          break;
+        case 'content':
+          if (event.data?.content) {
+            content += event.data.content;
+          }
+          break;
+        case 'image_ready':
+          if (event.data?.placeholder_id) {
+            const key = String(event.data.placeholder_id);
+            meta.images = {
+              ...(meta.images || {}),
+              [key]: {
+                url: normalizeImageUrl(event.data.url || event.data.original_url),
+                alt: event.data.alt,
+                originalAlt: event.data.original_alt,
+                hostpageName: event.data.hostpage_name
+              }
+            };
+          }
+          break;
+        case 'done':
+          steps = updateReportStep(steps, 'generate', { status: 'done', description: '内容生成完成' });
+          isStreaming = false;
+          break;
+        case 'error':
+          steps = updateReportStep(steps, 'generate', { status: 'error', description: event.data?.message || '生成失败' });
+          isStreaming = false;
+          break;
+      }
+
+      return {
+        ...msg,
+        content,
+        isStreaming,
+        meta: { ...meta, steps }
+      };
+    }));
+  };
+
+  const findMessageById = (messageId: string) => {
+    return messages.find(msg => msg.id === messageId) || historyMessages.find(msg => msg.id === messageId);
+  };
+
+  const resumeReportStream = async (
+    taskId: string,
+    staffCode: string,
+    userMessageId: string,
+    userQuery: string | undefined,
+    model?: string
+  ) => {
+    if (activeResumeTaskIdsRef.current.has(taskId)) return;
+    const userMsg = findMessageById(userMessageId);
+    const queryText = userMsg?.content || userQuery || '';
+    if (!queryText) return;
+
+    activeResumeTaskIdsRef.current.add(taskId);
+    try {
+      await sendChatRequest({
+        query: queryText,
+        mode: 'report',
+        model: model,
+        message_id: taskId,
+        use_search: userMsg?.meta?.use_search ?? true,
+        search_type: userMsg?.meta?.search_type || 'ai'
+      }, staffCode, (event: ChatEvent) => {
+        const targetMessageId = event.data?.message_id || `assistant_${taskId}`;
+        applyReportEventToHistory(targetMessageId, event);
+      });
+    } catch (err) {
+      console.error("Resume report stream failed", err);
+    } finally {
+      activeResumeTaskIdsRef.current.delete(taskId);
+    }
+  };
+
+  const mergeHistoryMessage = (incoming: Message) => {
+    setHistoryMessages(prev => {
+      const index = prev.findIndex(msg => msg.id === incoming.id);
+      if (index >= 0) {
+        const updated = [...prev];
+        updated[index] = {
+          ...updated[index],
+          ...incoming,
+          meta: { ...updated[index].meta, ...incoming.meta }
+        };
+        return updated;
+      }
+      return [...prev, incoming];
+    });
+  };
+
+  const resumeRunningTasks = async (staffCode: string) => {
+    try {
+      const tasks = await getChatTasks(staffCode, { status: 'running' });
+      if (!tasks.length) return;
+
+      for (const task of tasks) {
+        if (task.mode === 'report') {
+          const snapshot = await getChatTaskSnapshot(staffCode, task.task_id, true, 2000);
+          const runtime = snapshot?.runtime || {};
+          const content = runtime.content_partial || '';
+          const searchResultsPayload = runtime.search_results || {};
+          const steps = mapRuntimeSteps(runtime.steps || [], searchResultsPayload);
+          const searchResults = mapRuntimeSearchResults(searchResultsPayload);
+          const images = runtime.images || {};
+
+          if (task.assistant_message_id) {
+            mergeHistoryMessage({
+              id: task.assistant_message_id,
+              role: Role.MODEL,
+              content: content || '灵犀正在思考',
+              mode: 'report',
+              timestamp: Date.now(),
+              isStreaming: true,
+              meta: {
+                steps,
+                searchResults,
+                images,
+                taskId: task.task_id,
+                backendId: task.assistant_message_id
+              }
+            });
+          }
+          if (task.user_message_id) {
+            await resumeReportStream(
+              task.task_id,
+              staffCode,
+              task.user_message_id,
+              task.user_query,
+              task.model
+            );
+          }
+        } else if (task.mode === 'deepinsight' && task.project_id && task.assistant_message_id) {
+          const data = await fetchProjectData(task.project_id, staffCode);
+          mergeHistoryMessage({
+            id: task.assistant_message_id,
+            role: Role.MODEL,
+            content: '',
+            mode: 'deepinsight',
+            timestamp: Date.now(),
+            isStreaming: true,
+            meta: { researchState: data }
+          });
+
+          resumeHistoryResearchTask({
+            projectId: task.project_id,
+            messageId: task.assistant_message_id,
+            userQuery: data?.project?.goal || '',
+            staffCode: staffCode
+          });
+        }
+      }
+    } catch (err) {
+      console.error("Failed to resume running tasks", err);
     }
   };
 
@@ -964,6 +1209,9 @@ const App: React.FC = () => {
               if (event.data.message_id) {
                 newMeta.backendId = event.data.message_id;
               }
+              if (event.data.task_id) {
+                newMeta.taskId = event.data.task_id;
+              }
               break;
             case 'search_start':
               stepStartTimes[0] = Date.now();
@@ -1303,6 +1551,7 @@ const App: React.FC = () => {
                       key={msg.id}
                       id={msg.id}
                       content={msg.content}
+                      isStreaming={msg.isStreaming}
                       mode={msg.mode}
                       steps={msg.meta?.steps}
                       images={msg.meta?.images}

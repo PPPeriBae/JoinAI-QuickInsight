@@ -9,6 +9,7 @@ import logging
 import uuid
 import tempfile
 import os
+import asyncio
 from pathlib import Path
 from typing import Optional, Dict, Any
 from datetime import datetime
@@ -20,6 +21,8 @@ from fastapi.responses import StreamingResponse, JSONResponse
 
 from app.database import get_database
 from app.services.chat_session_service import get_chat_session_service
+from app.services.chat_task_service import get_chat_task_service
+from app.services.chat_task_runtime import runtime_manager, ChatTaskRuntimeState
 from app.routers.chat.models import ChatHistoryResponse, ChatErrorResponse, ChatMessage
 from app.routers.report.file_utils import validate_file_extension
 from app.routers.report.models import SSEEventType
@@ -103,6 +106,410 @@ def _extract_staff_code_from_header(authorization: Optional[str]) -> Optional[st
     return None
 
 
+async def _stream_task_events(task_state: ChatTaskRuntimeState):
+    queue = runtime_manager.subscribe(task_state)
+    try:
+        yield _format_sse("init", {
+            "task_id": task_state.task_id,
+            "message_id": task_state.assistant_message_id,
+            "status": task_state.status,
+        })
+        while True:
+            payload = await queue.get()
+            if payload is None:
+                break
+            yield payload
+    finally:
+        runtime_manager.unsubscribe(task_state, queue)
+
+
+async def _run_report_task(
+    *,
+    task_state: ChatTaskRuntimeState,
+    query: str,
+    model: str,
+    message_id: str,
+    staff_code: str,
+    use_search: bool,
+    search_type: str,
+    file_content_bytes: Optional[bytes],
+    file_filename: Optional[str],
+):
+    request_id = f"chat_report_{message_id}"
+    assistant_message_id = task_state.assistant_message_id
+    full_html_content = ""
+    image_url_mapping: Dict[str, str] = {}
+    image_count = 0
+    step_start_times: Dict[str, float] = {}
+    last_persist_time = 0.0
+    last_persist_len = 0
+
+    def _update_step(step_id: str, **updates):
+        for idx, step in enumerate(task_state.steps):
+            if step.get("id") == step_id:
+                task_state.steps[idx] = {**step, **updates}
+                return
+
+    async def _persist_runtime(force: bool = False):
+        nonlocal last_persist_time, last_persist_len
+        if task_service is None:
+            return
+        now = asyncio.get_event_loop().time()
+        content_len = len(task_state.content)
+        if not force and (now - last_persist_time) < 1.0 and (content_len - last_persist_len) < 1000:
+            return
+        last_persist_time = now
+        last_persist_len = content_len
+        await task_service.update_task(task_state.task_id, {
+            "runtime": {
+                "content_partial": task_state.content,
+                "steps": task_state.steps,
+                "search_results": task_state.search_results,
+                "images": task_state.images,
+            }
+        })
+
+    db = get_database()
+    task_service = get_chat_task_service(db) if db is not None else None
+
+    if task_service is not None:
+        await task_service.update_task(task_state.task_id, {"status": "running"})
+
+    try:
+        content_material = ""
+
+        if file_content_bytes and file_filename:
+            step_start_times["search"] = asyncio.get_event_loop().time()
+            _update_step("search", status="loading", description="正在解析文件...", started_at=datetime.utcnow().isoformat())
+            await _persist_runtime(force=True)
+            runtime_manager.publish(task_state, _format_sse(SSEEventType.SEARCH_START, {
+                "message": "正在解析文件...",
+                "type": "file",
+                "message_id": message_id
+            }))
+
+            if not validate_file_extension(file_filename, SUPPORTED_EXTENSIONS):
+                raise HTTPException(status_code=400, detail="不支持的文件类型")
+
+            with tempfile.TemporaryDirectory(prefix=f"chat_report_{message_id}_") as temp_dir:
+                temp_path = Path(temp_dir)
+                from app.routers.report.file_utils import get_file_title
+                file_title = get_file_title(Path(file_filename))
+                file_ext = '.' + file_filename.split('.')[-1].lower()
+                file_path = temp_path / f"{file_title}{file_ext}"
+
+                with open(file_path, "wb") as f:
+                    f.write(file_content_bytes)
+
+                from app.routers.report.file_utils import extract_text_and_images
+                extracted_text, _ = await extract_text_and_images(file_path, temp_path)
+                content_material = extracted_text
+
+            duration = int((asyncio.get_event_loop().time() - step_start_times["search"]) * 1000)
+            _update_step(
+                "search",
+                status="done",
+                description=f"文件解析完成，提取 {len(extracted_text)} 字符",
+                updated_at=datetime.utcnow().isoformat(),
+                duration_ms=duration,
+            )
+            task_state.search_results = {
+                "message": f"文件解析完成，提取 {len(extracted_text)} 字符",
+                "type": "file",
+                "result_count": 0,
+                "sources": [],
+            }
+            await _persist_runtime(force=True)
+            runtime_manager.publish(task_state, _format_sse(SSEEventType.SEARCH_DONE, {
+                "message": f"文件解析完成，提取 {len(extracted_text)} 字符",
+                "type": "file",
+                "char_count": len(extracted_text),
+                "message_id": message_id
+            }))
+
+        if use_search and not file_content_bytes:
+            step_start_times["search"] = asyncio.get_event_loop().time()
+            _update_step("search", status="loading", description="正在搜索相关资料...", started_at=datetime.utcnow().isoformat())
+            await _persist_runtime(force=True)
+            runtime_manager.publish(task_state, _format_sse(SSEEventType.SEARCH_START, {
+                "message": "正在搜索相关资料...",
+                "type": "search",
+                "query": query,
+                "message_id": message_id
+            }))
+
+            try:
+                search_service = get_bocha_search_service()
+                search_type_enum = BochaSearchType.AI if search_type == "ai" else BochaSearchType.WEB
+                search_result = await search_service.search(
+                    query=query,
+                    search_type=search_type_enum,
+                    top_k=15,
+                    answer=True,
+                    summary=True,
+                    count=15,
+                )
+
+                sources = []
+                if search_result.web_pages:
+                    content_material = search_service.format_search_result_for_summary(
+                        web_pages=search_result.web_pages,
+                        images=search_result.images,
+                    )
+                    sources = [
+                        {
+                            "id": idx,
+                            "title": page.title,
+                            "url": page.url,
+                            "snippet": page.snippet or page.summary or "",
+                            "site_name": page.site_name or ""
+                        }
+                        for idx, page in enumerate(search_result.web_pages, start=1)
+                    ]
+
+                duration = int((asyncio.get_event_loop().time() - step_start_times["search"]) * 1000)
+                _update_step(
+                    "search",
+                    status="done",
+                    description=f"搜索完成，找到 {len(sources)} 条结果",
+                    updated_at=datetime.utcnow().isoformat(),
+                    duration_ms=duration,
+                )
+                task_state.search_results = {
+                    "message": f"搜索完成，找到 {len(sources)} 条结果",
+                    "type": "search",
+                    "result_count": len(sources),
+                    "sources": sources,
+                }
+                await _persist_runtime(force=True)
+                runtime_manager.publish(task_state, _format_sse(SSEEventType.SEARCH_DONE, {
+                    "message": f"搜索完成，找到 {len(sources)} 条结果",
+                    "type": "search",
+                    "result_count": len(sources),
+                    "message_id": message_id,
+                    "sources": sources,
+                }))
+
+            except BochaSearchError as e:
+                runtime_manager.publish(task_state, _format_sse(SSEEventType.ERROR, {
+                    "message": f"搜索失败: {str(e)}",
+                    "stage": "search",
+                    "message_id": message_id
+                }))
+                task_state.status = "failed"
+                if task_service is not None:
+                    await task_service.update_task(task_state.task_id, {"status": "failed", "stop_reason": "error"})
+                return
+
+        if not content_material:
+            runtime_manager.publish(task_state, _format_sse(SSEEventType.ERROR, {
+                "message": "没有获取到任何素材，请上传文件或启用搜索",
+                "stage": "material",
+                "message_id": message_id
+            }))
+            task_state.status = "failed"
+            if task_service is not None:
+                await task_service.update_task(task_state.task_id, {"status": "failed", "stop_reason": "error"})
+            return
+
+        step_start_times["generate"] = asyncio.get_event_loop().time()
+        _update_step("generate", status="loading", description="正在生成内容...", started_at=datetime.utcnow().isoformat())
+        await _persist_runtime(force=True)
+        runtime_manager.publish(task_state, _format_sse(SSEEventType.GENERATE_START, {
+            "message": "正在生成报告...",
+            "message_id": assistant_message_id
+        }))
+
+        sliding_buffer = ""
+        detected_placeholder_ids = set()
+        pending_search_tasks = []
+        sent_image_ids = set()
+        searcher = _get_image_searcher()
+        used_urls: set = set()
+
+        async def _search_single_image_task(placeholder: dict) -> Optional[dict]:
+            nonlocal used_urls
+            try:
+                placeholder_id = placeholder["id"]
+                alt_text = placeholder["alt"]
+                domain = placeholder["domain"]
+                parsed = _parse_image_title(f"{alt_text}|{domain}" if domain else alt_text)
+                search_words = parsed["search_words"]
+                all_words = parsed["all_words"]
+                if not search_words:
+                    return None
+                result = await _search_with_multiple_words(
+                    searcher=searcher,
+                    search_words=search_words,
+                    all_words=all_words,
+                    domain=domain,
+                    user_query=query,
+                    timeout=10.0,
+                    exclude_urls=used_urls
+                )
+                if result:
+                    url = result.get("url")
+                    hostpage_name = result.get("hostpage_name", "")
+                    if url:
+                        used_urls.add(url)
+                        return {
+                            "placeholder_id": placeholder_id,
+                            "url": url,
+                            "alt": alt_text,
+                            "original_alt": alt_text,
+                            "hostpage_name": hostpage_name
+                        }
+            except Exception:
+                return None
+            return None
+
+        async for chunk in _generate_html_stream_v3(
+            search_context=content_material,
+            query=query,
+            model=model,
+            session_id=message_id,
+            request_id=request_id
+        ):
+            if task_state.stop_requested:
+                break
+            task_state.content += chunk
+            full_html_content += chunk
+            await _persist_runtime()
+            runtime_manager.publish(task_state, _format_sse(SSEEventType.CONTENT, {
+                "content": chunk,
+                "message_id": assistant_message_id
+            }))
+
+            sliding_buffer = (sliding_buffer + chunk)[-300:]
+            new_placeholders = _extract_image_placeholders_from_html(sliding_buffer)
+
+            for p in new_placeholders:
+                if p["id"] not in detected_placeholder_ids:
+                    detected_placeholder_ids.add(p["id"])
+                    task = asyncio.create_task(_search_single_image_task(p))
+                    pending_search_tasks.append(task)
+
+            for task in pending_search_tasks[:]:
+                if task.done() and task not in sent_image_ids:
+                    result = task.result()
+                    if result and result["placeholder_id"] not in sent_image_ids:
+                        image_url_mapping[result["placeholder_id"]] = result["url"]
+                        task_state.images[str(result["placeholder_id"])] = {
+                            "url": result["url"],
+                            "alt": result.get("alt"),
+                            "hostpage_name": result.get("hostpage_name"),
+                        }
+                        await _persist_runtime(force=True)
+                        runtime_manager.publish(task_state, _format_sse(SSEEventType.IMAGE_READY, {
+                            **result,
+                            "message_id": assistant_message_id
+                        }))
+                        sent_image_ids.add(result["placeholder_id"])
+
+        if not task_state.stop_requested:
+            final_placeholders = _extract_image_placeholders_from_html(full_html_content)
+            for p in final_placeholders:
+                if p["id"] not in detected_placeholder_ids:
+                    detected_placeholder_ids.add(p["id"])
+                    task = asyncio.create_task(_search_single_image_task(p))
+                    pending_search_tasks.append(task)
+
+            if pending_search_tasks:
+                for task in asyncio.as_completed(pending_search_tasks):
+                    result = await task
+                    if result and result["placeholder_id"] not in sent_image_ids:
+                        image_url_mapping[result["placeholder_id"]] = result["url"]
+                        task_state.images[str(result["placeholder_id"])] = {
+                            "url": result["url"],
+                            "alt": result.get("alt"),
+                            "hostpage_name": result.get("hostpage_name"),
+                        }
+                        await _persist_runtime(force=True)
+                        runtime_manager.publish(task_state, _format_sse(SSEEventType.IMAGE_READY, {
+                            **result,
+                            "message_id": assistant_message_id
+                        }))
+                        sent_image_ids.add(result["placeholder_id"])
+
+        final_html_content = _replace_image_placeholders_in_html(
+            full_html_content,
+            image_url_mapping
+        )
+        image_count = len(sent_image_ids)
+
+        if task_state.stop_requested:
+            task_state.status = "stopped"
+            stop_reason = task_state.stop_reason or "user"
+            duration = int((asyncio.get_event_loop().time() - step_start_times["generate"]) * 1000)
+            _update_step(
+                "generate",
+                status="stopped",
+                description="用户已停止生成",
+                updated_at=datetime.utcnow().isoformat(),
+                duration_ms=duration,
+            )
+            await _persist_runtime(force=True)
+            final_html_content = f"{final_html_content}\n<p>灵犀已停止思考</p>"
+            runtime_manager.publish(task_state, _format_sse(SSEEventType.DONE, {
+                "message": "已停止",
+                "message_id": assistant_message_id
+            }))
+        else:
+            task_state.status = "completed"
+            duration = int((asyncio.get_event_loop().time() - step_start_times["generate"]) * 1000)
+            _update_step(
+                "generate",
+                status="done",
+                description="内容生成完成",
+                updated_at=datetime.utcnow().isoformat(),
+                duration_ms=duration,
+            )
+            await _persist_runtime(force=True)
+            runtime_manager.publish(task_state, _format_sse(SSEEventType.DONE, {
+                "message": "报告生成完成",
+                "message_id": assistant_message_id
+            }))
+
+        if task_service is not None:
+            await task_service.update_task(task_state.task_id, {
+                "status": task_state.status,
+                "stop_reason": task_state.stop_reason or ("user" if task_state.status == "stopped" else "unknown"),
+            })
+
+        if db is not None:
+            session_service = get_chat_session_service(db)
+            await session_service.add_message(
+                staff_code=staff_code,
+                message_id=assistant_message_id,
+                role="assistant",
+                content=final_html_content,
+                mode="report",
+                model=model,
+                metadata={
+                    "user_message_id": message_id,
+                    "image_count": image_count,
+                    "steps": task_state.steps,
+                    "search_results": task_state.search_results,
+                    "images": task_state.images,
+                },
+                task_id=task_state.task_id,
+                status=task_state.status,
+                stop_reason=task_state.stop_reason or ("user" if task_state.status == "stopped" else "unknown"),
+            )
+
+    except Exception as e:
+        task_state.status = "failed"
+        runtime_manager.publish(task_state, _format_sse(SSEEventType.ERROR, {
+            "message": f"生成失败: {str(e)}",
+            "stage": "unknown",
+            "message_id": message_id
+        }))
+        if task_service is not None:
+            await task_service.update_task(task_state.task_id, {"status": "failed", "stop_reason": "error"})
+    finally:
+        runtime_manager.close(task_state)
+        await runtime_manager.remove(task_state.task_id)
+
 @router.post("/chat")
 async def unified_chat_endpoint(
     query: str = Form(...),
@@ -179,16 +586,24 @@ async def unified_chat_endpoint(
         if metadata_dict:
             msg_metadata["deepinsight_config"] = metadata_dict
         
-        await session_service.add_message(
-            staff_code=staff_code,
-            message_id=message_id,
-            role="user",
-            content=query,
-            mode=mode,
-            model=model,
-            file_name=file_name,
-            metadata=msg_metadata
-        )
+        should_insert_user_msg = True
+        try:
+            if await session_service.message_exists(staff_code, message_id, role="user"):
+                should_insert_user_msg = False
+        except Exception:
+            should_insert_user_msg = True
+
+        if should_insert_user_msg:
+            await session_service.add_message(
+                staff_code=staff_code,
+                message_id=message_id,
+                role="user",
+                content=query,
+                mode=mode,
+                model=model,
+                file_name=file_name,
+                metadata=msg_metadata
+            )
     
     # 5. 根据mode路由到不同的处理函数
     if mode == "report":
@@ -245,8 +660,6 @@ async def _handle_report_mode(
     Returns:
         SSE流式响应
     """
-    request_id = f"chat_report_{message_id}"
-
     logger.info(f"[CHAT-REPORT][MID:{message_id}] 开始处理报告生成请求")
     
     # 记录API调用统计
@@ -269,349 +682,110 @@ async def _handle_report_mode(
             f"{file_filename}, {len(file_content_bytes)} bytes"
         )
     
-    async def generate_stream():
-        """生成SSE流式响应"""
-        content_material = ""
-        assistant_message_id = f"assistant_{message_id}"  # 生成助手消息ID
-        full_html_content = ""  # 用于保存完整的HTML内容
-        
-        try:
-            # ========== 阶段1: 搜索/文件解析 ==========
-            
-            # 1.1 文件解析（如果有文件）
-            if file_content_bytes and file_filename:
-                yield _format_sse(SSEEventType.SEARCH_START, {
-                    "message": "正在解析文件...",
-                    "type": "file",
-                    "message_id": message_id
-                })
-                
-                # 验证文件类型
-                if not validate_file_extension(file_filename, SUPPORTED_EXTENSIONS):
-                    raise HTTPException(status_code=400, detail="不支持的文件类型")
-                
-                # 使用临时目录处理文件
-                with tempfile.TemporaryDirectory(prefix=f"chat_report_{message_id}_") as temp_dir:
-                    temp_path = Path(temp_dir)
-                    
-                    # 保存文件
-                    from app.routers.report.file_utils import get_file_title
-                    file_title = get_file_title(Path(file_filename))
-                    file_ext = '.' + file_filename.split('.')[-1].lower()
-                    file_path = temp_path / f"{file_title}{file_ext}"
-                    
-                    with open(file_path, "wb") as f:
-                        f.write(file_content_bytes)
-                    
-                    # 提取文本
-                    from app.routers.report.file_utils import extract_text_and_images
-                    extracted_text, _ = await extract_text_and_images(file_path, temp_path)
-                    content_material = extracted_text
-                
-                yield _format_sse(SSEEventType.SEARCH_DONE, {
-                    "message": f"文件解析完成，提取 {len(extracted_text)} 字符",
-                    "type": "file",
-                    "char_count": len(extracted_text),
-                    "message_id": message_id
-                })
-                
-                logger.info(
-                    f"[CHAT-REPORT][MID:{message_id}] 文件解析完成: "
-                    f"{len(extracted_text)} 字符"
-                )
-            
-            # 1.2 博查搜索（如果启用且无文件）
-            if use_search and not file_content_bytes:
-                yield _format_sse(SSEEventType.SEARCH_START, {
-                    "message": "正在搜索相关资料...",
-                    "type": "search",
-                    "query": query,
-                    "message_id": message_id
-                })
-                
-                try:
-                    search_service = get_bocha_search_service()
-                    search_type_enum = BochaSearchType.AI if search_type == "ai" else BochaSearchType.WEB
-                    
-                    search_result = await search_service.search(
-                        query=query,
-                        search_type=search_type_enum,
-                        top_k=15,
-                        answer=True,
-                        summary=True,
-                        count=15,
-                    )
-                    
-                    if search_result.web_pages:
-                        content_material = search_service.format_search_result_for_summary(
-                            web_pages=search_result.web_pages,
-                            images=search_result.images,
-                        )
+    task_id = message_id
+    assistant_message_id = f"assistant_{message_id}"
 
-                        # 构建来源列表供前端显示
-                        sources = [
-                            {
-                                "id": idx,
-                                "title": page.title,
-                                "url": page.url,
-                                "snippet": page.snippet or page.summary or "",
-                                "site_name": page.site_name or ""
-                            }
-                            for idx, page in enumerate(search_result.web_pages, start=1)
-                        ]
-                        
-                        yield _format_sse(SSEEventType.SEARCH_DONE, {
-                            "message": f"搜索完成，找到 {len(search_result.web_pages)} 条结果",
-                            "type": "search",
-                            "result_count": len(search_result.web_pages),
-                            "message_id": message_id,
-                            "sources": sources
-                        })
-                        
-                        logger.info(
-                            f"[CHAT-REPORT][MID:{message_id}] 搜索完成: "
-                            f"{len(search_result.web_pages)} 条结果"
-                        )
-                    else:
-                        yield _format_sse(SSEEventType.SEARCH_DONE, {
-                            "message": "未找到相关搜索结果",
-                            "type": "search",
-                            "result_count": 0,
-                            "message_id": message_id
-                        })
-                        
-                except BochaSearchError as e:
-                    logger.error(f"[CHAT-REPORT][MID:{message_id}] 搜索失败: {e}")
-                    yield _format_sse(SSEEventType.ERROR, {
-                        "message": f"搜索失败: {str(e)}",
-                        "stage": "search",
-                        "message_id": message_id
-                    })
-                    return
-            
-            # 检查是否有素材
-            if not content_material:
-                yield _format_sse(SSEEventType.ERROR, {
-                    "message": "没有获取到任何素材，请上传文件或启用搜索",
-                    "stage": "material",
-                    "message_id": message_id
-                })
-                return
-            
-            # ========== 阶段2: 生成HTML报告 ==========
-            yield _format_sse(SSEEventType.GENERATE_START, {
-                "message": "正在生成报告...",
-                "message_id": assistant_message_id
-            })
-            
-            # 流式生成HTML（复用现有逻辑）
-            import asyncio
-            sliding_buffer = ""
-            detected_placeholder_ids = set()
-            pending_search_tasks = []
-            sent_image_ids = set()
-            image_url_mapping = {}  # ✅ 新增：存储placeholder_id到URL的映射
+    db = get_database()
+    task_service = get_chat_task_service(db) if db is not None else None
 
-            searcher = _get_image_searcher()
-            used_urls: set = set()
-            
-            async def _search_single_image_task(placeholder: dict) -> Optional[dict]:
-                """单个图片搜索任务"""
-                nonlocal used_urls
-                try:
-                    placeholder_id = placeholder["id"]
-                    alt_text = placeholder["alt"]
-                    domain = placeholder["domain"]
-                    
-                    parsed = _parse_image_title(f"{alt_text}|{domain}" if domain else alt_text)
-                    search_words = parsed["search_words"]
-                    all_words = parsed["all_words"]
-                    
-                    if not search_words:
-                        logger.warning(
-                            f"[CHAT-REPORT][MID:{message_id}] "
-                            f"占位符{placeholder_id}没有有效搜索词"
-                        )
-                        return None
-                    
-                    result = await _search_with_multiple_words(
-                        searcher=searcher,
-                        search_words=search_words,
-                        all_words=all_words,
-                        domain=domain,
-                        user_query=query,
-                        timeout=10.0,
-                        exclude_urls=used_urls
-                    )
-                    
-                    if result:
-                        url = result.get("url")
-                        hostpage_name = result.get("hostpage_name", "")
-                        
-                        if url:
-                            used_urls.add(url)
-                            
-                            logger.info(
-                                f"[CHAT-REPORT][MID:{message_id}] "
-                                f"图片{placeholder_id}选中: LLM描述='{alt_text}'"
-                            )
-                            
-                            return {
-                                "placeholder_id": placeholder_id,
-                                "url": url,
-                                "alt": alt_text,
-                                "original_alt": alt_text,
-                                "hostpage_name": hostpage_name
-                            }
-                except Exception as e:
-                    logger.warning(
-                        f"[CHAT-REPORT][MID:{message_id}] "
-                        f"图片{placeholder['id']}搜索失败: {e}"
-                    )
-                return None
-            
-            async for chunk in _generate_html_stream_v3(
-                search_context=content_material,
-                query=query,
+    task_state, created = await runtime_manager.get_or_create(
+        task_id=task_id,
+        staff_code=staff_code,
+        user_message_id=message_id,
+        assistant_message_id=assistant_message_id,
+        mode="report",
+        model=model,
+    )
+
+    if created:
+        task_state.steps = [
+            {
+                "id": "search",
+                "title": "搜索资料",
+                "status": "pending",
+                "description": "",
+                "started_at": None,
+                "updated_at": None,
+                "duration_ms": 0,
+            },
+            {
+                "id": "generate",
+                "title": "生成内容",
+                "status": "pending",
+                "description": "",
+                "started_at": None,
+                "updated_at": None,
+                "duration_ms": 0,
+            },
+        ]
+
+        if task_service is not None:
+            await task_service.create_task(
+                task_id=task_id,
+                staff_code=staff_code,
+                mode="report",
+                user_message_id=message_id,
+                assistant_message_id=assistant_message_id,
                 model=model,
-                session_id=session_id,
-                request_id=request_id
-            ):
-                yield _format_sse(SSEEventType.CONTENT, {
-                    "content": chunk,
-                    "message_id": assistant_message_id
-                })
-                full_html_content += chunk
-                
-                # 滑动缓冲区检测图片占位符
-                sliding_buffer = (sliding_buffer + chunk)[-300:]
-                new_placeholders = _extract_image_placeholders_from_html(sliding_buffer)
-                
-                for p in new_placeholders:
-                    if p["id"] not in detected_placeholder_ids:
-                        detected_placeholder_ids.add(p["id"])
-                        logger.info(
-                            f"[CHAT-REPORT][MID:{message_id}] "
-                            f"检测到占位符{p['id']}，立即启动搜索: alt='{p['alt'][:20]}...'"
-                        )
-                        task = asyncio.create_task(_search_single_image_task(p))
-                        pending_search_tasks.append(task)
-                
-                # 实时检查并发送已完成的图片URL
-                for task in pending_search_tasks[:]:
-                    if task.done() and task not in sent_image_ids:
-                        try:
-                            result = task.result()
-                            if result and result['placeholder_id'] not in sent_image_ids:
-                                # ✅ 保存到映射字典
-                                image_url_mapping[result['placeholder_id']] = result['url']
-
-                                yield _format_sse(SSEEventType.IMAGE_READY, {
-                                    **result,
-                                    "message_id": assistant_message_id
-                                })
-                                sent_image_ids.add(result['placeholder_id'])
-                                logger.info(
-                                    f"[CHAT-REPORT][MID:{message_id}] "
-                                    f"图片实时发送: id={result['placeholder_id']}"
-                                )
-                        except Exception as e:
-                            logger.warning(
-                                f"[CHAT-REPORT][MID:{message_id}] "
-                                f"图片搜索任务异常: {e}"
-                            )
-            
-            logger.info(
-                f"[CHAT-REPORT][MID:{message_id}] HTML生成完成，"
-                f"流式过程中已启动 {len(pending_search_tasks)} 个搜索任务"
-            )
-            
-            # 补充检测遗漏的占位符
-            final_placeholders = _extract_image_placeholders_from_html(full_html_content)
-            for p in final_placeholders:
-                if p["id"] not in detected_placeholder_ids:
-                    detected_placeholder_ids.add(p["id"])
-                    logger.info(
-                        f"[CHAT-REPORT][MID:{message_id}] "
-                        f"补充检测到占位符{p['id']}，启动搜索"
-                    )
-                    task = asyncio.create_task(_search_single_image_task(p))
-                    pending_search_tasks.append(task)
-            
-            # 等待剩余图片搜索任务
-            if pending_search_tasks:
-                for task in asyncio.as_completed(pending_search_tasks):
-                    try:
-                        result = await task
-                        if result and result['placeholder_id'] not in sent_image_ids:
-                            # ✅ 保存到映射字典
-                            image_url_mapping[result['placeholder_id']] = result['url']
-
-                            yield _format_sse(SSEEventType.IMAGE_READY, {
-                                **result,
-                                "message_id": assistant_message_id
-                            })
-                            sent_image_ids.add(result['placeholder_id'])
-                            logger.info(
-                                f"[CHAT-REPORT][MID:{message_id}] "
-                                f"图片补发: id={result['placeholder_id']}"
-                            )
-                    except Exception as e:
-                        logger.warning(
-                            f"[CHAT-REPORT][MID:{message_id}] "
-                            f"图片搜索任务异常: {e}"
-                        )
-            
-            # ========== 完成 ==========
-            yield _format_sse(SSEEventType.DONE, {
-                "message": "报告生成完成",
-                "message_id": assistant_message_id
-            })
-            
-            logger.info(f"[CHAT-REPORT][MID:{message_id}] 报告生成完成")
-
-            # ✅ 替换HTML中的占位符为实际URL
-            final_html_content = _replace_image_placeholders_in_html(
-                full_html_content,
-                image_url_mapping
-            )
-            logger.info(
-                f"[CHAT-REPORT][MID:{message_id}] 图片替换完成: "
-                f"替换了 {len(image_url_mapping)} 个占位符"
+                user_query=query,
+                use_search=use_search,
+                search_type=search_type,
+                file_name=file_filename,
+                status="running",
             )
 
-            # 保存助手消息到会话历史
-            db = get_database()
-            if db is not None:
-                session_service = get_chat_session_service(db)
-                await session_service.add_message(
-                    staff_code=staff_code,
-                    message_id=assistant_message_id,
-                    role="assistant",
-                    content=final_html_content,  # ✅ 保存替换后的HTML内容
-                    mode="report",
-                    model=model,
-                    metadata={
-                        "user_message_id": message_id,
-                        "image_count": len(sent_image_ids)
-                    }
-                )
-            
-        except Exception as e:
-            logger.error(f"[CHAT-REPORT][MID:{message_id}] 生成失败: {e}", exc_info=True)
-            yield _format_sse(SSEEventType.ERROR, {
-                "message": f"生成失败: {str(e)}",
-                "stage": "unknown",
-                "message_id": message_id
-            })
-    
+        task_state.task = asyncio.create_task(_run_report_task(
+            task_state=task_state,
+            query=query,
+            model=model,
+            message_id=message_id,
+            staff_code=staff_code,
+            use_search=use_search,
+            search_type=search_type,
+            file_content_bytes=file_content_bytes,
+            file_filename=file_filename,
+        ))
+
     return StreamingResponse(
-        generate_stream(),
+        _stream_task_events(task_state),
         media_type="text/event-stream",
         headers={
             "Cache-Control": "no-cache",
             "Connection": "keep-alive",
             "Access-Control-Allow-Origin": "*",
+        }
+    )
+
+
+@router.post("/chat/stop")
+async def stop_chat_task(
+    task_id: str = Form(...),
+    authorization: Optional[str] = Header(None)
+):
+    """
+    停止正在生成的任务
+    """
+    staff_code = _extract_staff_code_from_header(authorization)
+    if not staff_code:
+        raise HTTPException(status_code=401, detail="缺少有效的Authorization头")
+
+    task_state = runtime_manager.get(task_id)
+    if task_state and task_state.staff_code != staff_code:
+        raise HTTPException(status_code=403, detail="无权限停止该任务")
+
+    if task_state:
+        runtime_manager.request_stop(task_state, reason="user")
+
+    db = get_database()
+    if db is not None:
+        task_service = get_chat_task_service(db)
+        await task_service.request_stop(task_id, reason="user")
+
+    return JSONResponse(
+        content={
+            "code": "0",
+            "message": "success",
+            "data": {"task_id": task_id}
         }
     )
 
@@ -696,6 +870,147 @@ async def get_chat_history(
                 "data": None
             }
         )
+
+
+@router.get("/chat/tasks")
+async def get_chat_tasks(
+    staff_code: str = Query(..., description="用户staffCode"),
+    status: Optional[str] = Query(None, description="任务状态过滤"),
+    mode: Optional[str] = Query(None, description="任务模式过滤"),
+    limit: Optional[int] = Query(None, description="限制返回数量"),
+    authorization: Optional[str] = Header(None),
+):
+    """
+    获取用户任务列表（用于恢复运行中的任务）
+    """
+    if not staff_code and authorization:
+        staff_code = _extract_staff_code_from_header(authorization)
+
+    if not staff_code:
+        return JSONResponse(
+            status_code=400,
+            content={
+                "code": "400",
+                "message": "缺少用户staffCode",
+                "data": None
+            }
+        )
+
+    db = get_database()
+    if db is None:
+        return JSONResponse(
+            status_code=500,
+            content={
+                "code": "500",
+                "message": "数据库连接失败",
+                "data": None
+            }
+        )
+
+    task_service = get_chat_task_service(db)
+    tasks = await task_service.get_tasks(
+        staff_code=staff_code,
+        status=status,
+        mode=mode,
+        limit=limit,
+    )
+    tasks = [task_service.normalize_task(task) for task in tasks]
+
+    return JSONResponse(
+        content={
+            "code": "0",
+            "message": "success",
+            "data": tasks
+        }
+    )
+
+
+@router.get("/chat/task")
+async def get_chat_task_snapshot(
+    task_id: str = Query(..., description="任务ID"),
+    include_runtime: bool = Query(False, description="是否包含运行时信息"),
+    runtime_content_limit: int = Query(2000, description="运行时内容截断长度"),
+    authorization: Optional[str] = Header(None),
+):
+    """
+    获取单个任务的精简快照（可选运行时字段）
+    """
+    staff_code = _extract_staff_code_from_header(authorization)
+    if not staff_code:
+        return JSONResponse(
+            status_code=401,
+            content={
+                "code": "401",
+                "message": "缺少有效的Authorization头",
+                "data": None
+            }
+        )
+
+    db = get_database()
+    if db is None:
+        return JSONResponse(
+            status_code=500,
+            content={
+                "code": "500",
+                "message": "数据库连接失败",
+                "data": None
+            }
+        )
+
+    task_service = get_chat_task_service(db)
+    task = await task_service.get_task_by_id(task_id)
+    if not task:
+        return JSONResponse(
+            status_code=404,
+            content={
+                "code": "404",
+                "message": "任务不存在",
+                "data": None
+            }
+        )
+
+    if task.get("staff_code") != staff_code:
+        return JSONResponse(
+            status_code=403,
+            content={
+                "code": "403",
+                "message": "无权限访问该任务",
+                "data": None
+            }
+        )
+
+    data = task_service.normalize_task({
+        "task_id": task.get("task_id"),
+        "mode": task.get("mode"),
+        "status": task.get("status"),
+        "stop_reason": task.get("stop_reason"),
+        "assistant_message_id": task.get("assistant_message_id"),
+        "user_message_id": task.get("user_message_id"),
+        "model": task.get("model"),
+        "project_id": task.get("project_id"),
+        "updated_at": task.get("updated_at"),
+    })
+
+    if include_runtime:
+        runtime = task.get("runtime") or {}
+        content_partial = runtime.get("content_partial", "") or ""
+        if runtime_content_limit >= 0 and len(content_partial) > runtime_content_limit:
+            content_partial = content_partial[-runtime_content_limit:]
+        runtime_payload = {
+            "content_partial": content_partial,
+            "steps": runtime.get("steps", []),
+            "search_results": runtime.get("search_results", {}),
+            "images": runtime.get("images", {}),
+        }
+        data["runtime"] = task_service.normalize_task({"runtime": runtime_payload}).get("runtime", runtime_payload)
+
+    return JSONResponse(
+        content={
+            "code": "0",
+            "message": "success",
+            "data": data
+        }
+    )
 
 
 @router.delete("/chat")
