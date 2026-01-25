@@ -1,0 +1,5 @@
+{
+  "name": "LumiChat - Editorial AI",
+  "description": "A high-fidelity AI chat interface featuring rich text rendering, custom components, and an editorial design aesthetic powered by Gemini 2.5.",
+  "requestFramePermissions": []
+}
