@@ -252,6 +252,12 @@ export const getChatHistory = async (staffCode: string): Promise<Message[]> => {
         if (msg.mode === 'deepinsight' && msg.metadata?.project_data) {
             meta.researchState = msg.metadata.project_data;
         }
+        if (msg.status) {
+            meta.taskStatus = msg.status;
+        }
+        if (msg.stop_reason) {
+            meta.stopReason = msg.stop_reason;
+        }
 
         // Improved content extraction for DeepInsight mode
         let content = msg.content || msg.rich_content?.full_result?.output_text || '';
@@ -269,13 +275,23 @@ export const getChatHistory = async (staffCode: string): Promise<Message[]> => {
                 }
             }
         }
+        if (msg.mode === 'deepinsight') {
+            const projectError = meta.researchState?.project?.error;
+            if (!content && msg.status === 'stopped') {
+                content = '灵犀已停止思考';
+            } else if (!content && (msg.status === 'failed' || projectError)) {
+                content = projectError || '服务器繁忙，请稍后尝试';
+            }
+        }
 
+        const isStreaming = msg.status === 'running';
         return {
             id: msg.message_id || msg.id || String(timestamp),
             role,
             content,
             mode: msg.mode,
             timestamp: timestamp,
+            isStreaming: isStreaming,
             meta: meta
         };
     });

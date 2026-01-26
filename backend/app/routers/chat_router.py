@@ -449,7 +449,12 @@ async def _run_report_task(
                 duration_ms=duration,
             )
             await _persist_runtime(force=True)
-            final_html_content = f"{final_html_content}\n<p>灵犀已停止思考</p>"
+            if final_html_content.endswith("</br>"):
+                final_html_content = f"{final_html_content}灵犀已停止思考"
+            elif final_html_content=="":
+                final_html_content = f"{final_html_content}灵犀已停止思考"
+            else:
+                final_html_content = f"{final_html_content}</br>灵犀已停止思考"
             runtime_manager.publish(task_state, _format_sse(SSEEventType.DONE, {
                 "message": "已停止",
                 "message_id": assistant_message_id
@@ -780,6 +785,30 @@ async def stop_chat_task(
     if db is not None:
         task_service = get_chat_task_service(db)
         await task_service.request_stop(task_id, reason="user")
+        try:
+            task = await task_service.get_task_by_id(task_id)
+            if task and task.get("mode") == "deepinsight":
+                session_service = get_chat_session_service(db)
+                await session_service.collection.update_one(
+                    {"staff_code": staff_code},
+                    {
+                        "$set": {
+                            "messages.$[target].content": "灵犀已停止思考",
+                            "messages.$[target].status": "stopped",
+                            "messages.$[target].stop_reason": "user",
+                            "messages.$[target].metadata.updated_at": datetime.utcnow().isoformat()
+                        }
+                    },
+                    array_filters=[
+                        {
+                            "target.message_id": task.get("assistant_message_id"),
+                            "target.role": "assistant",
+                            "target.mode": "deepinsight"
+                        }
+                    ]
+                )
+        except Exception as e:
+            logger.warning(f"[CHAT-STOP] 更新DeepInsight消息失败: {e}")
 
     return JSONResponse(
         content={

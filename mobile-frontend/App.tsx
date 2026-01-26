@@ -19,7 +19,6 @@ import { verifyTicket } from './services/authService/index';
 import { ResearchView } from './components/DeepResearch/ResearchView';
 import { getFriendlyErrorMessage } from './utils/errorUtils';
 import { getRuntimeConfig } from './src/utils/runtimeConfig';
-import { saveResearchTask, removeResearchTask, updateResearchTask, getRunningTasks, cleanupOldTasks } from './utils/researchTaskManager';
 
 // Generate unique message ID to avoid key conflicts
 let messageIdCounter = 0;
@@ -76,6 +75,7 @@ const App: React.FC = () => {
   const [historyStatus, setHistoryStatus] = useState<'idle' | 'loading' | 'loaded' | 'error'>('idle');
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [showScrollBottom, setShowScrollBottom] = useState(false);
+  const [isUserScrolling, setIsUserScrolling] = useState(false);
   const [mode, setMode] = useState<'chat' | 'research'>(() => {
     return (localStorage.getItem('app_mode') as 'chat' | 'research') || 'chat';
   });
@@ -86,17 +86,22 @@ const App: React.FC = () => {
   const abortControllerRef = useRef<AbortController | null>(null);
   const stopGenerationRef = useRef(false);
   const activeResumeTaskIdsRef = useRef<Set<string>>(new Set());
+  const runningTaskPollersRef = useRef<Set<string>>(new Set());
 
   // Scroll to end of history when loaded
   useEffect(() => {
     if (historyStatus === 'loaded' && historyMessages.length > 0) {
-      // Scroll to the divider (end of history) so user sees the recent history
-      // Use setTimeout to ensure render
-      setTimeout(() => {
-        historyEndRef.current?.scrollIntoView({ behavior: 'auto', block: 'center' });
-      }, 100);
+      // Only scroll to history end if no active message generation
+      // This avoids conflict with message streaming scroll
+      if (!isLoading) {
+        // Scroll to the divider (end of history) so user sees the recent history
+        // Use setTimeout to ensure render
+        setTimeout(() => {
+          historyEndRef.current?.scrollIntoView({ behavior: 'auto', block: 'center' });
+        }, 100);
+      }
     }
-  }, [historyStatus, historyMessages]);
+  }, [historyStatus, historyMessages, isLoading]);
 
   const loadHistory = async (code: string) => {
     if (!code) return;
@@ -104,8 +109,12 @@ const App: React.FC = () => {
     try {
       const history = await getChatHistory(code);
 
-      // Filter out messages that already exist in current messages to avoid duplicate keys
-      const currentMessageIds = new Set(messages.map(m => m.id));
+      // Filter out messages that already exist to avoid duplicates
+      const currentMessageIds = new Set<string>();
+      [...messages, ...historyMessages].forEach(m => {
+        currentMessageIds.add(m.id);
+        if (m.meta?.backendId) currentMessageIds.add(m.meta.backendId);
+      });
       const uniqueHistory = history.filter(msg => !currentMessageIds.has(msg.id));
 
       setHistoryMessages(uniqueHistory);
@@ -113,26 +122,6 @@ const App: React.FC = () => {
       if (uniqueHistory.length > 0) {
         setShowScrollBottom(true);
       }
-
-      // Check for running research tasks in history and resume polling
-      for (const msg of uniqueHistory) {
-        if (msg.meta?.researchState) {
-          const projectStatus = msg.meta.researchState.project?.status;
-          const projectId = msg.meta.researchState.project?.id;
-
-          if (projectStatus === 'running' && projectId) {
-            console.log(`Found running research task in history: ${projectId}`);
-            // Resume polling for this task
-            resumeHistoryResearchTask({
-              projectId,
-              messageId: msg.id,
-              userQuery: msg.meta.researchState.project.goal || '',
-              staffCode: code
-            });
-          }
-        }
-      }
-
       await resumeRunningTasks(code);
     } catch (err) {
       console.error("Failed to load history", err);
@@ -192,27 +181,23 @@ const App: React.FC = () => {
     });
   }, []);
 
-  // Resume unfinished research tasks on mount
+  // Resume unfinished tasks after auth using backend task list
   useEffect(() => {
     if (!isAuthorized || !staffCodeRef.current) return;
+    resumeRunningTasks(staffCodeRef.current);
+  }, [isAuthorized]);
 
-    // Cleanup old tasks first
-    cleanupOldTasks();
-
-    // Get running tasks from localStorage
-    const runningTasks = getRunningTasks();
-
-    if (runningTasks.length > 0) {
-      console.log(`Resuming ${runningTasks.length} research task(s)...`);
-
-      // Resume each task
-      runningTasks.forEach(task => {
-        // Only resume if staffCode matches
-        if (task.staffCode === staffCodeRef.current) {
-          resumeResearchTask(task);
-        }
-      });
-    }
+  useEffect(() => {
+    if (!isAuthorized) return;
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible' && staffCodeRef.current) {
+        resumeRunningTasks(staffCodeRef.current);
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
   }, [isAuthorized]);
 
   // Resume running tasks on mount/return
@@ -316,10 +301,11 @@ const App: React.FC = () => {
     const isDeepInsightStreaming = lastMessage?.meta?.researchState && lastMessage?.isStreaming;
 
     // Only auto-scroll for Report mode, not for DeepInsight mode
-    if (!isDeepInsightStreaming) {
+    // Also respect user scroll state - don't auto-scroll if user has scrolled up
+    if (!isDeepInsightStreaming && !isUserScrolling) {
       scrollToBottom();
     }
-  }, [messages]);
+  }, [messages, isUserScrolling]);
 
   // Initial scroll on load/restore
   useEffect(() => {
@@ -335,14 +321,18 @@ const App: React.FC = () => {
     }
   }, [isAuthorized]);
 
-  // handle scroll event to hide/show scroll button
+  // handle scroll event to hide/show scroll button and track user scroll state
   const handleScroll = (e: React.UIEvent<HTMLElement>) => {
     const { scrollTop, scrollHeight, clientHeight } = e.currentTarget;
-    // If within 100px of bottom, hide button
-    if (scrollHeight - scrollTop - clientHeight < 100) {
+    const distanceFromBottom = scrollHeight - scrollTop - clientHeight;
+
+    // If within 100px of bottom, user is at bottom
+    if (distanceFromBottom < 100) {
       setShowScrollBottom(false);
+      setIsUserScrolling(false);
     } else {
-      // If viewing history, show button
+      // User has scrolled up to view history
+      setIsUserScrolling(true);
       if (historyMessages.length > 0) {
         setShowScrollBottom(true);
       }
@@ -361,7 +351,10 @@ const App: React.FC = () => {
       stopGenerationRef.current = true;
       try {
         const lastModel = messages.slice().reverse().find(m => m.role === Role.MODEL);
-        const taskId = lastModel?.meta?.taskId || lastModel?.meta?.backendId || '';
+        const taskId = lastModel?.meta?.taskId
+          || lastModel?.meta?.backendId
+          || lastModel?.meta?.researchState?.project?.id
+          || '';
         if (taskId && staffCodeRef.current) {
           await stopChatTask(staffCodeRef.current, taskId);
         }
@@ -377,12 +370,28 @@ const App: React.FC = () => {
         const lastIndex = prev.length - 1;
         if (lastIndex >= 0 && prev[lastIndex].role === Role.MODEL) {
           const updated = [...prev];
+          const prevMeta = updated[lastIndex].meta || {};
+          let nextMeta = { ...prevMeta };
+          if (prevMeta.researchState?.project) {
+            nextMeta = {
+              ...nextMeta,
+              taskStatus: 'stopped',
+              stopReason: 'user',
+              researchState: {
+                ...prevMeta.researchState,
+                project: {
+                  ...prevMeta.researchState.project,
+                  status: 'stopped'
+                }
+              }
+            };
+          }
           updated[lastIndex] = {
             ...updated[lastIndex],
             content: updated[lastIndex].content || '灵犀已停止思考',
             isStreaming: false,
             meta: {
-              ...updated[lastIndex].meta,
+              ...nextMeta,
               stopped: true,
               steps: updated[lastIndex].meta?.steps?.map(step => {
                 if (step.status === 'loading') {
@@ -747,6 +756,9 @@ const App: React.FC = () => {
             );
           }
         } else if (task.mode === 'deepinsight' && task.project_id && task.assistant_message_id) {
+          if (runningTaskPollersRef.current.has(task.project_id)) {
+            continue;
+          }
           const data = await fetchProjectData(task.project_id, staffCode);
           mergeHistoryMessage({
             id: task.assistant_message_id,
@@ -758,165 +770,19 @@ const App: React.FC = () => {
             meta: { researchState: data }
           });
 
+          runningTaskPollersRef.current.add(task.project_id);
           resumeHistoryResearchTask({
             projectId: task.project_id,
             messageId: task.assistant_message_id,
             userQuery: data?.project?.goal || '',
             staffCode: staffCode
+          }).finally(() => {
+            runningTaskPollersRef.current.delete(task.project_id!);
           });
         }
       }
     } catch (err) {
       console.error("Failed to resume running tasks", err);
-    }
-  };
-
-  // Resume research task from localStorage
-  const resumeResearchTask = async (task: { projectId: string; messageId: string; userQuery: string; staffCode: string }) => {
-    try {
-      // Check if message already exists to avoid duplicates
-      const existingMsg = messages.find(m => m.id === task.messageId);
-
-      // Fetch latest project data
-      const data = await fetchProjectData(task.projectId, task.staffCode);
-      const initialStatus = getProjectStatus(data);
-
-      if (existingMsg) {
-        // Update existing message with latest research state
-        setMessages(prev => prev.map(msg => {
-          if (msg.id !== task.messageId) return msg;
-
-          // Handle different status states
-          let messageContent = msg.content;
-          if (initialStatus === 'running') {
-            messageContent = ''; // Content will be shown from ResearchView
-          } else if (initialStatus === 'failed') {
-            messageContent = '服务器繁忙，请稍后尝试';
-          }
-
-          return {
-            ...msg,
-            content: messageContent,
-            isStreaming: initialStatus === 'running',
-            meta: { ...msg.meta, researchState: data }
-          };
-        }));
-      } else {
-        // Create message with research state
-        let messageContent = '';
-        if (initialStatus === 'failed') {
-          messageContent = '服务器繁忙，请稍后尝试';
-        }
-
-        const restoredMessage: Message = {
-          id: task.messageId,
-          role: Role.MODEL,
-          content: messageContent,
-          timestamp: Date.now(),
-          isStreaming: initialStatus === 'running',
-          meta: {
-            researchState: data
-          }
-        };
-
-        setMessages(prev => [...prev, restoredMessage]);
-      }
-
-      // If still running, continue polling
-      if (initialStatus === 'running') {
-        let isComplete = false;
-        const pollIntervals = [2000, 5000, 10000];
-        let pollIndex = 0;
-
-        while (!isComplete && mainRef.current) {
-          if (stopGenerationRef.current) break;
-
-          try {
-            await new Promise(r => setTimeout(r, pollIntervals[Math.min(pollIndex, pollIntervals.length - 1)]));
-            const updatedData = await fetchProjectData(task.projectId, task.staffCode);
-
-            if (stopGenerationRef.current) break;
-
-            const updatedStatus = getProjectStatus(updatedData);
-
-            // Update message based on status
-            setMessages(prev => prev.map(msg => {
-              if (msg.id !== task.messageId) return msg;
-
-              let messageContent = msg.content;
-              if (updatedStatus === 'failed') {
-                messageContent = '服务器繁忙，请稍后尝试';
-              } else if (updatedStatus === 'completed') {
-                messageContent = ''; // Will show full_result from ResearchView
-              }
-
-              return {
-                ...msg,
-                content: messageContent,
-                isStreaming: updatedStatus === 'running',
-                meta: { ...msg.meta, researchState: updatedData }
-              };
-            }));
-
-            if (updatedStatus !== 'running') {
-              isComplete = true;
-              removeResearchTask(task.projectId);
-            } else {
-              pollIndex += 1;
-            }
-          } catch (e) {
-            console.error("Resume polling error", e);
-            // Update message to show error
-            setMessages(prev => prev.map(msg => {
-              if (msg.id !== task.messageId) return msg;
-              return {
-                ...msg,
-                content: '服务器繁忙，请稍后尝试',
-                isStreaming: false,
-                meta: {
-                  ...msg.meta,
-                  researchState: msg.meta.researchState ? {
-                    ...msg.meta.researchState,
-                    project: {
-                      ...msg.meta.researchState.project,
-                      status: 'failed'
-                    }
-                  } : msg.meta.researchState
-                }
-              };
-            }));
-            removeResearchTask(task.projectId);
-            break;
-          }
-        }
-      } else {
-        // Task already completed or failed, remove from localStorage
-        removeResearchTask(task.projectId);
-      }
-    } catch (err) {
-      console.error("Failed to resume research task:", err);
-      // Update message to show error
-      setMessages(prev => prev.map(msg => {
-        if (msg.id === task.messageId) {
-          return {
-            ...msg,
-            content: '服务器繁忙，请稍后尝试',
-            isStreaming: false,
-            meta: {
-              ...msg.meta,
-              researchState: msg.meta.researchState ? {
-                ...msg.meta.researchState,
-                project: {
-                  ...msg.meta.researchState.project,
-                  status: 'failed'
-                }
-              } : msg.meta.researchState
-            }
-          };
-        }
-        return msg;
-      }));
-      removeResearchTask(task.projectId);
     }
   };
 
@@ -1036,16 +902,6 @@ const App: React.FC = () => {
           }
         );
 
-        // Save research task to localStorage for recovery
-        saveResearchTask({
-          projectId: project.id,
-          messageId: modelMsgId,
-          userQuery: text,
-          timestamp: Date.now(),
-          status: 'running',
-          staffCode: staffCodeRef.current
-        });
-
         setMessages(prev => prev.map(msg => {
           if (msg.id !== modelMsgId) return msg;
           return {
@@ -1117,8 +973,6 @@ const App: React.FC = () => {
 
             if (updatedStatus !== 'running') {
               isComplete = true;
-              // Remove completed task from localStorage
-              removeResearchTask(data.project.id);
             } else {
               const waitMs = pollIntervals[Math.min(pollIndex, pollIntervals.length - 1)];
               pollIndex += 1;
@@ -1144,8 +998,6 @@ const App: React.FC = () => {
                 }
               };
             }));
-            // Remove failed task from localStorage
-            removeResearchTask(project.id);
             break;
           }
         }
@@ -1191,7 +1043,8 @@ const App: React.FC = () => {
         mode: 'report',
         model: model,
         file: file,
-        use_search: true
+        use_search: true,
+        message_id: userMsg.id
       }, staffCodeRef.current, (event: ChatEvent) => {
         setMessages(prev => prev.map(msg => {
           if (msg.id !== modelMsgId) return msg;
@@ -1516,14 +1369,20 @@ const App: React.FC = () => {
 
                     // Check task status
                     const projectStatus = msg.meta.researchState.project?.status;
-                    const isTaskRunning = projectStatus === 'running' && !msg.meta?.stopped;
-                    const isTaskFailed = projectStatus === 'failed';
+                    const taskStatus = msg.meta?.taskStatus;
+                    const isTaskStopped = taskStatus === 'stopped';
+                    const isTaskFailed = taskStatus === 'failed' || projectStatus === 'failed';
+                    const hasTerminalContent = Boolean(msg.content) && (msg.content.includes('服务器繁忙') || msg.content.includes('已停止'));
+                    const isTaskRunning = projectStatus === 'running' && !msg.meta?.stopped && !isTaskStopped && !isTaskFailed && !hasTerminalContent;
                     const isTaskCompleted = projectStatus === 'completed';
+                    const projectError = msg.meta.researchState.project?.error;
 
                     // Determine content to display
                     let displayContent = '';
-                    if (isTaskFailed) {
-                      displayContent = msg.content || '服务器繁忙，请稍后尝试';
+                    if (isTaskStopped) {
+                      displayContent = msg.content || '灵犀已停止思考';
+                    } else if (isTaskFailed) {
+                      displayContent = msg.content || projectError || '服务器繁忙，请稍后尝试';
                     } else if (isTaskCompleted && finalReport) {
                       displayContent = finalReport;
                     } else if (!isTaskRunning && msg.content) {
@@ -1595,14 +1454,20 @@ const App: React.FC = () => {
 
                 // Check task status
                 const projectStatus = msg.meta.researchState.project?.status;
-                const isTaskRunning = projectStatus === 'running' && !msg.meta?.stopped;
-                const isTaskFailed = projectStatus === 'failed';
+                const taskStatus = msg.meta?.taskStatus;
+                const isTaskStopped = taskStatus === 'stopped';
+                const isTaskFailed = taskStatus === 'failed' || projectStatus === 'failed';
+                const hasTerminalContent = Boolean(msg.content) && (msg.content.includes('服务器繁忙') || msg.content.includes('已停止'));
+                const isTaskRunning = projectStatus === 'running' && !msg.meta?.stopped && !isTaskStopped && !isTaskFailed && !hasTerminalContent;
                 const isTaskCompleted = projectStatus === 'completed';
+                const projectError = msg.meta.researchState.project?.error;
 
                 // Determine content to display
                 let displayContent = '';
-                if (isTaskFailed) {
-                  displayContent = msg.content || '服务器繁忙，请稍后尝试';
+                if (isTaskStopped) {
+                  displayContent = msg.content || '灵犀已停止思考';
+                } else if (isTaskFailed) {
+                  displayContent = msg.content || projectError || '服务器繁忙，请稍后尝试';
                 } else if (isTaskCompleted && finalReport) {
                   displayContent = finalReport;
                 } else if (!isTaskRunning && msg.content) {

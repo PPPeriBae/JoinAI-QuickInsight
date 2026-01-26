@@ -184,6 +184,41 @@ async def query_deepinsight_project(
         JSONResponse: 包含项目状态信息的响应
     """
     logger.info(f"[DEEPINSIGHT-QUERY] 查询项目: {project_id}")
+
+    # 先检查本地任务状态，避免重复查询外部接口
+    from app.database import get_database
+    from app.services.chat_task_service import get_chat_task_service
+
+    db = get_database()
+    if db is not None:
+        task_service = get_chat_task_service(db)
+        task = await task_service.get_task_by_id(project_id)
+        if task:
+            if task.get("stop_requested"):
+                await task_service.update_task(project_id, {
+                    "status": "stopped",
+                    "stop_reason": "user",
+                })
+                await _update_message_status(db, staff_code, project_id, "stopped", "user")
+                return JSONResponse(
+                    status_code=200,
+                    content={
+                        "code": 0,
+                        "message": "stopped",
+                        "data": {"project": {"id": project_id, "status": "stopped"}}
+                    }
+                )
+
+            if task.get("status") in ["completed", "failed", "stopped"]:
+                project_data = await _fetch_project_data_from_db(db, staff_code, project_id)
+                return JSONResponse(
+                    status_code=200,
+                    content={
+                        "code": 0,
+                        "message": "success",
+                        "data": project_data or {"project": {"id": project_id, "status": task.get("status")}}
+                    }
+                )
     
     # 调用DeepInsight API查询项目（只需要project_id）
     query_url = f"{deepinsight_base_url}/api/projects/{project_id}"
@@ -210,8 +245,6 @@ async def query_deepinsight_project(
     status = project.get("status", "")
 
     # 更新 task 状态（deepinsight 使用 project.status 驱动）
-    from app.database import get_database
-    from app.services.chat_task_service import get_chat_task_service
     db = get_database()
     if db is not None:
         task_service = get_chat_task_service(db)
@@ -224,6 +257,17 @@ async def query_deepinsight_project(
 
     if status == "failed":
         logger.error(f"[DEEPINSIGHT-QUERY] 项目执行失败: {project_id}")
+        if db is not None:
+            try:
+                task_service = get_chat_task_service(db)
+                await task_service.update_task(project_id, {
+                    "status": "failed",
+                    "stop_reason": "error",
+                })
+                await _update_message_status(db, staff_code, project_id, "failed", "error")
+                await _update_message_content(db, staff_code, project_id, "服务器繁忙，请稍后再试")
+            except Exception as e:
+                logger.warning(f"[DEEPINSIGHT-QUERY] 失败状态写入异常: {e}")
         return JSONResponse(
             status_code=200,
             content={
@@ -311,3 +355,65 @@ async def _update_mongodb_async(staff_code: str, project_id: str, query_result: 
 
         except Exception as e:
             logger.error(f"[DEEPINSIGHT-QUERY] MongoDB更新失败: {e}")
+
+
+async def _fetch_project_data_from_db(db, staff_code: str, project_id: str) -> Optional[dict]:
+    try:
+        collection = db["chat_sessions"]
+        session = await collection.find_one(
+            {"staff_code": staff_code},
+            {"messages": {"$elemMatch": {"metadata.project_id": project_id, "role": "assistant", "mode": "deepinsight"}}}
+        )
+        if not session or "messages" not in session or not session["messages"]:
+            return None
+        return session["messages"][0].get("metadata", {}).get("project_data")
+    except Exception as e:
+        logger.error(f"[DEEPINSIGHT-QUERY] 获取项目数据失败: {e}")
+        return None
+
+
+async def _update_message_status(db, staff_code: str, project_id: str, status: str, stop_reason: str):
+    try:
+        collection = db["chat_sessions"]
+        await collection.update_one(
+            {"staff_code": staff_code},
+            {
+                "$set": {
+                    "messages.$[target].status": status,
+                    "messages.$[target].stop_reason": stop_reason,
+                    "messages.$[target].metadata.updated_at": datetime.utcnow().isoformat()
+                }
+            },
+            array_filters=[
+                {
+                    "target.metadata.project_id": project_id,
+                    "target.role": "assistant",
+                    "target.mode": "deepinsight"
+                }
+            ]
+        )
+    except Exception as e:
+        logger.error(f"[DEEPINSIGHT-QUERY] 更新消息状态失败: {e}")
+
+
+async def _update_message_content(db, staff_code: str, project_id: str, content: str):
+    try:
+        collection = db["chat_sessions"]
+        await collection.update_one(
+            {"staff_code": staff_code},
+            {
+                "$set": {
+                    "messages.$[target].content": content,
+                    "messages.$[target].metadata.updated_at": datetime.utcnow().isoformat()
+                }
+            },
+            array_filters=[
+                {
+                    "target.metadata.project_id": project_id,
+                    "target.role": "assistant",
+                    "target.mode": "deepinsight"
+                }
+            ]
+        )
+    except Exception as e:
+        logger.error(f"[DEEPINSIGHT-QUERY] 更新消息内容失败: {e}")

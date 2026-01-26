@@ -3,6 +3,8 @@
  * 解决 webview 中 "Script error" 无法获取详细信息的问题
  */
 
+import { getRuntimeConfig } from './runtimeConfig';
+
 interface ErrorDetail {
   message: string;
   stack?: string;
@@ -72,8 +74,10 @@ class ErrorMonitor {
       error.colno === 0;
 
     if (isUselessScriptError) {
-      // 只在开发环境输出警告
-      if (import.meta.env.DEV) {
+      // 只在非生产环境输出警告
+      const runtimeConfig = getRuntimeConfig();
+      const env = runtimeConfig.VITE_ENV || 'test';
+      if (env !== 'prod') {
         console.warn('⚠️ Script error detected (likely CORS issue):', error);
       }
       return; // 不保存此类错误
@@ -85,11 +89,15 @@ class ErrorMonitor {
       this.errors.shift(); // 移除最旧的错误
     }
 
-    // 保存到 localStorage（用于持久化）
-    try {
-      localStorage.setItem('error_logs', JSON.stringify(this.errors));
-    } catch (e) {
-      console.warn('Failed to save error logs to localStorage');
+    // 保存到 localStorage（仅在非生产环境）
+    const runtimeConfig = getRuntimeConfig();
+    const env = runtimeConfig.VITE_ENV || 'test';
+    if (env !== 'prod') {
+      try {
+        localStorage.setItem('error_logs', JSON.stringify(this.errors));
+      } catch (e) {
+        console.warn('Failed to save error logs to localStorage');
+      }
     }
 
     // 输出到控制台（详细信息）

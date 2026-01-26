@@ -520,3 +520,105 @@ db.chat_tasks.find({
 
 - Worker 守护进程将状态设为 `failed`，`stop_reason=timeout`
 - 根据策略决定是否保留 partial 内容并最终化
+
+---
+
+## 现有方案与后续改造路线
+
+### 现有方案（单实例）
+
+- 任务执行：后端使用 `asyncio.create_task` 创建后台协程
+- 事件推送：`ChatTaskRuntimeManager` + `asyncio.Queue` 在进程内转发 SSE
+- 状态存储：MongoDB（`chat_tasks` / `chat_sessions`）
+
+限制：
+- 多实例会丢事件（内存队列不共享）
+- SSE 必须命中同一实例
+
+### 后续改造（多实例）
+
+核心目标：任务执行与 SSE 事件从进程内迁移到共享队列/Stream。
+
+改造步骤：
+1) 引入共享队列（优先 Redis）
+2) 将生成任务投递到队列，由 Worker 消费执行
+3) Worker 将事件写入 Redis Stream
+4) SSE 接口读取 Redis Stream（支持断线续读）
+5) 任务状态与结果仍入库到 MongoDB/PG
+
+### Worker 怎么实现
+
+可选方式：
+- **自研轻量 Worker**（推荐起步）
+  - 独立进程运行 `asyncio` 循环
+  - 从 Redis 列表/Stream 拉任务，执行生成逻辑
+  - 用 `XADD` 写事件到 Stream
+- **Celery/RQ**
+  - 接入更成熟的任务调度与重试机制
+  - 增加配置复杂度
+
+### 只增加 Redis 够吗？
+
+多数场景够用：
+- Redis 既可作为任务队列，也可作为 SSE 事件 Stream
+- 单一组件即可满足“多实例 + 断线续读”
+
+### 是否需要 Kafka？
+
+通常不需要，除非：
+- 任务量极大，需要高吞吐/持久化消息
+- 需要跨系统消费、严格事件回放
+- 需要多业务方订阅同一事件流
+
+若仅是多实例与可靠 SSE，Redis Streams 已足够。
+
+---
+
+## 多实例 + PostgreSQL 迁移影响（后续规划）
+
+如果未来需要多实例部署并将 MongoDB 替换为 PostgreSQL，需进行以下调整：
+
+### 1) 存储层重构
+
+- `chat_tasks` 与 `chat_sessions.messages` 需要拆分为关系型表：
+  - `chat_tasks` 表（任务状态）
+  - `chat_messages` 表（消息记录）
+  - `chat_message_metadata`（或 JSONB 字段存 metadata）
+- `messages` 由数组变为单表行，不再使用 arrayFilters
+- 需要增加外键关系：`chat_tasks.task_id` ↔ `chat_messages.task_id`
+
+### 2) 查询与更新逻辑调整
+
+- MongoDB `update_one` + `array_filters` 需改为 SQL `UPDATE` 语句
+- 历史拉取改为：
+  - `SELECT * FROM chat_messages WHERE staff_code = ? ORDER BY timestamp`
+- 任务查询改为：
+  - `SELECT * FROM chat_tasks WHERE staff_code = ? AND status = 'running'`
+
+### 3) 事务与一致性
+
+- 对终态写入（任务状态 + 消息更新）建议使用事务包裹
+- 对运行中状态写入（runtime）可用单独事务或降级为异步写
+
+### 4) JSONB 设计建议
+
+- `chat_tasks.runtime`、`chat_messages.metadata` 推荐使用 JSONB 字段
+- 常用字段（`status`, `stop_reason`, `updated_at`）建议拆到列，便于索引
+
+### 5) 索引与性能
+
+- `chat_tasks(task_id)` 唯一索引
+- `chat_tasks(staff_code, status, updated_at)`
+- `chat_messages(staff_code, timestamp)`
+- JSONB 索引可选（GIN）
+
+### 6) 多实例运行时
+
+- 内存队列替换为共享队列/Stream（Redis/Kafka）
+- SSE 必须从共享 Stream 读取，避免实例切换丢事件
+
+### 7) 代码层修改范围
+
+- 数据库访问层（`ChatSessionService`, `ChatTaskService`）重写
+- 查询接口 `/chat`, `/chat/tasks`, `/chat/task` SQL 化
+- deepinsight 的 message 更新逻辑改为 SQL

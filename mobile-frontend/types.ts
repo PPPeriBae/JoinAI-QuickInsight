@@ -168,6 +168,8 @@ export interface Message {
     steps?: Step[];
     backendId?: string;
     taskId?: string;
+    taskStatus?: string;
+    stopReason?: string;
     researchState?: ApiResponse; // Store full research project state here
   };
   attachment?: {
