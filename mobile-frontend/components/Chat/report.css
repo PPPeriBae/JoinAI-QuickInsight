@@ -68,6 +68,10 @@
     color: var(--accent);
     margin-bottom: 0.5rem;
     font-weight: bold;
+    background: none !important;
+    background-clip: initial;
+    -webkit-background-clip: initial;
+    -webkit-text-fill-color: currentColor;
 }
 
 .report-html-content .title-tag {

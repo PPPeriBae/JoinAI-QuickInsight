@@ -63,6 +63,17 @@ class Settings(BaseSettings):
     SiliconFlow_base_url: str = os.getenv("SILICONFLOW_BASE_URL", "https://api.siliconflow.cn/v1")
     SiliconFlow_api_key: str = os.getenv("SILICONFLOW_API_KEY", "sk-neqbejylufpcstngbwwzfbkbnaxrwxcsvoasevfphsfalyrp")  # 从环境变量获取API密钥
 
+    # 敏感词过滤配置
+    sensitive_words: str = ""  # 敏感词列表，逗号分隔
+    sensitive_intent: str = ""  # 敏感意图列表，逗号分隔
+
+    @property
+    def sensitive_word_list(self) -> List[str]:
+        """获取敏感词列表"""
+        if not self.sensitive_words:
+            return []
+        return [word.strip() for word in self.sensitive_words.split(",") if word.strip()]
+    
     
     # 服务器配置
     host: str = "0.0.0.0"

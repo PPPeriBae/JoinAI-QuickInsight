@@ -1,147 +1,136 @@
 /**
- * 全局错误监控工具
- * 解决 webview 中 "Script error" 无法获取详细信息的问题
+ * Core Principles & Classification Standards for Error Handling
+ * 
+ * Categories:
+ * (1) Interface Call Failure (10)
+ * (2) Business Rule Limitation (20)
+ * (3) Data Exception (30)
+ * (4) Intent Recognition Exception (40)
+ * (5) System Level Failure (50)
+ * (6) User Operation Interruption (60)
  */
 
-import { getRuntimeConfig } from './runtimeConfig';
-
-interface ErrorDetail {
-  message: string;
-  stack?: string;
-  filename?: string;
-  lineno?: number;
-  colno?: number;
-  timestamp: string;
-  userAgent: string;
-  url: string;
+export interface ErrorConfig {
+    code: string;
+    userMessage: string;
+    actionLabel?: string;
+    actionType?: 'retry' | 'refresh' | 'contact' | 'none';
 }
 
-class ErrorMonitor {
-  private errors: ErrorDetail[] = [];
-  private maxErrors = 50; // 最多保存 50 条错误
+export const ERROR_MESSAGES: Record<string, ErrorConfig> = {
+    // Category 1: Interface Call Failure
+    'TIMEOUT': {
+        code: 'E10001',
+        userMessage: '抱歉，当前服务响应超时，建议您稍后重试。',
+        actionLabel: '重试',
+        actionType: 'retry'
+    },
+    'NETWORK_ERROR': {
+        code: 'E10002',
+        userMessage: '系统暂时无法处理该请求，请检查您的网络连接后重新尝试。',
+        actionLabel: '重试',
+        actionType: 'retry'
+    },
+    'SERVICE_BUSY': {
+        code: 'E10003',
+        userMessage: '服务繁忙，正在为您全力重新连接，请保持网络通畅。',
+        actionType: 'none'
+    },
 
-  constructor() {
-    this.init();
-  }
+    // Category 2: Business Rule Limitation
+    'PERMISSION_DENIED': {
+        code: 'E20001',
+        userMessage: '抱歉，您暂时无法使用此功能。请确认您的权限，就可以开启「快速生成」或「深度分析」之旅啦！',
+        actionLabel: '联系客服',
+        actionType: 'contact'
+    },
+    'VERSION_LOW': {
+        code: 'E20002',
+        userMessage: '您的客户端版本较旧，为了完美体验「深度分析」的图文报告，建议您立即升级。',
+        actionLabel: '立即升级',
+        actionType: 'none'
+    },
 
-  private init() {
-    // 捕获全局错误
-    window.addEventListener('error', (event) => {
-      this.logError({
-        message: event.message || 'Unknown error',
-        stack: event.error?.stack,
-        filename: event.filename,
-        lineno: event.lineno,
-        colno: event.colno,
-        timestamp: new Date().toISOString(),
-        userAgent: navigator.userAgent,
-        url: window.location.href,
-      });
-    });
+    // Category 3: Data Exception
+    'DATA_MISSING': {
+        code: 'E30001',
+        userMessage: '聚智小助手没有搜索到相关内容。建议您优化关键词，再次尝试「快速生成」或「深度分析」！',
+        actionType: 'retry'
+    },
 
-    // 捕获 Promise 未处理的 rejection
-    window.addEventListener('unhandledrejection', (event) => {
-      this.logError({
-        message: `Unhandled Promise Rejection: ${event.reason}`,
-        stack: event.reason?.stack,
-        timestamp: new Date().toISOString(),
-        userAgent: navigator.userAgent,
-        url: window.location.href,
-      });
-    });
+    // Category 4: Intent Recognition
+    'INTENT_UNKNOWN': {
+        code: 'E40001',
+        userMessage: '聚智小助手没太理解。您可以直接告诉我您感兴趣的话题，我将为您提供「快速生成」核心要点或「深度分析」完整报告！',
+        actionType: 'none'
+    },
 
-    // 捕获资源加载错误
-    window.addEventListener('error', (event) => {
-      if (event.target && event.target !== window) {
-        const target = event.target as HTMLElement;
-        this.logError({
-          message: `Resource failed to load: ${target.tagName} - ${(target as any).src || (target as any).href}`,
-          timestamp: new Date().toISOString(),
-          userAgent: navigator.userAgent,
-          url: window.location.href,
-        });
-      }
-    }, true); // 使用捕获阶段
-  }
+    // Category 5: System Faults
+    'SYSTEM_ERROR': {
+        code: 'E50001',
+        userMessage: '系统正在紧急维护，技术团队已介入处理，请您耐心等待。',
+        actionType: 'none'
+    },
+    'CONFIG_ERROR': {
+        code: 'E50002',
+        userMessage: '检测到系统配置异常，故障码已自动上报，请稍后重试。',
+        actionType: 'none'
+    },
 
-  private logError(error: ErrorDetail) {
-    // 🔧 过滤无用的 "Script error."（跨域脚本错误，无详细信息）
-    const isUselessScriptError =
-      error.message === 'Script error.' &&
-      !error.stack &&
-      !error.filename &&
-      error.lineno === 0 &&
-      error.colno === 0;
+    // Custom for SSL/Search
+    'SEARCH_FAILED': {
+        code: 'E10002', // Map to network error
+        userMessage: '资料搜索服务暂时无法响应，请检查网络或稍后重试。',
+        actionType: 'retry'
+    }
+};
 
-    if (isUselessScriptError) {
-      // 只在非生产环境输出警告
-      const runtimeConfig = getRuntimeConfig();
-      const env = runtimeConfig.VITE_ENV || 'test';
-      if (env !== 'prod') {
-        console.warn('⚠️ Script error detected (likely CORS issue):', error);
-      }
-      return; // 不保存此类错误
+/**
+ * Maps raw backend error messages to friendly user messages.
+ */
+export function getFriendlyErrorMessage(rawMessage: string): string {
+    if (!rawMessage) return '遇到了一点小问题，请稍后重试。';
+
+    const normalizedMsg = rawMessage.toLowerCase();
+
+    // 1. Check for SSL/TLS errors (Specific user request)
+    if (normalizedMsg.includes('tls/ssl connection has been closed') ||
+        normalizedMsg.includes('ssl') ||
+        normalizedMsg.includes('handshake operation timed out') ||
+        normalizedMsg.includes('connection has been closed')) {
+        return ERROR_MESSAGES['NETWORK_ERROR'].userMessage;
     }
 
-    // 保存到内存
-    this.errors.push(error);
-    if (this.errors.length > this.maxErrors) {
-      this.errors.shift(); // 移除最旧的错误
+    // 2. Check for Timeout
+    if (normalizedMsg.includes('timeout') || normalizedMsg.includes('timed out')) {
+        return ERROR_MESSAGES['TIMEOUT'].userMessage;
     }
 
-    // 保存到 localStorage（仅在非生产环境）
-    const runtimeConfig = getRuntimeConfig();
-    const env = runtimeConfig.VITE_ENV || 'test';
-    if (env !== 'prod') {
-      try {
-        localStorage.setItem('error_logs', JSON.stringify(this.errors));
-      } catch (e) {
-        console.warn('Failed to save error logs to localStorage');
-      }
+    // 3. Check for specific search failures
+    if (normalizedMsg.includes('search failed') || normalizedMsg.includes('搜索失败')) {
+        // If it contains more specific info, usage might be better, but general failure:
+        return ERROR_MESSAGES['SEARCH_FAILED'].userMessage;
     }
 
-    // 输出到控制台（详细信息）
-    console.error('🔴 Error captured:', error);
-
-    // TODO: 可以在这里添加错误上报逻辑
-    // this.reportError(error);
-  }
-
-  // 获取所有错误日志
-  public getErrors(): ErrorDetail[] {
-    return [...this.errors];
-  }
-
-  // 清空错误日志
-  public clearErrors() {
-    this.errors = [];
-    localStorage.removeItem('error_logs');
-  }
-
-  // 导出错误日志（用于调试）
-  public exportErrors(): string {
-    return JSON.stringify(this.errors, null, 2);
-  }
-
-  // 上报错误到后端（可选）
-  private async reportError(error: ErrorDetail) {
-    try {
-      // 示例：上报到后端 API
-      // await fetch('/api/error-report', {
-      //   method: 'POST',
-      //   headers: { 'Content-Type': 'application/json' },
-      //   body: JSON.stringify(error),
-      // });
-    } catch (e) {
-      console.warn('Failed to report error:', e);
+    // 4. Intent/Scope (Example)
+    if (normalizedMsg.includes('permission') || normalizedMsg.includes('unauthorized')) {
+        return ERROR_MESSAGES['PERMISSION_DENIED'].userMessage;
     }
-  }
-}
 
-// 创建全局实例
-export const errorMonitor = new ErrorMonitor();
+    // 5. Bad Gateway (DeepInsight or specific service)
+    if (normalizedMsg.includes('500') || normalizedMsg.includes('502') || normalizedMsg.includes('503') || normalizedMsg.includes('504')) {
+        return '深度分析服务暂时不可用，请稍后重试或先尝试「快速生成」模式。';
+    }
 
-// 暴露到 window 对象，方便在控制台调试
-if (typeof window !== 'undefined') {
-  (window as any).errorMonitor = errorMonitor;
+    // Default: Return the raw message if it's short and readable, otherwise generic?
+    // User principle: "Convert error code to actionable suggestion"
+    // If we don't recognize it, it's safer to show "System Error" or "Unknown Error" to regular users?
+    // But currently, let's return raw message prepended with a friendly opening if possible,
+    // OR just return a generic system error message.
+    // For now, let's keep it safe and return the raw message but maybe look at length.
+
+    // Actually, strict adherence to user principles says "Avoid negative words".
+    // "Failed" -> "Not successful yet".
+
+    return rawMessage; // Fallback
 }

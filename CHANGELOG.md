@@ -6,6 +6,198 @@
 
 ---
 
+
+## [修复] Report 模式“保存为图片”标题蓝色遮挡 - 2026-01-27
+
+**问题现象**：
+- 仅在 Report 模式使用“保存为图片”时，大标题区域出现蓝色遮挡
+- DeepInsight（research）模式不会出现该问题
+
+**问题产生原因**：
+- `index.html` 中存在全局样式 `.title-group-main`，使用了渐变文字实现：
+  - `background: linear-gradient(...)`
+  - `-webkit-background-clip: text`
+  - `-webkit-text-fill-color: transparent`
+- html2canvas 对“渐变文字 + background-clip: text”兼容性不稳定，导出时可能把渐变背景错误渲染为一块实心蓝色覆盖层
+- Report 模式的 HTML 结构使用了 `.title-group-main`，因此会命中该全局样式；DeepInsight 模式通常不使用该类名，所以不会复现
+
+**解决方案**：
+- 在 Report 作用域样式中覆盖渐变文字相关属性，恢复为普通文字颜色渲染，避免 html2canvas 误渲染
+- 具体做法是在 `.report-html-content .title-group-main` 中显式重置：
+  - `background: none !important`
+  - `background-clip: initial`
+  - `-webkit-background-clip: initial`
+  - `-webkit-text-fill-color: currentColor`
+
+**修改文件**：
+- `mobile-frontend/components/Chat/report.css`
+  - 在 `.report-html-content .title-group-main` 中增加渐变文字的覆盖样式（用于导出兼容性修复）
+
+**效果**：
+- ✅ Report 模式导出图片时，大标题不再出现蓝色遮挡
+- ✅ 不影响 DeepInsight 模式
+
+---
+
+## [优化] MOA Bridge 根据 VITE_ENV 动态加载 - 2026-01-27
+
+**功能描述**：
+- 实现 MOA Bridge 脚本根据 VITE_ENV 环境自动加载
+- 复用现有的 `window.__RUNTIME_CONFIG__.VITE_ENV` 配置
+- dev/test 环境自动使用天津（tj），prod 环境自动使用浙江（zj）
+
+**解决问题**：
+- 移除硬编码的多个 script 标签（避免重复加载）
+- 统一使用项目现有的 VITE_ENV 配置，无需新增配置项
+- 根据部署环境自动选择对应的 MOA Bridge URL
+
+**修改文件**：
+- `mobile-frontend/index.html`
+  - 第24-48行：移除硬编码的 script 标签，添加动态加载逻辑
+  - 读取 `window.__RUNTIME_CONFIG__.VITE_ENV` 判断环境
+  - 根据环境自动选择对应的 URL（dev/test → tj, prod → zj）
+
+**技术细节**：
+- 环境映射规则：
+  - `VITE_ENV === 'prod'` → https://zj.moazq.chinamobile.com/.../moaBridge.min.js（生产）
+  - `VITE_ENV !== 'prod'` → https://tj.moazq.chinamobile.com/.../moaBridge.min.js（测试）
+- 使用立即执行函数（IIFE）确保脚本加载逻辑独立执行
+- 通过 `document.createElement('script')` 动态创建 script 标签
+- 设置 `crossOrigin='anonymous'` 支持跨域加载
+- 添加详细的控制台日志（VITE_ENV 值、加载 URL、加载状态）
+
+**效果**：
+- ✅ 统一使用 `window.__RUNTIME_CONFIG__`，符合项目规范
+- ✅ 无需新增配置项，复用现有的 VITE_ENV
+- ✅ 根据部署环境自动切换 MOA Bridge URL
+- ✅ 控制台输出清晰的环境和加载状态信息
+
+---
+
+## [优化] 错误监控服务简化 - 2026-01-27
+
+**功能描述**：
+- 简化全局错误监控工具（errorMonitor）
+- 移除 localStorage 存储功能
+- 移除内存存储功能
+- 只保留错误捕获和控制台输出
+
+**解决问题**：
+- 移除不必要的数据持久化功能
+- 减少内存占用和存储空间使用
+- 简化错误监控逻辑，提升性能
+
+**修改文件**：
+- `mobile-frontend/src/utils/errorMonitor.ts`
+  - 第20-21行：删除 `this.errors` 数组和 `maxErrors` 属性
+  - 第86-90行：删除保存到内存的逻辑
+  - 第92-101行：删除保存到 localStorage 的逻辑
+  - 第99-115行：删除 `getErrors()`、`clearErrors()`、`exportErrors()` 方法
+
+**技术细节**：
+- 保留错误捕获功能（全局错误、Promise rejection、资源加载错误）
+- 保留控制台输出功能（`console.error`）
+- 保留 "Script error" 过滤功能
+- 保留 `reportError` 方法接口（预留后端上报功能）
+
+**效果**：
+- ✅ 不再占用 localStorage 空间
+- ✅ 不再占用内存存储错误日志
+- ✅ 错误仍能正常捕获并输出到控制台
+- ✅ 代码更简洁，性能更优
+ 
+---
+
+## [修复] 敏感词过滤服务优化与 DeepInsight 模式错误处理 - 2026-01-27
+
+### 1. 敏感词过滤响应格式优化
+
+**功能描述**：
+- 后端根据不同 mode 返回相应的响应格式
+- DeepInsight 模式返回标准 JSON 格式（便于前端解析）
+- Report/UI/PPT 模式返回 SSE 流式格式（保持原有行为）
+
+**解决问题**：
+- 修复 DeepInsight 模式敏感词拦截时前端无法正确解析错误的问题
+- 统一不同模式的错误处理机制
+
+**修改文件**：
+- `backend/app/routers/chat_router.py`
+  - 第165-175行：DeepInsight 模式返回 JSONResponse（status_code: 200, code: 50010）
+  - 第176-194行：Report/UI/PPT 模式返回 StreamingResponse（SSE 格式）
+
+**技术细节**：
+- DeepInsight 模式：`{ "code": 50010, "message": "敏感词提示", "data": null }`
+- Report 模式：`event: error\ndata: {...}\n\n`（SSE 格式）
+- 根据 `mode` 参数自动选择响应格式
+
+**效果**：
+- ✅ DeepInsight 模式能正确显示敏感词错误提示
+- ✅ Report 模式保持原有流式错误处理
+- ✅ 不同模式的错误处理机制统一且规范
+
+---
+
+### 2. 前端错误解析优化
+
+**功能描述**：
+- 优化前端错误响应解析逻辑
+- 优先使用后端标准格式的 `message` 字段
+- 兼容 FastAPI 默认格式的 `detail` 字段
+
+**解决问题**：
+- 修复前端只检查 `detail` 字段导致无法解析后端标准错误格式的问题
+- 确保敏感词错误消息能正确传递给用户
+
+**修改文件**：
+- `mobile-frontend/services/deepResearchService.ts`
+  - 第50-55行：`startProject` 函数错误解析优化
+  - 第93-97行：`fetchProjectData` 函数错误解析优化
+
+**技术细节**：
+```typescript
+// 优先使用 message 字段（后端标准格式）
+if (errorData.message) {
+    errorMsg = errorData.message;
+} else if (errorData.detail) {
+    errorMsg += `: ${errorData.detail}`;
+}
+```
+
+**效果**：
+- ✅ 正确解析后端返回的敏感词错误消息
+- ✅ 兼容多种错误响应格式
+- ✅ 错误消息完整传递给用户
+
+---
+
+### 3. DeepInsight 模式错误消息显示修复
+
+**功能描述**：
+- 修复 DeepInsight 模式错误消息不显示的问题
+- 清空 `researchState` 确保错误消息能正确渲染
+
+**解决问题**：
+- 修复敏感词拦截后前端一直显示"灵犀在思考"的问题
+- 修复错误消息被 ResearchView 组件忽略的问题
+
+**修改文件**：
+- `mobile-frontend/App.tsx`
+  - 第943-951行：catch 块中清空 `researchState`，设置错误消息
+
+**技术细节**：
+- ResearchView 组件只显示 `researchState` 中的数据，不显示 `content` 字段
+- 当错误发生时，将 `researchState` 设置为 `null`，强制使用 ModelMessage 显示错误
+- 同时更新 `content` 和 `isStreaming` 状态
+
+**效果**：
+- ✅ 敏感词错误能正确显示在消息框中
+- ✅ 停止"灵犀在思考"动画
+- ✅ 用户能看到友好的错误提示
+
+
+---
+
 ## - 2026-01-26
 
 ### [修复] 移动端滚动冲突与用户体验优化

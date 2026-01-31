@@ -1005,7 +1005,16 @@ const App: React.FC = () => {
         console.error("Research failed", err);
         const errorMsg = err instanceof Error ? err.message : String(err);
         const friendlyMsg = getFriendlyErrorMessage(errorMsg);
-        setMessages(prev => prev.map(msg => msg.id === modelMsgId ? { ...msg, content: friendlyMsg, isStreaming: false } : msg));
+        //setMessages(prev => prev.map(msg => msg.id === modelMsgId ? { ...msg, content: friendlyMsg, isStreaming: false } : msg));
+        setMessages(prev => prev.map(msg => msg.id === modelMsgId ? {
+          ...msg,
+          content: friendlyMsg,
+          isStreaming: false,
+          meta: {
+            ...msg.meta,
+            researchState: null  // 清空 researchState，确保错误消息能显示
+          }
+        } : msg));
       } finally {
         setIsLoading(false);
       }

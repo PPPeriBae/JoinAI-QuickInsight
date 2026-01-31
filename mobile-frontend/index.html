@@ -19,12 +19,42 @@
     });
   </script> -->
 
-  <script src="/jquery.min.js" crossorigin="anonymous"></script>
-  <script src="https://tj.moazq.chinamobile.com/resource/cmcc/group/js/common/moaBridge.min.js" crossorigin="anonymous" onerror="console.warn('moaBridge.min.js failed to load')"></script>
+  <!-- <script src="/jquery.min.js" crossorigin="anonymous"></script>
+  <script src="https://tj.moazq.chinamobile.com/resource/cmcc/group/js/common/moaBridge.min.js" crossorigin="anonymous" onerror="console.warn('moaBridge.min.js failed to load')"></script> -->
   <!-- <script src="/resource/cmcc/group/js/common/moaBridge.min.js"></script> -->
   <!-- <script src="http://tj.moazq.chinamobile.com/resource/cmcc/group/js/common/moaBridge.min.js"></script>  -->
 
   <!-- <script src="https://zj.moazq.chinamobile.com/resource/cmcc/group/js/common/moaBridge.min.js"></script> -->
+  <script src="/config.js"></script>
+
+  <!-- 动态加载 moaBridge.min.js，根据 VITE_ENV 自动选择环境 -->
+  <script>
+    (function() {
+      // 获取 VITE_ENV 配置（dev/test 使用 tj，prod 使用 zj）
+      const viteEnv = window.__RUNTIME_CONFIG__?.VITE_ENV || 'dev';
+
+      // 根据环境选择 MOA Bridge URL
+      // dev/test → tj (测试环境)
+      // prod → zj (生产环境)
+      const moaBridgeUrl = (viteEnv === 'prod')
+        ? 'https://zj.moazq.chinamobile.com/resource/cmcc/group/js/common/moaBridge.min.js'
+        : 'https://tj.moazq.chinamobile.com/resource/cmcc/group/js/common/moaBridge.min.js';
+
+      console.log('[MOA Bridge] VITE_ENV:', viteEnv);
+      console.log('[MOA Bridge] Loading from:', moaBridgeUrl);
+
+      const script = document.createElement('script');
+      script.src = moaBridgeUrl;
+      script.crossOrigin = 'anonymous';
+      script.onerror = function() {
+        console.warn('[MOA Bridge] Failed to load:', moaBridgeUrl);
+      };
+      script.onload = function() {
+        console.log('[MOA Bridge] Loaded successfully');
+      };
+      document.head.appendChild(script);
+    })();
+  </script>
 
   <style>
     /* Hide scrollbar for Chrome, Safari and Opera */
@@ -265,7 +295,6 @@
 <body>
 
   <div id="root"></div>
-  <script src="/config.js"></script>
   <script type="module" src="/index.tsx"></script>
 </body>
 

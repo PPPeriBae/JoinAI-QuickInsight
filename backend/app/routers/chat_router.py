@@ -18,7 +18,7 @@ from html import escape
 import httpx
 from fastapi import APIRouter, HTTPException, File, UploadFile, Form, Header, Query
 from fastapi.responses import StreamingResponse, JSONResponse
-
+from app.services.sensitive_word_filter import check_sensitive_words, SENSITIVE_WORD_RESPONSE,SENSITIVE_WORD_RESPONSE1,check_sensitive_intent, SENSITIVE_INTENT_RESPONSE
 from app.database import get_database
 from app.services.chat_session_service import get_chat_session_service
 from app.services.chat_task_service import get_chat_task_service
@@ -568,6 +568,54 @@ async def unified_chat_endpoint(
         f"staffCode={staff_code[:10]}***, mode={mode}, query='{query[:50]}...', "
         f"model={model}, has_file={file is not None}"
     )
+
+    # 3. 敏感词过滤检查
+    is_sensitive, matched_word = check_sensitive_words(query)
+    is_sensitive_intent, matched_intent = check_sensitive_intent(query)
+    if is_sensitive or is_sensitive_intent:
+        logger.warning(
+            f"[CHAT][MID:{message_id}] 敏感词拦截: "
+            f"staffCode={staff_code[:10]}***, matched_word='{matched_word or matched_intent}'"
+        )
+        response = SENSITIVE_WORD_RESPONSE if is_sensitive else SENSITIVE_INTENT_RESPONSE
+
+        # 根据mode返回不同格式的响应
+        if mode == "deepinsight":
+            # DeepInsight模式：返回JSON格式
+            return JSONResponse(
+                status_code=200,
+                content={
+                    "code": 50010,
+                    "message": response,
+                    "data": None
+                }
+            )
+        else:
+            # Report/UI/PPT模式：返回SSE流式格式
+            async def sensitive_word_stream():
+                error_data = json.dumps({
+                    "message": response,
+                    "stage": "sensitive_filter",
+                    "message_id": message_id
+                }, ensure_ascii=False)
+                yield f"event: error\ndata: {error_data}\n\n"
+
+            return StreamingResponse(
+                sensitive_word_stream(),
+                media_type="text/event-stream",
+                headers={
+                    "Cache-Control": "no-cache",
+                    "Connection": "keep-alive",
+                    "Access-Control-Allow-Origin": "*",
+                }
+            )
+    
+    logger.info(
+        f"[CHAT][MID:{message_id}] 收到请求: "
+        f"staffCode={staff_code[:10]}***, mode={mode}, query='{query[:50]}...', "
+        f"model={model}, has_file={file is not None}"
+    )
+    
     
     # 3. 解析metadata（如果有）
     metadata_dict = None
@@ -1114,7 +1162,7 @@ async def clear_chat_history(
             status_code=500,
             content={
                 "code": "500",
-                "message": f"清空历史消息失败: {str(e)}",
+                "message": f"清空历史消息失败",
                 "data": None
             }
         )
@@ -1221,7 +1269,7 @@ async def _handle_deepinsight_mode(
             status_code=502,
             content={
                 "code": 502,
-                "message": f"DeepInsight服务不可用: {str(e)}",
+                "message": f"DeepInsight服务不可用",
                 "data": None
             }
         )
@@ -1231,7 +1279,7 @@ async def _handle_deepinsight_mode(
             status_code=500,
             content={
                 "code": 500,
-                "message": f"服务器内部错误: {str(e)}",
+                "message": f"服务器内部错误",
                 "data": None
             }
         )
@@ -1284,7 +1332,7 @@ async def check_status(
             status_code=500,
             content={
                 "code": 500,
-                "message": f"服务器内部错误: {str(e)}",
+                "message": f"服务器内部错误",
                 "data": None
             }
         )

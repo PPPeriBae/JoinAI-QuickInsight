@@ -225,9 +225,9 @@ ${content}
               fileName: `juzhi-capture-${Date.now()}.png`,
               base64: base64Content
             });
-            alert('图片已保存到相册');
+            //alert('图片已保存到相册');
           } else {
-            alert('请开启相册权限以保存图片');
+            //alert('请开启相册权限以保存图片');
           }
         } else {
           // Browser Download

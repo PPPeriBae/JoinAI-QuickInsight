@@ -47,7 +47,13 @@ export const startProject = async (
         let errorMsg = `HTTP error! status: ${response.status}`;
         try {
             const errorData = await response.json();
-            if (errorData.detail) errorMsg += `: ${errorData.detail}`;
+            //if (errorData.detail) errorMsg += `: ${errorData.detail}`;
+            //优先使用 message 字段（后端标准格式），其次使用 detail 字段（FastAPI 默认格式）
+            if (errorData.message) {
+                errorMsg = errorData.message;
+            } else if (errorData.detail) {
+                errorMsg += `: ${errorData.detail}`;
+            }
         } catch (e) {
             // Ignore json parse error
         }
@@ -84,7 +90,13 @@ export const fetchProjectData = async (projectId: string, staffCode: string): Pr
         let errorMsg = `HTTP error! status: ${response.status}`;
         try {
             const errorData = await response.json();
-            if (errorData.message) errorMsg += `: ${errorData.message}`;
+            //if (errorData.message) errorMsg += `: ${errorData.message}`;
+            // 优先使用 message 字段（后端标准格式），其次使用 detail 字段（FastAPI 默认格式）
+            if (errorData.message) {
+                errorMsg = errorData.message;
+            } else if (errorData.detail) {
+                errorMsg += `: ${errorData.detail}`;
+            }
         } catch (e) {
             // Ignore json parse error
         }

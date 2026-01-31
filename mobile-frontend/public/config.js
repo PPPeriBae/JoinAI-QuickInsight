@@ -6,4 +6,4 @@ window.appConfig = {
   environment: 'production'
 };
 
-console.log('[Config] Application config loaded');
+console.log('[Config] Application config loaded',window.appConfig);
