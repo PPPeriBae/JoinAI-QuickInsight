@@ -611,6 +611,7 @@ def get_bocha_search_service() -> BochaSearchService:
         env = settings.bocha_env.lower()
 
         logger.info(f"正在初始化BoCha搜索服务... (环境: {env})")
+        internal_url = ""
         if env == "prod":
             internal_url=settings.bocha_panzhi_url_prod
         elif env == "test":
