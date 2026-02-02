@@ -40,6 +40,8 @@ export interface ReportIframeHandle {
   writeFullHtmlToIframe: (html: string) => void; // 写入完整 HTML（用于加载历史报告或生成完成后）
   replaceImagePlaceholder: (placeholderId: number, realUrl: string, alt?: string) => void; // V3 新增：替换图片占位符
   removeImagePlaceholder: (placeholderId: number) => void; // V3 新增：移除失败的图片占位符
+  replaceAppPlaceholder: (iframeTemplate: string) => void; // V3 新增：替换交互式应用占位符
+  removeAppPlaceholder: () => void; // V3 新增：移除交互式应用占位符
 }
 
 export const Preview = ({
@@ -367,6 +369,47 @@ export const Preview = ({
     }
   }, [iframeRef]);
 
+  // V3 新增：替换交互式应用占位符
+  const replaceAppPlaceholder = useCallback((iframeTemplate: string) => {
+    if (!iframeRef?.current?.contentDocument) {
+      console.warn('[Report-Iframe] replaceAppPlaceholder: iframe 不可用');
+      return;
+    }
+
+    const doc = iframeRef.current.contentDocument;
+    const placeholder = doc.getElementById('APP_PLACEHOLDER');
+    
+    if (placeholder) {
+      // 创建临时容器来解析 iframe 模板
+      const tempDiv = doc.createElement('div');
+      tempDiv.innerHTML = iframeTemplate;
+      
+      // 替换占位符为实际内容
+      placeholder.replaceWith(...Array.from(tempDiv.childNodes));
+      console.log('[Report-Iframe] 交互式应用占位符已替换为 iframe');
+    } else {
+      console.warn('[Report-Iframe] 未找到 APP_PLACEHOLDER');
+    }
+  }, [iframeRef]);
+
+  // V3 新增：移除交互式应用占位符
+  const removeAppPlaceholder = useCallback(() => {
+    if (!iframeRef?.current?.contentDocument) {
+      console.warn('[Report-Iframe] removeAppPlaceholder: iframe 不可用');
+      return;
+    }
+
+    const doc = iframeRef.current.contentDocument;
+    const placeholder = doc.getElementById('APP_PLACEHOLDER');
+    
+    if (placeholder) {
+      placeholder.remove();
+      console.log('[Report-Iframe] 交互式应用占位符已移除');
+    } else {
+      console.warn('[Report-Iframe] 未找到 APP_PLACEHOLDER');
+    }
+  }, [iframeRef]);
+
   // Report模式：通知父组件 iframe 操作接口已就绪
   useEffect(() => {
     if (isMounted && onReportIframeReady) {
@@ -378,9 +421,11 @@ export const Preview = ({
         writeFullHtmlToIframe,
         replaceImagePlaceholder,
         removeImagePlaceholder,
+        replaceAppPlaceholder,
+        removeAppPlaceholder,
       });
     }
-  }, [isMounted, onReportIframeReady, initializeReportIframe, updateIframeContent, setIframeTitle, isIframeReady, writeFullHtmlToIframe, replaceImagePlaceholder, removeImagePlaceholder]);
+  }, [isMounted, onReportIframeReady, initializeReportIframe, updateIframeContent, setIframeTitle, isIframeReady, writeFullHtmlToIframe, replaceImagePlaceholder, removeImagePlaceholder, replaceAppPlaceholder, removeAppPlaceholder]);
 
   // 监听 html prop 变化，非 AI 生成时更新 iframe（用于首次加载、检查点切换、手动编辑等场景）
   useEffect(() => {

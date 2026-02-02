@@ -77,6 +77,9 @@ class SSEEventType:
     IMAGE_READY = "image_ready"         # 单张图片搜索完成，前端可替换
     IMAGE_FAILED = "image_failed"       # 单张图片搜索失败，前端移除占位符
 
+    # 交互式应用异步生成
+    APP_READY = "app_ready"             # 交互式应用生成完成（或无需生成）
+
     # 完成/错误
     DONE = "done"                       # 全部完成
     ERROR = "error"                     # 错误

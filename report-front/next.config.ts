@@ -7,10 +7,7 @@ const nextConfig: NextConfig = {
   eslint: {
     ignoreDuringBuilds: true,
   },
-  devIndicators: {
-    buildActivity: false,
-    buildActivityPosition: 'bottom-right',
-  },
+  devIndicators: false,
   // 支持独立输出，用于Docker部署
   output: 'standalone',
   // 禁用Google Fonts优化，避免网络依赖
