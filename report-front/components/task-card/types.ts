@@ -15,6 +15,7 @@ export type SSEEventType =
   | 'content'
   | 'image_ready'    // V3 新增：图片异步加载完成
   | 'image_failed'   // V3 新增：图片搜索失败，前端移除占位符
+  | 'app_ready'      // V3 新增：交互式应用生成完成（或无需生成）
   | 'done'
   | 'error'
   // 已废弃（保留类型兼容）
@@ -99,6 +100,10 @@ export interface SSEPayload {
   url?: string;             // 图片真实URL
   alt?: string;             // 图片alt文本
 
+  // V3 新增：交互式应用
+  app_url?: string | null;  // 交互式应用URL（null表示无需生成或生成失败）
+  iframe_template?: string; // iframe HTML模板
+
   // 错误相关（统一错误处理）
   code?: string;            // 错误码（如 SEARCH_FAILED, LLM_FAILED 等）
   details?: Record<string, any>;  // 错误详细信息
@@ -165,6 +170,9 @@ export function updateTasksByEvent(
       break;
     case 'image_ready':
       // 图片加载完成，保持 running 状态（不更新消息）
+      break;
+    case 'app_ready':
+      // 交互式应用生成完成，保持 running 状态（不更新消息）
       break;
     case 'done':
       updateTask(newTasks, 'generate', 'completed', '快览生成完成');
