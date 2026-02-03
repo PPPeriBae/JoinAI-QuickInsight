@@ -205,7 +205,7 @@ def get_fallback_prompt() -> str:
 PLANNING_SUPPORTED_MODELS = [
     "Pro/deepseek-ai/DeepSeek-V3.2-Exp",
     "Pro/deepseek-ai/DeepSeek-V3.1-Terminus",
-    "DeepSeek-V3", "DeepSeek-R1", "qwen3_coder", "Qwen3-235B_sort1"
+    "DeepSeek-V3", "qwen3_coder", "Qwen3-235B_sort1"
 ]
 # DEFAULT_PLANNING_MODEL = "Pro/deepseek-ai/DeepSeek-V3.2-Exp"
 DEFAULT_PLANNING_MODEL = "Qwen3-235B_sort1"
@@ -223,10 +223,8 @@ def select_model(model: str) -> str:
     """
     model_lower = model.lower()
     
-    if "deepseek" in model_lower:
-        return "Pro/deepseek-ai/DeepSeek-V3.2-Exp"
-    elif "qwen3-235" in model_lower:
-        return "Qwen3-235B_sort1"
+    if "deepseek" or "qwen3-235" in model_lower:
+        return model
     else:
         logger.info(f"[PLANNING] 模型 {model} 不在支持列表，使用默认模型 {DEFAULT_PLANNING_MODEL}")
         return DEFAULT_PLANNING_MODEL

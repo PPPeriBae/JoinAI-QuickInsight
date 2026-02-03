@@ -1,12 +1,14 @@
 "use client";
 import { useUpdateEffect } from "react-use";
-import { useMemo, useState, useRef, useEffect } from "react";
+import { useMemo, useState, useRef, useEffect, useCallback } from "react";
 import classNames from "classnames";
 import { toast } from "sonner";
 import { TbReload, TbEdit, TbEye, TbPointer, TbKeyboard, TbBold, TbItalic, TbUnderline, TbPalette, TbDownload, TbX } from "react-icons/tb";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { htmlTagToText } from "@/lib/html-tag-to-text";
 import { createPPTApiClient } from "@/lib/ppt-api";
+import { ImageEditDialog } from "./ImageEditDialog";
+import { ChartEditDialog } from "./ChartEditDialog";
 
 // ✅ 移除硬编码的 CSS_CONTENT，改为动态加载外部 CSS 文件
 
@@ -225,6 +227,28 @@ export const Preview = ({
   const isSlideRestore = useRef(false);
   // ✅ 保存进入编辑模式前的原始HTML，用于取消编辑时恢复
   const preEditHtmlRef = useRef<string>('');
+  // ✅ 保存进入编辑模式前的charts.js内容，用于取消编辑时恢复
+  const preEditChartsJsRef = useRef<string>('');
+  // ✅ 标记图表是否被修改过
+  const chartModifiedRef = useRef<boolean>(false);
+  // ✅ 保存刷新前的滚动位置
+  const scrollPositionRef = useRef<number>(0);
+
+  // ✅ 图片和图表编辑状态
+  const [imageEditDialogOpen, setImageEditDialogOpen] = useState(false);
+  const [chartEditDialogOpen, setChartEditDialogOpen] = useState(false);
+  const [editingImageData, setEditingImageData] = useState<{
+    src: string;
+    alt: string;
+    element: HTMLImageElement | null;
+  } | null>(null);
+  const [editingChartData, setEditingChartData] = useState<{
+    chartId: string;
+    containerHtml: string;
+    element: HTMLElement | null;
+  } | null>(null);
+  // ✅ 用于强制刷新finalSrcDoc的key
+  const [refreshKey, setRefreshKey] = useState(0);
 
   // 下载PPT
   const downloadPPT = async () => {
@@ -665,7 +689,7 @@ const ensureHeadWithBaseAndCss = (headContent: string, baseUrl: string, cssUrl: 
   };
 
   // ✅ 进入编辑模式
-  const toggleEditMode = () => {
+  const toggleEditMode = async () => {
     if (isEditMode) return; // 如果已经在编辑模式，不做任何操作
 
     // ✅ 从iframe DOM中提取HTML（与handleSave使用相同的逻辑）
@@ -694,6 +718,19 @@ ${bodyEndScripts}
 </body>
 </html>`;
         preEditHtmlRef.current = preEditHtml;
+      }
+    }
+
+    // ✅ 备份charts.js内容（用于取消时恢复）
+    if (sessionDir) {
+      try {
+        const apiClient = createPPTApiClient();
+        const result = await apiClient.getChartsJs(sessionDir);
+        preEditChartsJsRef.current = result.content || '';
+        chartModifiedRef.current = false; // 重置修改标记
+      } catch (error) {
+        console.warn('备份charts.js失败:', error);
+        preEditChartsJsRef.current = '';
       }
     }
 
@@ -737,8 +774,9 @@ ${bodyEndScripts}
 </body>
 </html>`;
 
-    // ✅ 比较当前HTML和预编辑HTML
-    if (currentHtml === preEditHtmlRef.current) {
+    // ✅ 比较当前HTML和预编辑HTML，同时检查图表是否被修改
+    // 注意：图表编辑修改的是charts.js文件，HTML结构不变，需要特殊处理
+    if (currentHtml === preEditHtmlRef.current && !chartModifiedRef.current) {
       toast.info('未检测到修改');
       return; // 停留在编辑模式
     }
@@ -799,28 +837,132 @@ ${bodyEndScripts}
       }
     }
 
-    // ✅ 清空预编辑HTML
+    // ✅ 清空预编辑HTML和charts.js备份
     preEditHtmlRef.current = '';
+    preEditChartsJsRef.current = '';
+    chartModifiedRef.current = false;
 
     setIsEditMode(false);
     setSelectedElement(null);
   };
 
   // ✅ 取消编辑并退出编辑模式
-  const handleCancel = () => {
+  const handleCancel = async () => {
     // ✅ 恢复预编辑HTML
     if (preEditHtmlRef.current && onHtmlChange) {
       onHtmlChange(preEditHtmlRef.current);
-      toast.info('已取消编辑');
     }
 
-    // 清空预编辑HTML
+    // ✅ 如果图表被修改过，恢复charts.js
+    if (chartModifiedRef.current && sessionDir) {
+      try {
+        const apiClient = createPPTApiClient();
+        await apiClient.restoreChartsJs(sessionDir, preEditChartsJsRef.current);
+        // 强制刷新iframe以显示恢复后的图表
+        setRefreshKey((prev: number) => prev + 1);
+      } catch (error) {
+        console.error('恢复charts.js失败:', error);
+      }
+    }
+
+    toast.info('已取消编辑');
+
+    // 清空预编辑HTML和charts.js备份
     preEditHtmlRef.current = '';
+    preEditChartsJsRef.current = '';
+    chartModifiedRef.current = false;
 
     // 退出编辑模式
     setIsEditMode(false);
     setSelectedElement(null);
   };
+
+  // ✅ 图片点击处理
+  const handleImageClick = useCallback((imgElement: HTMLImageElement) => {
+    if (!isEditMode || mode !== "ppt") return;
+    
+    // 获取图片信息
+    const src = imgElement.getAttribute('src') || '';
+    const alt = imgElement.getAttribute('alt') || '';
+    
+    setEditingImageData({ src, alt, element: imgElement });
+    setImageEditDialogOpen(true);
+  }, [isEditMode, mode]);
+
+  // ✅ 图表点击处理
+  const handleChartClick = useCallback((chartElement: HTMLElement) => {
+    if (!isEditMode || mode !== "ppt") return;
+    
+    // 获取图表信息
+    const chartId = chartElement.getAttribute('id') || '';
+    const containerHtml = chartElement.outerHTML;
+    
+    setEditingChartData({ chartId, containerHtml, element: chartElement });
+    setChartEditDialogOpen(true);
+  }, [isEditMode, mode]);
+
+  // ✅ 图片更新处理
+  const handleImageUpdate = useCallback((newImagePath: string) => {
+    if (editingImageData?.element && iframeRef?.current?.contentDocument) {
+      // 保存当前滚动位置（在更新前保存）
+      scrollPositionRef.current = iframeRef.current.contentDocument.documentElement.scrollTop || 0;
+      console.log('📸 图片更新 - 保存滚动位置:', scrollPositionRef.current);
+      
+      // 更新iframe中的图片src
+      editingImageData.element.src = newImagePath;
+      
+      // 触发HTML变更保存
+      if (onHtmlChange) {
+        const pptContainer = iframeRef.current.contentDocument.querySelector('.ppt-container');
+        if (pptContainer) {
+          const containerClone = pptContainer.cloneNode(true) as Element;
+          cleanEditableAttributes(containerClone);
+          cleanChartContainersInDOM(containerClone);
+          const slides = containerClone.querySelectorAll('.slide');
+          const cleanedContent = Array.from(slides).map(slide => slide.outerHTML).join('');
+          
+          const headContent = extractHeadContent(html);
+          const bodyEndScripts = extractBodyEndScripts(html);
+          
+          const newHtml = `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+${headContent}
+</head>
+<body>
+  ${cleanedContent}
+${bodyEndScripts}
+</body>
+</html>`;
+          
+          onHtmlChange(newHtml);
+        }
+      }
+      
+      toast.success('图片已更新');
+    }
+    setEditingImageData(null);
+  }, [editingImageData, iframeRef, onHtmlChange, html]);
+
+  // ✅ 图表更新处理
+  const handleChartUpdate = useCallback((chartCode: string) => {
+    // 图表代码已保存到服务器的charts.js
+    // 标记图表已被修改
+    chartModifiedRef.current = true;
+    
+    // 保存当前滚动位置
+    if (iframeRef?.current?.contentDocument) {
+      scrollPositionRef.current = iframeRef.current.contentDocument.documentElement.scrollTop || 0;
+      console.log('📊 图表更新 - 保存滚动位置:', scrollPositionRef.current);
+    }
+    
+    setEditingChartData(null);
+    
+    // 使用refreshKey强制刷新finalSrcDoc，自动显示编辑后的图表
+    setRefreshKey((prev: number) => prev + 1);
+    
+    toast.success('图表已更新');
+  }, [iframeRef]);
 
   const setupEditMode = () => {
     if (!iframeRef?.current) return;
@@ -971,6 +1113,70 @@ ${bodyEndScripts}
         } else {
             setSelectionRange(null);
         }
+    });
+
+    // ✅ 图片点击事件
+    const images = iframeDoc.querySelectorAll('img:not(.logo)');
+    images.forEach((img: Element) => {
+      const imgEl = img as HTMLImageElement;
+      
+      // 添加可编辑样式
+      imgEl.style.cursor = 'pointer';
+      imgEl.style.transition = 'all 0.2s ease';
+      
+      // 悬停效果
+      imgEl.addEventListener('mouseenter', () => {
+        if (isEditMode && mode === "ppt") {
+          imgEl.style.outline = '3px dashed rgba(59, 130, 246, 0.8)';
+          imgEl.style.outlineOffset = '2px';
+        }
+      });
+      
+      imgEl.addEventListener('mouseleave', () => {
+        imgEl.style.outline = '';
+        imgEl.style.outlineOffset = '';
+      });
+      
+      // 点击打开编辑对话框
+      imgEl.addEventListener('click', (e: Event) => {
+        if (isEditMode && mode === "ppt") {
+          e.preventDefault();
+          e.stopPropagation();
+          handleImageClick(imgEl);
+        }
+      });
+    });
+
+    // ✅ 图表点击事件
+    const charts = iframeDoc.querySelectorAll('[id$="Chart"]');
+    charts.forEach((chart: Element) => {
+      const chartEl = chart as HTMLElement;
+      
+      // 添加可编辑样式
+      chartEl.style.cursor = 'pointer';
+      chartEl.style.transition = 'all 0.2s ease';
+      
+      // 悬停效果
+      chartEl.addEventListener('mouseenter', () => {
+        if (isEditMode && mode === "ppt") {
+          chartEl.style.outline = '3px dashed rgba(245, 166, 35, 0.8)';
+          chartEl.style.outlineOffset = '2px';
+        }
+      });
+      
+      chartEl.addEventListener('mouseleave', () => {
+        chartEl.style.outline = '';
+        chartEl.style.outlineOffset = '';
+      });
+      
+      // 点击打开编辑对话框
+      chartEl.addEventListener('click', (e: Event) => {
+        if (isEditMode && mode === "ppt") {
+          e.preventDefault();
+          e.stopPropagation();
+          handleChartClick(chartEl);
+        }
+      });
     });
   };
 
@@ -1240,7 +1446,8 @@ ${bodyEndScripts}
         console.log('🔍 PPT模式 handleIframeLoad:', {
           isPPTGenerating,  // ✅ 使用 PPT 专用状态
           isSlideRestore: isSlideRestore.current,
-          currentSlideIndex: currentSlideIndex.current
+          currentSlideIndex: currentSlideIndex.current,
+          scrollPositionRef: scrollPositionRef.current  // ✅ 添加滚动位置调试
         });
 
         // 场景判断：按优先级处理
@@ -1256,8 +1463,20 @@ ${bodyEndScripts}
             currentSlideIndex.current = -1;
             isSlideRestore.current = false;
           }, 100);
+        } else if (scrollPositionRef.current > 0) {
+          // 🎯 场景3：图表/图片编辑后刷新 - 恢复滚动位置
+          const savedScrollPosition = scrollPositionRef.current;
+          console.log('📜 PPT-编辑刷新 - 恢复滚动位置:', savedScrollPosition);
+          // 使用更长的延迟确保页面完全加载和setupEditMode完成
+          setTimeout(() => {
+            if (iframeDocument?.documentElement) {
+              iframeDocument.documentElement.scrollTop = savedScrollPosition;
+              console.log('📜 PPT-编辑刷新 - 已恢复滚动位置到:', savedScrollPosition);
+            }
+            scrollPositionRef.current = 0; // 重置
+          }, 200);
         } else {
-          // 🎯 场景3：手动刷新或其他 - 保持顶部（不做任何操作）
+          // 🎯 场景4：手动刷新或其他 - 保持顶部（不做任何操作）
           console.log('📜 PPT-手动刷新/其他 - 保持顶部');
           // 不需要任何操作，iframe 默认就在顶部
         }
@@ -1489,6 +1708,13 @@ ${bodyEndScripts}
       const bodyMain = extractBodyMainContent(html);
       const bodyEndScripts = extractBodyEndScripts(html);
 
+      // ✅ 处理 bodyEndScripts，给 charts.js 添加缓存破坏参数
+      // 这样当 refreshKey 变化时，浏览器会重新请求 charts.js 而不是使用缓存
+      const processedBodyEndScripts = bodyEndScripts.replace(
+        /charts\.js(\?[^"']*)?/g,
+        `charts.js?t=${refreshKey}`
+      );
+
       // ✅ 确保 head 中包含 base 与模板 CSS
       const mergedHead = ensureHeadWithBaseAndCss(originalHead, baseUrl, cssUrl);
 
@@ -1507,7 +1733,7 @@ ${bodyEndScripts}
         </head>
         <body>
             <div class="ppt-container">${bodyMain}</div>
-            ${bodyEndScripts}
+            ${processedBodyEndScripts}
             ${scaleScript}
         </body>
         </html>
@@ -1515,7 +1741,7 @@ ${bodyEndScripts}
     }
     if (blobUrl) return undefined;
     return processHtmlForIframe('', baseUrl, selectedTemplate);
-  }, [isMounted, mode, html, blobUrl, isClient, baseUrl, selectedTemplate]);
+  }, [isMounted, mode, html, blobUrl, isClient, baseUrl, selectedTemplate, refreshKey]);
 
   
 
@@ -1734,6 +1960,30 @@ ${bodyEndScripts}
           </div>
           <button title="撤销" onMouseDown={e => { e.preventDefault(); execCommand('undo'); }} style={{background:'none',border:'none',color:'inherit',cursor:'pointer'}}>&#x21B6;</button>
         </div>
+      )}
+
+      {/* ✅ 图片编辑对话框 */}
+      {sessionDir && (
+        <ImageEditDialog
+          open={imageEditDialogOpen}
+          onOpenChange={setImageEditDialogOpen}
+          sessionDir={sessionDir}
+          currentImageSrc={editingImageData?.src || ''}
+          currentImageAlt={editingImageData?.alt || ''}
+          onImageUpdate={handleImageUpdate}
+        />
+      )}
+
+      {/* ✅ 图表编辑对话框 */}
+      {sessionDir && (
+        <ChartEditDialog
+          open={chartEditDialogOpen}
+          onOpenChange={setChartEditDialogOpen}
+          sessionDir={sessionDir}
+          chartId={editingChartData?.chartId || ''}
+          chartContainerHtml={editingChartData?.containerHtml || ''}
+          onChartUpdate={handleChartUpdate}
+        />
       )}
     </div>
   );
