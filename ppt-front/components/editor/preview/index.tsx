@@ -9,6 +9,7 @@ import { htmlTagToText } from "@/lib/html-tag-to-text";
 import { createPPTApiClient } from "@/lib/ppt-api";
 import { ImageEditDialog } from "./ImageEditDialog";
 import { ChartEditDialog } from "./ChartEditDialog";
+import { IconEditDialog } from "./IconEditDialog";
 
 // ✅ 移除硬编码的 CSS_CONTENT，改为动态加载外部 CSS 文件
 
@@ -238,9 +239,10 @@ export const Preview = ({
   // ✅ 【问题4修复】用于管理编辑模式事件监听器的 AbortController
   const editModeAbortControllerRef = useRef<AbortController | null>(null);
 
-  // ✅ 图片和图表编辑状态
+  // ✅ 图片、图表和图标编辑状态
   const [imageEditDialogOpen, setImageEditDialogOpen] = useState(false);
   const [chartEditDialogOpen, setChartEditDialogOpen] = useState(false);
+  const [iconEditDialogOpen, setIconEditDialogOpen] = useState(false);
   const [editingImageData, setEditingImageData] = useState<{
     src: string;
     alt: string;
@@ -249,6 +251,10 @@ export const Preview = ({
   const [editingChartData, setEditingChartData] = useState<{
     chartId: string;
     containerHtml: string;
+    element: HTMLElement | null;
+  } | null>(null);
+  const [editingIconData, setEditingIconData] = useState<{
+    iconName: string;
     element: HTMLElement | null;
   } | null>(null);
   // ✅ 用于强制刷新finalSrcDoc的key
@@ -652,6 +658,42 @@ const ensureHeadWithBaseAndCss = (headContent: string, baseUrl: string, cssUrl: 
   return updatedHead.trim();
 };
 
+  // ✅ 辅助函数：在DOM元素中清理图标，将 Lucide 渲染后的 svg 还原为 <i data-lucide="xxx"> 格式
+  // Lucide 渲染后会将 <i data-lucide="xxx"> 替换为 <svg class="lucide lucide-xxx">
+  // 保存时需要还原为 <i> 格式，这样页面重新加载时 lucide.createIcons() 会重新渲染
+  const cleanIconsInDOM = (element: Element): void => {
+    // 查找所有 Lucide 渲染的 svg 元素
+    const lucideSvgs = element.querySelectorAll('svg.lucide, svg[data-lucide]');
+    lucideSvgs.forEach((svg) => {
+      // 获取图标名称
+      let iconName = svg.getAttribute('data-lucide') || '';
+      
+      // 如果没有 data-lucide，从 class 中解析（如 "lucide lucide-users"）
+      if (!iconName) {
+        const classList = svg.classList;
+        for (let i = 0; i < classList.length; i++) {
+          const className = classList[i];
+          if (className.startsWith('lucide-') && className !== 'lucide') {
+            iconName = className.replace('lucide-', '');
+            break;
+          }
+        }
+      }
+      
+      if (iconName) {
+        // 创建新的 <i> 元素
+        const newIcon = element.ownerDocument.createElement('i');
+        newIcon.className = 'icon-placeholder';
+        newIcon.setAttribute('data-lucide', iconName);
+        
+        // 用 <i> 替换 <svg>
+        svg.parentNode?.replaceChild(newIcon, svg);
+        
+        console.log(`[cleanIconsInDOM] 还原图标: ${iconName}`);
+      }
+    });
+  };
+
   // ✅ 辅助函数：在DOM元素中清理图表容器，恢复到干净状态
   // ECharts渲染后会修改DOM：添加_echarts_instance_属性、内联样式、用canvas替换内容
   // 保存时需要清理这些渲染产物，让图表容器恢复为干净的空容器
@@ -713,6 +755,8 @@ const ensureHeadWithBaseAndCss = (headContent: string, baseUrl: string, cssUrl: 
     cleanEditableAttributes(containerClone);
     // ✅ 清理图表容器（移除ECharts渲染产物，恢复为干净的空容器）
     cleanChartContainersInDOM(containerClone);
+    // ✅ 清理图标（将Lucide渲染后的svg还原为<i data-lucide="xxx">格式）
+    cleanIconsInDOM(containerClone);
     const slides = containerClone.querySelectorAll('.slide');
     const cleanedContent = Array.from(slides).map(slide => slide.outerHTML).join('');
     
@@ -784,6 +828,8 @@ ${bodyEndScripts}
     cleanEditableAttributes(containerClone);
     // ✅ 清理图表容器（移除ECharts渲染产物，恢复为干净的空容器）
     cleanChartContainersInDOM(containerClone);
+    // ✅ 清理图标（将Lucide渲染后的svg还原为<i data-lucide="xxx">格式）
+    cleanIconsInDOM(containerClone);
     const slides = containerClone.querySelectorAll('.slide');
     const cleanedContent = Array.from(slides).map(slide => slide.outerHTML).join('');
     
@@ -937,6 +983,41 @@ ${bodyEndScripts}
     setChartEditDialogOpen(true);
   }, [isEditMode, mode]);
 
+  // ✅ 图标点击处理
+  const handleIconClick = useCallback((iconElement: HTMLElement) => {
+    if (!isEditMode || mode !== "ppt") return;
+    
+    // 获取图标信息
+    // 1. 优先从 data-lucide 属性获取图标名
+    let iconName = iconElement.getAttribute('data-lucide') || '';
+    
+    // 2. 如果是 svg 元素且没有 data-lucide，尝试从 class 中解析（如 "lucide lucide-users"）
+    if (!iconName && iconElement.tagName.toLowerCase() === 'svg') {
+      const classList = iconElement.classList;
+      for (let i = 0; i < classList.length; i++) {
+        const className = classList[i];
+        if (className.startsWith('lucide-') && className !== 'lucide') {
+          iconName = className.replace('lucide-', '');
+          break;
+        }
+      }
+    }
+    
+    // 3. 如果还是没有找到，尝试查找容器内的 i 元素
+    if (!iconName) {
+      const container = iconElement.closest('[class*="-icon"]');
+      if (container) {
+        const iElement = container.querySelector('i[data-lucide]');
+        if (iElement) {
+          iconName = iElement.getAttribute('data-lucide') || '';
+        }
+      }
+    }
+    
+    setEditingIconData({ iconName, element: iconElement });
+    setIconEditDialogOpen(true);
+  }, [isEditMode, mode]);
+
   // ✅ 图片更新处理
   // 【问题6修复】改进错误处理和反馈
   const handleImageUpdate = useCallback((newImagePath: string) => {
@@ -967,6 +1048,8 @@ ${bodyEndScripts}
         const containerClone = pptContainer.cloneNode(true) as Element;
         cleanEditableAttributes(containerClone);
         cleanChartContainersInDOM(containerClone);
+        // ✅ 清理图标（将Lucide渲染后的svg还原为<i data-lucide="xxx">格式）
+        cleanIconsInDOM(containerClone);
         const slides = containerClone.querySelectorAll('.slide');
         const cleanedContent = Array.from(slides).map(slide => slide.outerHTML).join('');
         
@@ -1013,6 +1096,108 @@ ${bodyEndScripts}
     
     toast.success('图表已更新');
   }, [iframeRef]);
+
+  // ✅ 图标更新处理
+  const handleIconUpdate = useCallback((newIconName: string) => {
+    // ✅ 检查必要条件
+    if (!editingIconData?.element) {
+      toast.error('图标元素不存在，无法更新');
+      setEditingIconData(null);
+      return;
+    }
+
+    if (!iframeRef?.current?.contentDocument) {
+      toast.error('无法访问预览页面，图标更新失败');
+      setEditingIconData(null);
+      return;
+    }
+
+    const iframeDoc = iframeRef.current.contentDocument;
+    const iframeWindow = iframeRef.current.contentWindow as any;
+
+    // 保存当前滚动位置（在更新前保存）
+    scrollPositionRef.current = iframeDoc.documentElement.scrollTop || 0;
+    console.log('🎨 图标更新 - 保存滚动位置:', scrollPositionRef.current);
+    
+    // 找到图标容器（-icon 类的 div）
+    const iconContainer = editingIconData.element.closest('[class*="-icon"]') || editingIconData.element.parentElement;
+    
+    if (iconContainer) {
+      // 方案1：如果容器内有 <i> 元素，直接更新 data-lucide 属性
+      const iElement = iconContainer.querySelector('i[data-lucide]');
+      if (iElement) {
+        iElement.setAttribute('data-lucide', newIconName);
+      } else {
+        // 方案2：如果没有 <i> 元素（已被 svg 替换），创建新的 <i> 元素替换
+        // 保存原有的 class（如 icon-placeholder）
+        const existingSvg = iconContainer.querySelector('svg.lucide, svg[data-lucide]');
+        const originalClasses = existingSvg?.getAttribute('class')?.split(' ')
+          .filter((c: string) => !c.startsWith('lucide'))
+          .join(' ') || 'icon-placeholder';
+        
+        // 清空容器，添加新的 <i> 元素
+        iconContainer.innerHTML = `<i class="${originalClasses}" data-lucide="${newIconName}"></i>`;
+      }
+      
+      // 重新调用 lucide.createIcons() 来渲染新图标
+      if (iframeWindow?.lucide?.createIcons) {
+        iframeWindow.lucide.createIcons();
+      }
+    } else {
+      // 如果是独立的图标元素
+      if (editingIconData.element.tagName.toLowerCase() === 'i') {
+        editingIconData.element.setAttribute('data-lucide', newIconName);
+      } else if (editingIconData.element.tagName.toLowerCase() === 'svg') {
+        // 创建新的 <i> 元素替换 svg
+        const newIcon = iframeDoc.createElement('i');
+        newIcon.className = 'icon-placeholder';
+        newIcon.setAttribute('data-lucide', newIconName);
+        editingIconData.element.parentNode?.replaceChild(newIcon, editingIconData.element);
+      }
+      
+      // 重新渲染图标
+      if (iframeWindow?.lucide?.createIcons) {
+        iframeWindow.lucide.createIcons();
+      }
+    }
+    
+    // 触发HTML变更保存
+    if (onHtmlChange) {
+      const pptContainer = iframeDoc.querySelector('.ppt-container');
+      if (pptContainer) {
+        const containerClone = pptContainer.cloneNode(true) as Element;
+        cleanEditableAttributes(containerClone);
+        cleanChartContainersInDOM(containerClone);
+        
+        // ✅ 清理图标：将渲染后的 svg 还原为 <i data-lucide="xxx"> 格式
+        cleanIconsInDOM(containerClone);
+        
+        const slides = containerClone.querySelectorAll('.slide');
+        const cleanedContent = Array.from(slides).map(slide => slide.outerHTML).join('');
+        
+        const headContent = extractHeadContent(html);
+        const bodyEndScripts = extractBodyEndScripts(html);
+        
+        const newHtml = `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+${headContent}
+</head>
+<body>
+  ${cleanedContent}
+${bodyEndScripts}
+</body>
+</html>`;
+        
+        onHtmlChange(newHtml);
+      } else {
+        toast.warning('图标已更新，但HTML同步可能失败');
+      }
+    }
+    
+    toast.success('图标已更新');
+    setEditingIconData(null);
+  }, [editingIconData, iframeRef, onHtmlChange, html]);
 
   const setupEditMode = () => {
     if (!iframeRef?.current) return;
@@ -1237,6 +1422,86 @@ ${bodyEndScripts}
           e.preventDefault();
           e.stopPropagation();
           handleChartClick(chartEl);
+        }
+      }, { signal });
+    });
+
+    // ✅ 图标点击事件 - 支持编辑模式下点击图标
+    // 选择器策略：
+    // 1. 匹配包含 -icon 类名的容器 div（如 class="feature-icon", "stat-icon" 等）
+    // 2. 同时匹配 svg[data-lucide] 和 i[data-lucide]（Lucide 渲染前后的元素）
+    // 3. 匹配 .lucide 类（Lucide 渲染后的 svg 元素会带有此类）
+    const iconContainers = iframeDoc.querySelectorAll('[class*="-icon"]');
+    iconContainers.forEach((container: Element) => {
+      const containerEl = container as HTMLElement;
+      
+      // 检查容器内是否有 Lucide 图标元素
+      const lucideIcon = containerEl.querySelector('i[data-lucide], svg[data-lucide], svg.lucide');
+      if (!lucideIcon) return;
+      
+      // 添加可编辑样式到容器
+      containerEl.style.cursor = 'pointer';
+      containerEl.style.transition = 'all 0.2s ease';
+      containerEl.style.borderRadius = '4px';
+      
+      // 悬停效果（紫色，区别于图片蓝色和图表橙色）
+      containerEl.addEventListener('mouseenter', () => {
+        if (isEditMode && mode === "ppt") {
+          containerEl.style.outline = '3px dashed rgba(147, 51, 234, 0.8)';
+          containerEl.style.outlineOffset = '2px';
+        }
+      }, { signal });
+      
+      containerEl.addEventListener('mouseleave', () => {
+        containerEl.style.outline = '';
+        containerEl.style.outlineOffset = '';
+      }, { signal });
+      
+      // 点击打开编辑对话框
+      containerEl.addEventListener('click', (e: Event) => {
+        if (isEditMode && mode === "ppt") {
+          e.preventDefault();
+          e.stopPropagation();
+          // 传递容器内的图标元素
+          const iconElement = containerEl.querySelector('i[data-lucide], svg[data-lucide], svg.lucide') as HTMLElement;
+          if (iconElement) {
+            handleIconClick(iconElement);
+          }
+        }
+      }, { signal });
+    });
+    
+    // 额外匹配独立的 Lucide 图标（不在 -icon 容器内的情况）
+    const standaloneIcons = iframeDoc.querySelectorAll('i[data-lucide], svg[data-lucide], svg.lucide');
+    standaloneIcons.forEach((icon: Element) => {
+      const iconEl = icon as HTMLElement;
+      
+      // 跳过已经在 -icon 容器内的图标（避免重复绑定）
+      if (iconEl.closest('[class*="-icon"]')) return;
+      
+      // 添加可编辑样式
+      iconEl.style.cursor = 'pointer';
+      iconEl.style.transition = 'all 0.2s ease';
+      
+      // 悬停效果
+      iconEl.addEventListener('mouseenter', () => {
+        if (isEditMode && mode === "ppt") {
+          iconEl.style.outline = '3px dashed rgba(147, 51, 234, 0.8)';
+          iconEl.style.outlineOffset = '2px';
+        }
+      }, { signal });
+      
+      iconEl.addEventListener('mouseleave', () => {
+        iconEl.style.outline = '';
+        iconEl.style.outlineOffset = '';
+      }, { signal });
+      
+      // 点击打开编辑对话框
+      iconEl.addEventListener('click', (e: Event) => {
+        if (isEditMode && mode === "ppt") {
+          e.preventDefault();
+          e.stopPropagation();
+          handleIconClick(iconEl);
         }
       }, { signal });
     });
@@ -2095,6 +2360,14 @@ ${bodyEndScripts}
           onChartUpdate={handleChartUpdate}
         />
       )}
+
+      {/* ✅ 图标编辑对话框 */}
+      <IconEditDialog
+        open={iconEditDialogOpen}
+        onOpenChange={setIconEditDialogOpen}
+        currentIconName={editingIconData?.iconName || ''}
+        onIconUpdate={handleIconUpdate}
+      />
     </div>
   );
 };

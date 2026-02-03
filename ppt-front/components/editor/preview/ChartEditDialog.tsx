@@ -106,7 +106,7 @@ export function ChartEditDialog({
               修改需求
             </label>
             <Textarea
-              placeholder="描述你想要的修改，例如：&#10;- 把柱状图改成折线图&#10;- 将颜色改为蓝色渐变&#10;- 添加2024年的数据&#10;- 修改标题为「年度销售趋势」"
+              placeholder="描述你想要的修改，例如：&#10;- 把柱状图改成折线图&#10;- 将颜色改为蓝色&#10;- 添加2024年的数据&#10;- 修改标题为「年度销售趋势」"
               value={editPrompt}
               onChange={(e) => setEditPrompt(e.target.value)}
               disabled={isGenerating}
