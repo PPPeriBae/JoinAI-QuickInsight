@@ -156,6 +156,7 @@ next-env.d.ts
 
 # 开发文件
 .cursor/
+.claude/
 output/
 .bash_history
 __pycache__
