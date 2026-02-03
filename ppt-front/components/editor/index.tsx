@@ -250,12 +250,12 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
       }
     } else if (newMode === "report") {
       const confirmed = window.confirm(
-        "即将跳转到 报告助手 页面，当前的工作进度可能会丢失。\n确定要继续吗？"
+        "即将跳转到 聚智快览 页面，当前的工作进度可能会丢失。\n确定要继续吗？"
       );
 
       if (confirmed) {
         const reportServiceUrl = process.env.NEXT_PUBLIC_REPORT_SERVICE_URL || "http://localhost:3012/agentV2/general-agent/report";
-        toast.info("正在跳转到 报告助手...");
+        toast.info("正在跳转到 聚智快览...");
         window.location.href = reportServiceUrl;
       }
     } else {

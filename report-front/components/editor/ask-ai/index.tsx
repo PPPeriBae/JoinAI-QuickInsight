@@ -833,6 +833,43 @@ export function AskAI({
               }
               break;
 
+            // V3 新增：交互式应用生成完成，替换占位符为 iframe
+            case 'app_ready':
+              if (eventData.app_url && eventData.iframe_template) {
+                // 应用生成成功，替换占位符为 iframe
+                console.log('[V3] 交互式应用生成完成，准备替换占位符:', eventData.app_url);
+                
+                // 替换 iframe 中的占位符
+                if (reportIframeHandle) {
+                  reportIframeHandle.replaceAppPlaceholder(eventData.iframe_template);
+                }
+
+                // 同时更新 receivedContent（用于最终导出）
+                receivedContent = receivedContent.replace(
+                  /<div id="APP_PLACEHOLDER"[^>]*>[\s\S]*?<\/div>/gi,
+                  eventData.iframe_template
+                );
+
+                console.log('[V3] 交互式应用占位符替换完成');
+              } else {
+                // 无需生成应用或生成失败，删除占位符
+                console.log('[V3] 无需生成交互式应用，移除占位符');
+                
+                // 移除 iframe 中的占位符
+                if (reportIframeHandle) {
+                  reportIframeHandle.removeAppPlaceholder();
+                }
+
+                // 同时从 receivedContent 中移除占位符
+                receivedContent = receivedContent.replace(
+                  /<div id="APP_PLACEHOLDER"[^>]*>[\s\S]*?<\/div>/gi,
+                  ''
+                );
+
+                console.log('[V3] 交互式应用占位符已移除');
+              }
+              break;
+
             case 'done':
               // 生成完成，组装完整 HTML（用于导出和编辑）
               const finalTitle = extractedTitle || '报告';

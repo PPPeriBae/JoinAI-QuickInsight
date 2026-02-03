@@ -2,11 +2,12 @@
 """
 Report V3 两阶段生成路由（优化版）
 支持纯搜索模式和文件上传模式
-流程: 搜索资料 → 直接生成HTML报告 → 异步图片替换
+流程: 搜索资料 → 直接生成HTML报告 → 异步图片替换 → 异步生成交互式应用
 
 V3 优化：
 - 合并两次LLM调用为一次，直接从搜索结果生成HTML
 - 图片采用异步加载：流式输出时记录占位符，完成后并行搜索，通过 image_ready 事件通知前端替换
+- 交互式应用异步生成：在HTML生成完成后，异步判断并生成交互应用，通过 app_ready 事件通知前端替换占位符
 - 预计性能提升 30-40%
 """
 import re
@@ -16,15 +17,16 @@ import logging
 import uuid
 import asyncio
 import tempfile
+import os
 from datetime import datetime
 from pathlib import Path
 from typing import Optional, List, Dict, Any, Tuple
 
 from fastapi import APIRouter, HTTPException, File, UploadFile, Form
-from fastapi.responses import StreamingResponse, Response
+from fastapi.responses import StreamingResponse, Response, FileResponse
 import httpx
+from string import Template
 
-from .juzhi_llm_api import create_openai_client
 from .report.file_utils import extract_text_and_images, get_file_title, validate_file_extension
 from .report.models import SSEEventType
 from .report.prompt.prompt_v3 import get_report_prompt as get_report_prompt_v3
@@ -51,6 +53,28 @@ from app.config import settings
 router = APIRouter()
 logger = logging.getLogger(__name__)
 
+# 报告服务的 base URL（用于生成 iframe src）
+REPORT_API_BASE_URL = os.getenv(
+    'NEXT_PUBLIC_API_URL', 
+    '/agentV2/general-agent/vibe-coding/backend'
+)
+
+# 根据环境变量动态导入 LLM API 客户端
+# dev: 开发环境, test: 测试环境, prod: 生产环境
+if settings.app_env == "dev":
+    from .juzhi_llm_api import create_openai_client
+    logger.info(f"使用开发环境大模型API，app_env: {settings.app_env}")
+elif settings.app_env == "test":
+    from .juzhi_llm_api_ceshi import create_openai_client
+    logger.info(f"使用测试环境大模型API，app_env: {settings.app_env}")
+elif settings.app_env == "prod":
+    from .juzhi_llm_api_shengchan import create_openai_client
+    logger.info(f"使用生产环境大模型API，app_env: {settings.app_env}")
+else:
+    # 默认使用办公环境/开发环境
+    from .juzhi_llm_api import create_openai_client
+    logger.warning(f"未知的 app_env 值: {settings.app_env}，使用默认的开发环境 API")
+
 # 全局黑名单管理器和防盗链检测器（在应用启动时初始化）
 blacklist_manager: Optional[BlacklistManager] = None
 anti_hotlink_detector: Optional[AntiHotlinkDetector] = None
@@ -66,6 +90,180 @@ SUPPORTED_MODELS = [
 ]
 DEFAULT_MODEL = "Pro/deepseek-ai/DeepSeek-V3.2-Exp"
 
+# 交互式应用占位符HTML
+APP_PLACEHOLDER_HTML = """
+<div id="APP_PLACEHOLDER" class="app-placeholder">
+  <p>正在生成交互式应用...</p>
+</div>
+"""
+
+# 带有展开/全屏功能的iframe HTML模板（用于替换占位符）
+IFRAME_HTML_TEMPLATE = Template('''
+<style>
+    .app-container {
+        position: relative;
+        margin: 24px 16px;
+        padding: 16px;
+        background: #f9fafb;
+        border-radius: 12px;
+        border: 1px solid #e5e7eb;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+    }
+    
+    .expand-btn {
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        z-index: 10;
+        background: white;
+        border: 1px solid #e5e7eb;
+        border-radius: 6px;
+        padding: 6px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+    
+    .collapse-btn {
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        z-index: 1000;
+        background: white;
+        border: 1px solid #e5e7eb;
+        border-radius: 6px;
+        padding: 8px 12px;
+        cursor: pointer;
+        display: none;
+        align-items: center;
+        gap: 6px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    }
+    
+    .app-iframe {
+        width: 100%;
+        min-height: 400px;
+        border: none;
+        border-radius: 8px;
+        display: block;
+        background: white;
+    }
+    
+    .fullscreen {
+        position: fixed !important;
+        top: 0 !important;
+        left: 0 !important;
+        width: 100vw !important;
+        height: 100vh !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: white !important;
+        border-radius: 0 !important;
+        border: none !important;
+        box-shadow: none !important;
+        z-index: 999 !important;
+    }
+    
+    .fullscreen .app-iframe {
+        width: 100% !important;
+        height: 100% !important;
+        min-height: 100% !important;
+        border-radius: 0 !important;
+    }
+</style>
+
+<!-- 交互式应用 -->
+<section class="app-container" id="app-section">
+    <!-- 展开按钮 -->
+    <button id="expand-btn" class="expand-btn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
+        </svg>
+    </button>
+    
+    <!-- 返回按钮（全屏时显示） -->
+    <button id="collapse-btn" class="collapse-btn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 12h18m-18 0l6-6m-6 6l6 6"/>
+        </svg>
+        返回
+    </button>
+    
+    <iframe 
+        id="app-iframe"
+        class="app-iframe"
+        src="$app_iframe_url"
+        title="交互式应用"
+    ></iframe>
+</section>
+
+<script>
+    document.getElementById('expand-btn').addEventListener('click', function() {
+        document.getElementById('app-section').classList.add('fullscreen');
+        document.getElementById('expand-btn').style.display = 'none';
+        document.getElementById('collapse-btn').style.display = 'flex';
+    });
+    
+    document.getElementById('collapse-btn').addEventListener('click', function() {
+        document.getElementById('app-section').classList.remove('fullscreen');
+        document.getElementById('expand-btn').style.display = 'flex';
+        document.getElementById('collapse-btn').style.display = 'none';
+    });
+</script>
+''')
+
+# gen_app 的 prompt
+GEN_APP_SYSTEM_PROMPT = """你是一个专业的移动端网页应用开发助手。
+
+## 任务
+根据用户提供的文档内容，判断是否适合生成一个交互式网页应用。如果适合，生成一个简洁美观的移动端 HTML 应用。
+
+## 适合生成应用的场景（满足任一即可）：
+1. **数据分析类**：包含数据表格、统计数字、趋势对比 → 生成可视化图表
+2. **计算类**：包含公式、费率、转换规则 → 生成计算器/换算工具
+3. **对比类**：多个方案/产品/选项的对比 → 生成对比卡片或筛选工具
+4. **问卷/评估类**：包含评分标准、检查清单 → 生成自测工具
+5. **流程类**：包含步骤、决策树、条件判断 → 生成交互式流程图
+
+## 不适合生成应用的场景：
+- 纯文字叙述性内容（如新闻、散文、小说）
+- 内容过于简单或缺乏可交互元素
+- 已经是完整的代码/技术文档
+
+## 输出要求（严格遵守）
+- 如果**不需要**生成应用，直接输出：<!-- NO_APP_NEEDED -->
+- 如果**需要**生成应用：
+  1. **只输出 HTML 代码，不要添加任何解释性文字**
+  2. 必须包含完整的 HTML 文件（从 <!DOCTYPE html> 开始）
+  3. 移动端优先（viewport meta, 响应式设计）
+  4. 单文件实现（CSS 和 JS 内联在 HTML 中）
+  5. 可使用 CDN 引入必要库（如 Chart.js, ECharts）
+  6. 简洁美观，交互流畅
+  7. 中文界面
+
+## 重要：禁止输出
+- ❌ 不要输出 "以下是..." "这是一个..." 等解释性文字
+- ❌ 不要使用 Markdown 代码块（如 ```html）
+- ❌ 不要在 HTML 前后添加任何说明
+- ✅ 直接输出完整的 HTML 代码，或者 <!-- NO_APP_NEEDED -->
+
+## 示例
+
+### 示例1：财务报告 → 生成预算计算器
+用户文档包含：月收入5万，房贷占比30%，生活支出占比25%...
+应用：输入收入，自动计算各项支出分配的计算器
+
+### 示例2：产品对比 → 生成筛选卡片
+用户文档包含：产品A价格100功能XYZ，产品B价格200功能ABC...
+应用：带筛选条件的产品卡片对比页面
+
+### 示例3：健康评估 → 生成自测工具
+用户文档包含：BMI计算标准、健康指标范围...
+应用：输入身高体重，计算BMI并给出建议
+"""
+
 
 def _format_sse(event: str, data: dict) -> str:
     """格式化 SSE 事件"""
@@ -75,6 +273,152 @@ def _format_sse(event: str, data: dict) -> str:
 def _get_actual_model(model: str) -> str:
     """获取实际使用的模型"""
     return model if model in SUPPORTED_MODELS else DEFAULT_MODEL
+
+
+def _extract_html_content(content: str) -> str:
+    """
+    从 LLM 输出中提取纯 HTML 内容
+    
+    处理以下情况：
+    1. 去除 Markdown 代码块标记（```html 或 ```）
+    2. 去除解释性文字（在 HTML 前后的说明）
+    3. 保留 <!-- NO_APP_NEEDED --> 标记
+    
+    Args:
+        content: LLM 原始输出
+        
+    Returns:
+        提取后的 HTML 内容或 NO_APP_NEEDED 标记
+    """
+    if not content:
+        return ""
+    
+    content = content.strip()
+    
+    # 情况1: 如果包含 NO_APP_NEEDED，直接返回
+    if "<!-- NO_APP_NEEDED -->" in content:
+        return content
+    
+    # 情况2: 移除 Markdown 代码块标记
+    # 匹配 ```html ... ``` 或 ``` ... ```
+    # 尝试提取 Markdown 代码块中的内容
+    markdown_pattern = r'```(?:html)?\s*\n?(.*?)\n?```'
+    markdown_match = re.search(markdown_pattern, content, re.DOTALL | re.IGNORECASE)
+    if markdown_match:
+        content = markdown_match.group(1).strip()
+        logger.info("[HTML-EXTRACT] 检测到 Markdown 代码块，已提取内部内容")
+    
+    # 情况3: 查找 <!DOCTYPE html> 或 <html> 标签的起始位置
+    doctype_start = content.lower().find('<!doctype html>')
+    html_start = content.lower().find('<html')
+    
+    # 确定 HTML 起始位置
+    if doctype_start != -1:
+        start_pos = doctype_start
+    elif html_start != -1:
+        start_pos = html_start
+    else:
+        # 如果都找不到，可能不是 HTML 内容，返回原内容（后续会被判断为失败）
+        logger.warning("[HTML-EXTRACT] 未找到 HTML 标签，可能不是有效的 HTML 内容")
+        return content
+    
+    # 查找 </html> 标签的结束位置
+    html_end = content.lower().rfind('</html>')
+    if html_end != -1:
+        end_pos = html_end + len('</html>')
+        extracted = content[start_pos:end_pos]
+    else:
+        # 如果找不到 </html>，提取从起始位置到末尾
+        extracted = content[start_pos:]
+        logger.warning("[HTML-EXTRACT] 未找到 </html> 结束标签，提取到末尾")
+    
+    # 去除提取内容前后的空白
+    extracted = extracted.strip()
+    
+    # 验证提取结果
+    if extracted and (extracted.lower().startswith('<!doctype') or extracted.lower().startswith('<html')):
+        logger.info(f"[HTML-EXTRACT] 成功提取 HTML 内容，长度: {len(extracted)}")
+        return extracted
+    else:
+        logger.warning("[HTML-EXTRACT] 提取的内容可能不是有效 HTML，返回原内容")
+        return content
+
+
+async def gen_app(
+    content: str,
+    query: str,
+    model: str,
+    output_dir: Path,
+    session_id: str
+) -> bool:
+    """
+    判断并生成交互式应用
+    
+    Args:
+        content: 搜索结果或文档内容
+        query: 用户查询
+        model: 使用的模型
+        output_dir: 输出目录
+        session_id: 会话ID
+        
+    Returns:
+        bool: True 表示生成了 app.html，False 表示不需要生成
+    """
+    try:
+        logger.info(f"[GEN_APP][SID:{session_id}] 开始判断是否需要生成交互应用")
+        
+        # 构建 prompt
+        user_prompt = f"""## 用户查询
+{query}
+
+## 内容素材
+{content[:10000]}
+"""  # 限制长度避免超出token限制
+        
+        user_prompt += "\n\n请根据以上内容判断并生成应用（或输出 <!-- NO_APP_NEEDED -->）："
+        
+        messages = [
+            {"role": "system", "content": GEN_APP_SYSTEM_PROMPT},
+            {"role": "user", "content": user_prompt}
+        ]
+        
+        # 调用大模型
+        actual_model = _get_actual_model(model)
+        client = create_openai_client(actual_model)
+        response = await client.chat.completions.create(
+            model=actual_model,
+            messages=messages,
+            temperature=0.3,
+            max_tokens=16384
+        )
+        
+        raw_content = response.choices[0].message.content or ""
+        
+        # 提取纯 HTML 内容（去除解释性文字和 Markdown 标记）
+        app_content = _extract_html_content(raw_content)
+        
+        # 判断是否需要生成应用
+        if "<!-- NO_APP_NEEDED -->" in app_content:
+            logger.info(f"[GEN_APP][SID:{session_id}] 判断结果：不需要生成交互应用")
+            return False
+        
+        # 验证提取的内容是否是有效 HTML
+        if not app_content or (not app_content.lower().startswith('<!doctype') and not app_content.lower().startswith('<html')):
+            logger.warning(f"[GEN_APP][SID:{session_id}] LLM 输出无效，未生成有效的 HTML 内容")
+            logger.debug(f"[GEN_APP][SID:{session_id}] 原始输出前500字符: {raw_content[:500]}")
+            return False
+        
+        # 保存 app.html
+        app_file_path = output_dir / "app.html"
+        with open(app_file_path, "w", encoding="utf-8") as f:
+            f.write(app_content)
+        
+        logger.info(f"[GEN_APP][SID:{session_id}] 交互应用生成完成，长度: {len(app_content)}")
+        return True
+        
+    except Exception as e:
+        logger.error(f"[GEN_APP][SID:{session_id}] 生成交互应用失败: {str(e)}", exc_info=True)
+        return False
 
 
 @router.post("/generate_v2")
@@ -138,6 +482,7 @@ async def generate_report_v2(
         """生成 SSE 流式响应"""
         content_material = ""  # 用于生成报告的素材
         outline = None  # 大纲 JSON
+        output_dir = None  # 输出目录（用于保存 app.html）
 
         try:
             # ========== 阶段1: 搜索/文件解析 ==========
@@ -257,10 +602,23 @@ async def generate_report_v2(
                 })
                 return
 
+            # 创建输出目录（用于保存 app.html）
+            current_file = Path(__file__)
+            output_base_dir = current_file.parent.parent.parent.parent / "data" / "output" / "reports"
+            output_base_dir.mkdir(parents=True, exist_ok=True)
+            output_dir = output_base_dir / session_id
+            output_dir.mkdir(exist_ok=True)
+
             # ========== 阶段2: 直接生成HTML报告（V3优化：一步式生成 + 提前搜图）==========
             yield _format_sse(SSEEventType.GENERATE_START, {
                 "message": "正在生成报告..."
             })
+
+            # ========== 立即启动交互式应用生成任务（与HTML生成并行）==========
+            app_task = asyncio.create_task(
+                gen_app(content_material, query, model, output_dir, session_id)
+            )
+            logger.info(f"[REPORT-V3][SID:{session_id}] 交互式应用生成任务已启动（并行）")
 
             # 流式生成 HTML，使用滑动缓冲区实时检测占位符并提前启动图片搜索
             full_html_content = ""
@@ -408,6 +766,23 @@ async def generate_report_v2(
                     task = asyncio.create_task(_search_single_image_task(p))
                     pending_search_tasks.append(task)
 
+            # ========== 注入交互式应用占位符 ==========
+            # 在 </body> 之前注入占位符
+            if '</body>' in full_html_content:
+                full_html_content = full_html_content.replace('</body>', f'{APP_PLACEHOLDER_HTML}</body>')
+                logger.info(f"[REPORT-V3][SID:{session_id}] 已注入交互式应用占位符")
+                # 发送占位符内容给前端
+                yield _format_sse(SSEEventType.CONTENT, {
+                    "content": APP_PLACEHOLDER_HTML
+                })
+            else:
+                # 如果没有 </body> 标签，追加到末尾
+                full_html_content += APP_PLACEHOLDER_HTML
+                logger.info(f"[REPORT-V3][SID:{session_id}] 已在HTML末尾追加交互式应用占位符")
+                yield _format_sse(SSEEventType.CONTENT, {
+                    "content": APP_PLACEHOLDER_HTML
+                })
+
             logger.info(f"[REPORT-V3][SID:{session_id}] 共 {len(pending_search_tasks)} 个图片搜索任务，已发送 {len(sent_image_ids)} 个，等待剩余完成...")
 
             # ========== 等待剩余未完成的图片搜索任务，逐个返回结果 ==========
@@ -439,6 +814,31 @@ async def generate_report_v2(
                             message="图片搜索任务异常（补发阶段）",
                             exception=e
                         )
+
+            # ========== 等待交互式应用生成完成 ==========
+            app_generated = False
+            try:
+                app_generated = await app_task
+                if app_generated:
+                    logger.info(f"[REPORT-V3][SID:{session_id}] 交互式应用已就绪")
+                    # 发送 app_ready 事件
+                    app_iframe_url = f"{REPORT_API_BASE_URL}/api/report/app/{session_id}"
+                    yield _format_sse(SSEEventType.APP_READY, {
+                        "app_url": app_iframe_url,
+                        "iframe_template": IFRAME_HTML_TEMPLATE.substitute(app_iframe_url=app_iframe_url)
+                    })
+                else:
+                    logger.info(f"[REPORT-V3][SID:{session_id}] 无需生成交互应用")
+                    # 发送 app_ready: false 事件
+                    yield _format_sse(SSEEventType.APP_READY, {
+                        "app_url": None
+                    })
+            except Exception as app_error:
+                logger.error(f"[REPORT-V3][SID:{session_id}] 等待app任务失败: {str(app_error)}")
+                # 发送 app_ready: false 事件
+                yield _format_sse(SSEEventType.APP_READY, {
+                    "app_url": None
+                })
 
             # ========== 完成 ==========
             yield _format_sse(SSEEventType.DONE, {
@@ -1622,6 +2022,42 @@ async def _process_image_placeholders(
     processed_content = _replace_image_placeholders(markdown_content, images, max_replace=2)
 
     return processed_content, len(images)
+
+
+@router.get("/app/{session_id}")
+async def get_app_html(session_id: str):
+    """
+    获取生成的交互式应用 HTML
+    
+    Args:
+        session_id: 会话ID
+        
+    Returns:
+        FileResponse: app.html 文件
+    """
+    try:
+        current_file = Path(__file__)
+        output_base_dir = current_file.parent.parent.parent.parent / "data" / "output" / "reports"
+        app_path = output_base_dir / session_id / "app.html"
+        
+        if not app_path.exists():
+            raise HTTPException(status_code=404, detail="App not found")
+        
+        return FileResponse(
+            app_path, 
+            media_type="text/html",
+            headers={
+                "Access-Control-Allow-Origin": "*",
+                "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+                "Access-Control-Allow-Headers": "Content-Type, Authorization"
+            }
+        )
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"[GET_APP][SID:{session_id}] 获取app失败: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"获取app失败: {str(e)}")
 
 
 @router.get("/proxy-image")

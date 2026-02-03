@@ -1800,22 +1800,34 @@ ${bodyEndScripts}
           {/* 编辑/保存/取消按钮 */}
           {!isEditMode ? (
             // 非编辑模式：显示"编辑"按钮
-            <button
-              className={classNames(
-                "shadow-md text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border transition-all duration-100",
-                "bg-card border-border hover:brightness-150 text-card-foreground",
-                {
-                  // ✅ PPT生成中置灰禁用
-                  "opacity-50 cursor-not-allowed": isPPTGenerating,
-                  "cursor-pointer": !isPPTGenerating
-                }
-              )}
-              onClick={toggleEditMode}
-              disabled={isPPTGenerating}  // ✅ PPT生成中禁用按钮
-            >
-              <TbEdit />
-              编辑
-            </button>
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    className={classNames(
+                      "shadow-md text-xs lg:text-sm font-medium py-2 px-3 lg:px-4 rounded-lg flex items-center gap-2 border transition-all duration-100",
+                      sessionDir && pptStatus === 'done'
+                        ? "bg-card border-border hover:brightness-150 text-card-foreground cursor-pointer opacity-100"
+                        : "bg-card border-border text-card-foreground cursor-not-allowed opacity-50"
+                    )}
+                    onClick={sessionDir && pptStatus === 'done' ? toggleEditMode : () => {
+                      if (!sessionDir) {
+                        toast.warning('请先生成PPT');
+                      } else if (pptStatus !== 'done') {
+                        toast.warning('请等待PPT生成完成');
+                      }
+                    }}
+                    disabled={!sessionDir || pptStatus !== 'done'}
+                  >
+                    <TbEdit />
+                    编辑
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent align="start" className="bg-popover text-xs text-popover-foreground py-1 px-2 rounded-md -translate-y-0.5">
+                  <p>{!sessionDir ? "请先生成PPT" : pptStatus !== 'done' ? "请等待PPT生成完成" : "编辑PPT"}</p>
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
           ) : (
             // 编辑模式：显示"保存"和"取消"按钮
             <>
