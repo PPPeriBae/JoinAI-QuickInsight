@@ -13,7 +13,7 @@ import asyncio
 from pathlib import Path
 from typing import Optional
 from jinja2 import Template
-
+import re
 from fastapi import APIRouter, HTTPException, File, UploadFile, Form
 from fastapi.responses import StreamingResponse, FileResponse
 from .PPT.file_utils import extract_text_and_images
@@ -24,6 +24,7 @@ from .PPT.outline_validator import JsonValidator
 from .PPT.html_parser import process_image_paths_in_html, extract_image_references, replace_image_urls_with_filenames, replace_css_paths
 from .PPT.planning import planning, get_fallback_prompt
 from .PPT.content_processor import search_gen
+from .PPT.image_gen import generate_image
 
 from app.database import get_database
 from app.services.stats_service import StatsService
@@ -999,3 +1000,488 @@ async def get_outline(session_dir: str = Form(...)):
     except Exception as e:
         logger.error(f"[PPT-GET-OUTLINE][SID:{sid}] 获取PPT大纲失败: {str(e)}", exc_info=True)
         raise HTTPException(status_code=500, detail=f"获取PPT大纲失败: {str(e)}")
+
+
+# ==================== 图片和图表编辑接口 ====================
+
+@router.post("/upload_image")
+async def upload_image(
+    session_dir: str = Form(...),
+    image_filename: str = Form(...),
+    file: UploadFile = File(...)
+):
+    """
+    上传替换图片
+    Args:
+        session_dir: 会话目录
+        image_filename: 原图片文件名（用于记录）
+        file: 新上传的图片文件
+    Returns:
+        dict: 包含新图片路径的响应
+    """
+    sid = session_dir.split("/")[-1]
+    logger.info(f"[PPT-UPLOAD-IMAGE][SID:{sid}] 开始上传替换图片: {image_filename}")
+    
+    try:
+        # 验证session_dir存在
+        session_path = Path(session_dir)
+        if not session_path.exists():
+            raise HTTPException(status_code=400, detail="会话目录不存在")
+        
+        # 验证图片目录
+        images_dir = session_path / "images"
+        images_dir.mkdir(exist_ok=True)
+        
+        # 验证文件类型
+        allowed_extensions = ['.jpg', '.jpeg', '.png']
+        file_extension = Path(file.filename).suffix.lower() if file.filename else '.png'
+        if file_extension not in allowed_extensions:
+            raise HTTPException(
+                status_code=400, 
+                detail=f"不支持的图片格式: {file_extension}。支持: {', '.join(allowed_extensions)}"
+            )
+        
+        # 生成新文件名
+        new_filename = f"upload_{int(time.time())}_{uuid.uuid4().hex[:8]}{file_extension}"
+        new_file_path = images_dir / new_filename
+        
+        # 保存上传的图片
+        file_content = await file.read()
+        with open(new_file_path, "wb") as f:
+            f.write(file_content)
+        
+        logger.info(f"[PPT-UPLOAD-IMAGE][SID:{sid}] 图片保存成功: {new_filename}")
+        
+        # 构建完整URL供前端显示
+        base_service_path = os.getenv('NEXT_PUBLIC_API_URL', '/agentV2/general-agent/vibe-coding/backend') + "/api/files"
+        full_image_path = f"{base_service_path}/{sid}/images/{new_filename}"
+        
+        return {
+            "status": "success",
+            "message": "图片上传成功",
+            "old_filename": image_filename,
+            "new_filename": new_filename,
+            "image_path": full_image_path
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"[PPT-UPLOAD-IMAGE][SID:{sid}] 上传图片失败: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"上传图片失败: {str(e)}")
+
+
+@router.post("/regenerate_image")
+async def regenerate_image(
+    session_dir: str = Form(...),
+    prompt: str = Form(...),
+    width: int = Form(default=1024),
+    height: int = Form(default=768)
+):
+    """
+    使用AI重新生成图片
+    Args:
+        session_dir: 会话目录
+        prompt: 图片生成提示词
+        width: 图片宽度
+        height: 图片高度
+    Returns:
+        dict: 包含新图片路径的响应
+    """
+    sid = session_dir.split("/")[-1]
+    logger.info(f"[PPT-REGENERATE-IMAGE][SID:{sid}] 开始AI重新生成图片, prompt={prompt[:50]}...")
+    
+    try:
+        # 验证session_dir存在
+        session_path = Path(session_dir)
+        if not session_path.exists():
+            raise HTTPException(status_code=400, detail="会话目录不存在")
+        
+        # 确保图片目录存在
+        images_dir = session_path / "images"
+        images_dir.mkdir(exist_ok=True)
+        
+        # 生成新文件名
+        new_filename = f"regen_{int(time.time())}_{uuid.uuid4().hex[:8]}.png"
+        
+        data = {
+            "input": prompt,
+            "width": str(width),
+            "height": str(height)
+        }
+        
+        generated_filename = generate_image(data, str(images_dir), new_filename)
+        
+        logger.info(f"[PPT-REGENERATE-IMAGE][SID:{sid}] AI生成图片成功: {generated_filename}")
+        
+        # 构建完整URL供前端显示
+        base_service_path = os.getenv('NEXT_PUBLIC_API_URL', '/agentV2/general-agent/vibe-coding/backend') + "/api/files"
+        full_image_path = f"{base_service_path}/{sid}/images/{generated_filename}"
+        
+        return {
+            "status": "success",
+            "message": "图片生成成功",
+            "filename": generated_filename,
+            "image_path": full_image_path
+        }
+        
+    except Exception as e:
+        logger.error(f"[PPT-REGENERATE-IMAGE][SID:{sid}] 图片生成失败: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"图片生成失败: {str(e)}")
+
+
+@router.post("/get_chart_code")
+async def get_chart_code(
+    session_dir: str = Form(...),
+    chart_id: str = Form(...)
+):
+    """
+    获取指定图表的代码
+    Args:
+        session_dir: 会话目录
+        chart_id: 图表元素ID
+    Returns:
+        dict: 包含图表代码的响应
+    """
+    sid = session_dir.split("/")[-1]
+    logger.info(f"[PPT-GET-CHART-CODE][SID:{sid}] 获取图表代码: {chart_id}")
+    
+    try:
+        session_path = Path(session_dir)
+        charts_js_path = session_path / "charts.js"
+        
+        if not charts_js_path.exists():
+            return {
+                "status": "success",
+                "chart_id": chart_id,
+                "chart_code": "",
+                "found": False
+            }
+        
+        with open(charts_js_path, "r", encoding="utf-8") as f:
+            charts_content = f.read()
+        
+        # 使用正则提取指定chart_id的代码块
+        # 匹配 const chartId = ... 到下一个 const ...Chart = 或文件末尾
+        pattern = rf'(const\s+{re.escape(chart_id)}\s*=[\s\S]*?)(?=const\s+\w+\s*=\s*echarts\.init|$)'
+        match = re.search(pattern, charts_content)
+        
+        if match:
+            chart_code = match.group(1).strip()
+            logger.info(f"[PPT-GET-CHART-CODE][SID:{sid}] 找到图表代码, 长度: {len(chart_code)}")
+            return {
+                "status": "success",
+                "chart_id": chart_id,
+                "chart_code": chart_code,
+                "found": True
+            }
+        else:
+            logger.info(f"[PPT-GET-CHART-CODE][SID:{sid}] 未找到图表代码: {chart_id}")
+            return {
+                "status": "success",
+                "chart_id": chart_id,
+                "chart_code": "",
+                "found": False
+            }
+        
+    except Exception as e:
+        logger.error(f"[PPT-GET-CHART-CODE][SID:{sid}] 获取图表代码失败: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"获取图表代码失败: {str(e)}")
+
+
+@router.post("/edit_chart")
+async def edit_chart(
+    session_dir: str = Form(...),
+    chart_id: str = Form(...),
+    current_chart_code: str = Form(...),
+    chart_container_html: str = Form(...),
+    edit_prompt: str = Form(...),
+    model: str = Form(default="Qwen3-235B_sort1")
+):
+    """
+    基于现有代码修改图表（参考UI助手局部编辑模式）
+    Args:
+        session_dir: 会话目录
+        chart_id: 图表元素ID
+        current_chart_code: 当前图表ECharts代码
+        chart_container_html: 图表容器HTML
+        edit_prompt: 用户的修改需求
+        model: 使用的模型
+    Returns:
+        dict: 包含新图表代码的响应
+    """
+    sid = session_dir.split("/")[-1]
+    logger.info(f"[PPT-EDIT-CHART][SID:{sid}] 开始编辑图表: {chart_id}, prompt={edit_prompt[:50]}...")
+    
+    try:
+        # 验证session_dir存在
+        session_path = Path(session_dir)
+        if not session_path.exists():
+            raise HTTPException(status_code=400, detail="会话目录不存在")
+        
+        # 构建AI提示词
+        system_prompt = """你是图表代码修改专家。用户需要基于现有ECharts代码进行修改。
+
+## 输出要求
+1. 理解用户需求，基于当前代码进行最小化修改
+2. 保持原有代码结构，只修改需要变更的部分
+3. 只输出完整的新ECharts代码，不要任何解释或markdown标记
+4. 确保代码格式正确，可以直接执行
+
+## 配色参考（可选，以用户需求为准）
+- 主蓝 #2F6FB0
+- 浅蓝 #8AABC8
+- 水雾蓝 #9BC4CB
+- 春芽绿 #A3D977
+- 强调色 #F5A623
+- 差异化色 #9A7BB5
+"""
+
+        user_prompt = f"""## 图表ID
+{chart_id}
+
+## 当前图表容器HTML
+```html
+{chart_container_html}
+```
+
+## 当前图表代码
+```javascript
+{current_chart_code}
+```
+
+## 用户修改需求
+{edit_prompt}
+
+请直接输出修改后的完整ECharts代码，格式如下：
+const {chart_id} = echarts.init(document.getElementById("{chart_id}"));
+{chart_id}.setOption({{ ... }});
+window.addEventListener("resize", () => {{ {chart_id}.resize(); }});
+"""
+
+        messages = [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt}
+        ]
+        
+        # 生成请求ID和会话ID用于log追踪
+        session_id = f"ppt_edit_chart_{sid}"
+        request_id = f"edit_chart_{sid}_{chart_id}"
+        llm_start_time = time.time()
+        
+        # 记录LLM请求（异步，不阻塞）
+        logger.info(f"[PPT-EDIT-CHART][LLM-LOG][SID:{sid}] Recording LLM request: {request_id}")
+        asyncio.create_task(log_llm_request(
+            model=model,
+            messages=messages,
+            session_id=session_id,
+            request_id=request_id,
+            temperature=0.3,
+            max_tokens=16384,
+            stream=False
+        ))
+        
+        # 调用大模型，最多重试3次
+        max_retries = 3
+        new_chart_code = ""
+        finish_reason = "finish_reason"
+        
+        for attempt in range(max_retries):
+            try:
+                # 如果是重试，记录日志
+                if attempt > 0:
+                    logger.warning(f"[PPT-EDIT-CHART][SID:{sid}] 重试图表编辑 (attempt {attempt + 1}/{max_retries})")
+                    await asyncio.sleep(1)  # 短暂延迟
+                
+                # 每次调用重新生成鉴权，以免过期
+                client = create_openai_client(model)
+                response = await client.chat.completions.create(
+                    model=model,
+                    messages=messages,
+                    temperature=0.3,
+                    stream=False
+                )
+                
+                # 记录完成原因
+                finish_reason = response.choices[0].finish_reason or finish_reason
+                new_chart_code = response.choices[0].message.content.strip()
+                
+                # 清理可能的markdown代码块标记
+                if new_chart_code.startswith("```"):
+                    lines = new_chart_code.split("\n")
+                    # 移除第一行的 ```javascript 或 ```
+                    if lines[0].startswith("```"):
+                        lines = lines[1:]
+                    # 移除最后一行的 ```
+                    if lines and lines[-1].strip() == "```":
+                        lines = lines[:-1]
+                    new_chart_code = "\n".join(lines)
+                
+                if not new_chart_code:
+                    if attempt < max_retries - 1:
+                        logger.warning(f"[PPT-EDIT-CHART][SID:{sid}] 图表代码为空，重试第 {attempt + 2} 次")
+                        continue
+                    else:
+                        raise HTTPException(status_code=500, detail="图表代码生成失败(3次尝试均失败)")
+                
+                # 记录LLM响应（异步，不阻塞）
+                llm_duration = (time.time() - llm_start_time) * 1000
+                logger.info(f"[PPT-EDIT-CHART][LLM-LOG][SID:{sid}] Recording LLM response: {request_id}, duration: {llm_duration:.2f}ms, finish_reason: {finish_reason}")
+                asyncio.create_task(log_llm_response(
+                    response=new_chart_code,
+                    duration_ms=llm_duration,
+                    session_id=session_id,
+                    request_id=request_id,
+                    finish_reason=finish_reason,
+                    is_stream=False
+                ))
+                
+                # 成功生成，跳出重试循环
+                break
+                
+            except Exception as e:
+                logger.error(f"[PPT-EDIT-CHART][SID:{sid}] 大模型调用出错 (attempt {attempt + 1}/{max_retries}): {str(e)}", exc_info=True)
+                
+                # 如果是最后一次尝试，记录错误响应并抛出异常
+                if attempt == max_retries - 1:
+                    llm_duration = (time.time() - llm_start_time) * 1000
+                    logger.info(f"[PPT-EDIT-CHART][LLM-LOG][SID:{sid}] Recording LLM error response: {request_id}, duration: {llm_duration:.2f}ms")
+                    asyncio.create_task(log_llm_response(
+                        response=f"ERROR: {str(e)}",
+                        duration_ms=llm_duration,
+                        session_id=session_id,
+                        request_id=request_id,
+                        finish_reason="error",
+                        is_stream=False
+                    ))
+                    raise HTTPException(status_code=500, detail=f"图表代码生成失败: {str(e)}")
+                
+                continue
+        
+        if not new_chart_code:
+            raise HTTPException(status_code=500, detail="图表代码生成失败")
+        
+        # 更新charts.js文件
+        charts_js_path = session_path / "charts.js"
+        
+        # 读取现有的charts.js内容
+        existing_content = ""
+        if charts_js_path.exists():
+            with open(charts_js_path, "r", encoding="utf-8") as f:
+                existing_content = f.read()
+        
+        # 查找并替换对应chart_id的代码块
+        pattern = rf'(const\s+{re.escape(chart_id)}\s*=[\s\S]*?)(?=const\s+\w+\s*=\s*echarts\.init|$)'
+        
+        if re.search(pattern, existing_content):
+            # 替换已有的图表代码
+            new_content = re.sub(pattern, new_chart_code + "\n\n", existing_content)
+        else:
+            # 追加新的图表代码
+            new_content = existing_content + "\n\n" + new_chart_code
+        
+        with open(charts_js_path, "w", encoding="utf-8") as f:
+            f.write(new_content)
+        
+        logger.info(f"[PPT-EDIT-CHART][SID:{sid}] 图表代码编辑成功并保存")
+        
+        return {
+            "status": "success",
+            "message": "图表修改成功",
+            "chart_id": chart_id,
+            "chart_code": new_chart_code
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"[PPT-EDIT-CHART][SID:{sid}] 图表编辑失败: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"图表编辑失败: {str(e)}")
+
+
+@router.post("/get_charts_js")
+async def get_charts_js(session_dir: str = Form(...)):
+    """
+    获取完整的charts.js内容（用于编辑模式备份）
+    Args:
+        session_dir: 会话目录
+    Returns:
+        dict: 包含charts.js内容的响应
+    """
+    sid = session_dir.split("/")[-1]
+    logger.info(f"[PPT-GET-CHARTS-JS][SID:{sid}] 获取charts.js内容")
+    
+    try:
+        session_path = Path(session_dir)
+        charts_js_path = session_path / "charts.js"
+        
+        if not charts_js_path.exists():
+            return {
+                "status": "success",
+                "content": "",
+                "exists": False
+            }
+        
+        with open(charts_js_path, "r", encoding="utf-8") as f:
+            content = f.read()
+        
+        logger.info(f"[PPT-GET-CHARTS-JS][SID:{sid}] 获取成功, 长度: {len(content)}")
+        return {
+            "status": "success",
+            "content": content,
+            "exists": True
+        }
+        
+    except Exception as e:
+        logger.error(f"[PPT-GET-CHARTS-JS][SID:{sid}] 获取charts.js失败: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"获取charts.js失败: {str(e)}")
+
+
+@router.post("/restore_charts_js")
+async def restore_charts_js(
+    session_dir: str = Form(...),
+    content: str = Form(...)
+):
+    """
+    恢复charts.js内容（用于取消编辑时恢复）
+    Args:
+        session_dir: 会话目录
+        content: 要恢复的charts.js内容
+    Returns:
+        dict: 恢复结果
+    """
+    sid = session_dir.split("/")[-1]
+    logger.info(f"[PPT-RESTORE-CHARTS-JS][SID:{sid}] 恢复charts.js内容")
+    
+    try:
+        session_path = Path(session_dir)
+        if not session_path.exists():
+            raise HTTPException(status_code=400, detail="会话目录不存在")
+        
+        charts_js_path = session_path / "charts.js"
+        
+        # 如果content为空且文件存在，删除文件
+        if not content:
+            if charts_js_path.exists():
+                charts_js_path.unlink()
+                logger.info(f"[PPT-RESTORE-CHARTS-JS][SID:{sid}] charts.js已删除（恢复为空）")
+            return {
+                "status": "success",
+                "message": "charts.js已恢复（删除）"
+            }
+        
+        # 写入备份的内容
+        with open(charts_js_path, "w", encoding="utf-8") as f:
+            f.write(content)
+        
+        logger.info(f"[PPT-RESTORE-CHARTS-JS][SID:{sid}] charts.js恢复成功, 长度: {len(content)}")
+        return {
+            "status": "success",
+            "message": "charts.js恢复成功"
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"[PPT-RESTORE-CHARTS-JS][SID:{sid}] 恢复charts.js失败: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"恢复charts.js失败: {str(e)}")

@@ -312,6 +312,190 @@ export class PPTApiClient {
     return response.json();
   }
 
+  // ==================== 图片和图表编辑API ====================
+
+  /**
+   * 上传替换图片
+   */
+  async uploadImageReplace(
+    sessionDir: string,
+    oldFilename: string,
+    file: File
+  ): Promise<{
+    status: string;
+    message: string;
+    old_filename: string;
+    new_filename: string;
+    image_path: string;
+  }> {
+    const formData = new FormData();
+    formData.append('session_dir', sessionDir);
+    formData.append('image_filename', oldFilename);
+    formData.append('file', file);
+
+    const response = await fetch(`${this.baseUrl}/upload_image`, {
+      method: 'POST',
+      body: formData,
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({ detail: response.statusText }));
+      throw new Error(`上传图片失败: ${errorData.detail || response.statusText}`);
+    }
+
+    return response.json();
+  }
+
+  /**
+   * AI重新生成图片
+   */
+  async regenerateImage(
+    sessionDir: string,
+    prompt: string,
+    width: number = 1024,
+    height: number = 768
+  ): Promise<{
+    status: string;
+    message: string;
+    filename: string;
+    image_path: string;
+  }> {
+    const formData = new FormData();
+    formData.append('session_dir', sessionDir);
+    formData.append('prompt', prompt);
+    formData.append('width', width.toString());
+    formData.append('height', height.toString());
+
+    const response = await fetch(`${this.baseUrl}/regenerate_image`, {
+      method: 'POST',
+      body: formData,
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({ detail: response.statusText }));
+      throw new Error(`AI生成图片失败: ${errorData.detail || response.statusText}`);
+    }
+
+    return response.json();
+  }
+
+  /**
+   * 获取图表代码
+   */
+  async getChartCode(
+    sessionDir: string,
+    chartId: string
+  ): Promise<{
+    status: string;
+    chart_id: string;
+    chart_code: string;
+    found: boolean;
+  }> {
+    const formData = new FormData();
+    formData.append('session_dir', sessionDir);
+    formData.append('chart_id', chartId);
+
+    const response = await fetch(`${this.baseUrl}/get_chart_code`, {
+      method: 'POST',
+      body: formData,
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({ detail: response.statusText }));
+      throw new Error(`获取图表代码失败: ${errorData.detail || response.statusText}`);
+    }
+
+    return response.json();
+  }
+
+  /**
+   * 编辑图表（基于现有代码修改）
+   */
+  async editChart(
+    sessionDir: string,
+    chartId: string,
+    currentChartCode: string,
+    chartContainerHtml: string,
+    editPrompt: string,
+    model: string = 'Qwen3-235B_sort1'
+  ): Promise<{
+    status: string;
+    message: string;
+    chart_id: string;
+    chart_code: string;
+  }> {
+    const formData = new FormData();
+    formData.append('session_dir', sessionDir);
+    formData.append('chart_id', chartId);
+    formData.append('current_chart_code', currentChartCode);
+    formData.append('chart_container_html', chartContainerHtml);
+    formData.append('edit_prompt', editPrompt);
+    formData.append('model', model);
+
+    const response = await fetch(`${this.baseUrl}/edit_chart`, {
+      method: 'POST',
+      body: formData,
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({ detail: response.statusText }));
+      throw new Error(`图表编辑失败: ${errorData.detail || response.statusText}`);
+    }
+
+    return response.json();
+  }
+
+  /**
+   * 获取完整的charts.js内容（用于编辑模式备份）
+   */
+  async getChartsJs(sessionDir: string): Promise<{
+    status: string;
+    content: string;
+    exists: boolean;
+  }> {
+    const formData = new FormData();
+    formData.append('session_dir', sessionDir);
+
+    const response = await fetch(`${this.baseUrl}/get_charts_js`, {
+      method: 'POST',
+      body: formData,
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({ detail: response.statusText }));
+      throw new Error(`获取charts.js失败: ${errorData.detail || response.statusText}`);
+    }
+
+    return response.json();
+  }
+
+  /**
+   * 恢复charts.js内容（用于取消编辑时恢复）
+   */
+  async restoreChartsJs(
+    sessionDir: string,
+    content: string
+  ): Promise<{
+    status: string;
+    message: string;
+  }> {
+    const formData = new FormData();
+    formData.append('session_dir', sessionDir);
+    formData.append('content', content);
+
+    const response = await fetch(`${this.baseUrl}/restore_charts_js`, {
+      method: 'POST',
+      body: formData,
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({ detail: response.statusText }));
+      throw new Error(`恢复charts.js失败: ${errorData.detail || response.statusText}`);
+    }
+
+    return response.json();
+  }
+
   /**
    * 处理流式响应
    */
