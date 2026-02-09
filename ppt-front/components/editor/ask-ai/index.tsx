@@ -1246,6 +1246,10 @@ const generateOutlineFromFile = async () => {
               setUserEditedOutline={setUserEditedOutline}
               mode={mode}
               isRestoringCheckpointRef={isRestoringCheckpointRef}  // ✅ 传递恢复检查点标志位
+              setSelectedTemplate={setSelectedTemplate}  // ✅ 传递模板选择设置函数，用于检查点恢复时还原模板
+              setUploadedFile={setUploadedFile}  // ✅ 传递上传文件设置函数，用于检查点恢复时还原文件信息
+              setPptStage={setPptStage}  // ✅ 传递工作流阶段设置函数，用于检查点恢复时还原阶段状态
+              setCurrentSession={setCurrentSession}  // ✅ 传递会话设置函数，用于检查点恢复时还原会话信息
             />
             <FileUpload
               mode={mode}

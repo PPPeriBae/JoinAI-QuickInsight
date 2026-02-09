@@ -127,6 +127,10 @@ export function History({
   setUserEditedOutline,
   mode = "ui",
   isRestoringCheckpointRef,
+  setSelectedTemplate,
+  setUploadedFile,
+  setPptStage,
+  setCurrentSession,
 }: {
   history: HtmlHistory[];
   setHtml: (html: string) => void;
@@ -136,6 +140,10 @@ export function History({
   setUserEditedOutline?: (outline: TreeNode[]) => void;
   mode?: "ui" | "ppt";
   isRestoringCheckpointRef?: React.MutableRefObject<boolean>;  // ✅ 新增：恢复检查点标志位
+  setSelectedTemplate?: (template: string) => void;  // ✅ 新增：恢复检查点时还原模板
+  setUploadedFile?: React.Dispatch<React.SetStateAction<File | null>>;  // ✅ 新增：恢复检查点时还原上传文件
+  setPptStage?: React.Dispatch<React.SetStateAction<'upload' | 'outline' | 'editing' | 'generating' | 'preview'>>;  // ✅ 新增：恢复检查点时还原工作流阶段
+  setCurrentSession?: React.Dispatch<React.SetStateAction<{sessionDir: string; prompt: string} | null>>;  // ✅ 新增：恢复检查点时还原会话信息
 }) {
   const [groupedHistory, setGroupedHistory] = useState<GroupedHistory[]>([]);
 
@@ -176,6 +184,34 @@ export function History({
       const baseSessionDir = item.sessionDir?.split('_edit_')[0];
       if (baseSessionDir && setSessionDir) {
         setSessionDir(baseSessionDir);
+      }
+
+      // ✅ 恢复模板ID
+      if (item.templateId && setSelectedTemplate) {
+        setSelectedTemplate(item.templateId);
+      }
+
+      // ✅ 恢复上传文件（用文件名创建占位 File 对象，使对话框正确显示上传文件名）
+      if (setUploadedFile) {
+        if (item.uploadedFileName) {
+          // 使用保存的原始上传文件名
+          setUploadedFile(new File([], item.uploadedFileName));
+        }
+        // 旧检查点没有 uploadedFileName，无法获取真实文件名，不设置假文件名
+      }
+
+      // ✅ 恢复工作流阶段（从 pptStatus 推导）
+      if (setPptStage) {
+        if (item.pptStatus === 'done') {
+          setPptStage('preview');
+        } else if (item.pptStatus === 'outlining') {
+          setPptStage('editing');
+        }
+      }
+
+      // ✅ 恢复会话信息（用于下载按钮可用）
+      if (baseSessionDir && setCurrentSession) {
+        setCurrentSession({ sessionDir: baseSessionDir, prompt: item.prompt });
       }
 
       // ✅ 立即更新 userEditedOutline 和 outline
