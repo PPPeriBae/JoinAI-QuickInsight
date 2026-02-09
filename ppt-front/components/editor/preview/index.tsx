@@ -222,6 +222,8 @@ export const Preview = ({
   const [selectedElement, setSelectedElement] = useState<Element | null>(null);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [selectionRange, setSelectionRange] = useState<Range | null>(null);
+  // ✅ 使用 ref 同步保存选区，避免 React state 异步更新导致按钮点击时选区丢失
+  const selectionRangeRef = useRef<Range | null>(null);
   const [showColorPicker, setShowColorPicker] = useState(false);
   // ✅ 【问题5修复】添加保存状态，防止重复点击
   const [isSaving, setIsSaving] = useState(false);
@@ -1355,8 +1357,11 @@ ${bodyEndScripts}
     iframeDoc.addEventListener('selectionchange', () => {
         const sel = iframeDoc.getSelection();
         if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
-            setSelectionRange(sel.getRangeAt(0).cloneRange());
+            const cloned = sel.getRangeAt(0).cloneRange();
+            selectionRangeRef.current = cloned;
+            setSelectionRange(cloned);
         } else {
+            // ✅ 不清空 ref，保留最后一次有效选区，供按钮点击时使用
             setSelectionRange(null);
         }
     }, { signal });
@@ -1618,16 +1623,19 @@ ${bodyEndScripts}
     if (!iframeWin) return;
     iframeWin.focus();
 
+    // ✅ 优先使用 ref 中同步保存的选区（避免 React state 异步更新导致丢失）
+    const rangeToRestore = selectionRangeRef.current || selectionRange;
     const sel = iframeWin.getSelection();
-    if (selectionRange && sel) {
+    if (rangeToRestore && sel) {
         sel.removeAllRanges();
-        sel.addRange(selectionRange);
+        sel.addRange(rangeToRestore);
     }
 
     // 限制只能使用特定的命令，生成允许的HTML标签
     switch (command) {
       case 'bold':
         // 自定义加粗/解除粗体逻辑
+        // ✅ 使用 execCommand('insertHTML') 替代直接 DOM 操作，确保被浏览器 undo 栈记录，支持撤销
         const computedStyle = getSelectionComputedStyle(iframeWin);
         const isBold = computedStyle && (
           computedStyle.fontWeight === 'bold' || 
@@ -1637,15 +1645,41 @@ ${bodyEndScripts}
         if (isBold) {
           // 当前是粗体，需要解除粗体
           if (isSelectionInTag(iframeWin, 'b')) {
-            // 存在 <b> 标签，移除它
-            removeTagFromSelection(iframeWin, 'b');
+            // 存在 <b> 标签，选中整个 <b> 标签后用其内容替换
+            const boldSel = iframeWin.getSelection();
+            if (boldSel && boldSel.rangeCount > 0) {
+              let bElement: Node | null = boldSel.getRangeAt(0).commonAncestorContainer;
+              if (bElement && bElement.nodeType === Node.TEXT_NODE) bElement = (bElement as ChildNode).parentElement;
+              while (bElement && (bElement as Element).tagName?.toLowerCase() !== 'b') {
+                bElement = (bElement as HTMLElement).parentElement;
+              }
+              if (bElement) {
+                const newRange = iframeWin.document.createRange();
+                newRange.selectNode(bElement);
+                boldSel.removeAllRanges();
+                boldSel.addRange(newRange);
+                iframeWin.document.execCommand('insertHTML', false, (bElement as Element).innerHTML);
+              }
+            }
           } else {
             // CSS粗体，添加 font-weight: normal
-            wrapSelectionWithTag(iframeWin, 'font', { style: 'font-weight: normal;' });
+            const normalSel = iframeWin.getSelection();
+            if (normalSel && normalSel.rangeCount > 0 && !normalSel.getRangeAt(0).collapsed) {
+              const fragment = normalSel.getRangeAt(0).cloneContents();
+              const tempDiv = iframeWin.document.createElement('div');
+              tempDiv.appendChild(fragment);
+              iframeWin.document.execCommand('insertHTML', false, `<font style="font-weight: normal;">${tempDiv.innerHTML}</font>`);
+            }
           }
         } else {
           // 当前不是粗体，添加 <b> 标签
-          wrapSelectionWithTag(iframeWin, 'b');
+          const addSel = iframeWin.getSelection();
+          if (addSel && addSel.rangeCount > 0 && !addSel.getRangeAt(0).collapsed) {
+            const fragment = addSel.getRangeAt(0).cloneContents();
+            const tempDiv = iframeWin.document.createElement('div');
+            tempDiv.appendChild(fragment);
+            iframeWin.document.execCommand('insertHTML', false, `<b>${tempDiv.innerHTML}</b>`);
+          }
         }
         break;
       case 'italic':
@@ -1673,7 +1707,9 @@ ${bodyEndScripts}
     }
     
     if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
-      setSelectionRange(sel.getRangeAt(0).cloneRange());
+      const cloned = sel.getRangeAt(0).cloneRange();
+      selectionRangeRef.current = cloned;
+      setSelectionRange(cloned);
     } else {
       setSelectionRange(null);
     }

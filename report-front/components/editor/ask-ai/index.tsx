@@ -1189,6 +1189,7 @@ export function AskAI({
             <History
               history={htmlHistory}
               setHtml={setHtml}
+              disabled={isAiWorking}
             />
             <Settings
               provider={provider as string}

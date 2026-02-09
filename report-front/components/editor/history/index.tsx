@@ -48,13 +48,21 @@ import {
   PopoverTrigger,
 } from "../../ui/popover";
 import { Button } from "../../ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "../../ui/tooltip";
 
 export function History({
   history,
   setHtml,
+  disabled = false,
 }: {
   history: HtmlHistory[];
   setHtml: (html: string) => void;
+  disabled?: boolean;
 }) {
   return (
     <Popover>
@@ -97,18 +105,32 @@ export function History({
                     </span>
                   </div>
                 </div>
-                <Button
-                  variant="sky"
-                  size="xs"
-                  onClick={() => {
-                    // 清理历史记录中的HTML，确保没有额外的文本
-                    const cleanedHtml = cleanAIResponse(item.html);
-                    setHtml(cleanedHtml);
-                    toast.success('已恢复历史状态');
-                  }}
-                >
-                  选择
-                </Button>
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span>
+                        <Button
+                          variant="sky"
+                          size="xs"
+                          disabled={disabled}
+                          onClick={() => {
+                            // 清理历史记录中的HTML，确保没有额外的文本
+                            const cleanedHtml = cleanAIResponse(item.html);
+                            setHtml(cleanedHtml);
+                            toast.success('已恢复历史状态');
+                          }}
+                        >
+                          选择
+                        </Button>
+                      </span>
+                    </TooltipTrigger>
+                    {disabled && (
+                      <TooltipContent align="end" className="bg-popover text-xs text-popover-foreground py-1 px-2 rounded-md -translate-y-0.5">
+                        <p>AI 生成中，请稍候...</p>
+                      </TooltipContent>
+                    )}
+                  </Tooltip>
+                </TooltipProvider>
               </li>
             ))}
           </ul>

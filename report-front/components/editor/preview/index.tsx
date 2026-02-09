@@ -594,7 +594,7 @@ export const Preview = ({
 
           // 清理文件名中的特殊字符
           const sanitizedQuery = query
-            ? query.replace(/[/\\:*?"<>|]/g, '_')
+            ? query.replace(/[/\\:*?"<>|]/g, '_').replace(/\.(pdf|docx?|markdown|md|txt|pptx?|xlsx?|csv|rtf)$/i, '')
             : 'report';
           a.download = `${sanitizedQuery}.jpg`;
 
