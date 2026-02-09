@@ -1,5 +1,6 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import { Check, AlertCircle, Loader2, FileText } from "lucide-react";
 import * as LucideIcons from "lucide-react";
 import classNames from "classnames";
@@ -55,7 +56,22 @@ function StatusIcon({ status }: { status: TaskStatus }) {
 
 export function TaskItemComponent({ task, isLast, sources, onShowSources }: TaskItemProps) {
   const Icon = getIcon(task.icon || 'Circle');
-  
+
+  // 用于强制重新渲染的状态（当任务运行时，每秒更新一次）
+  const [, setTick] = useState(0);
+
+  // 当任务状态为 running 时，启动定时器每秒更新一次
+  useEffect(() => {
+    if (task.status === 'running') {
+      const timer = setInterval(() => {
+        setTick(prev => prev + 1);
+      }, 1000);
+
+      // 清理定时器
+      return () => clearInterval(timer);
+    }
+  }, [task.status]);
+
   // 计算耗时
   const getDuration = () => {
     if (!task.startTime) return null;
@@ -65,7 +81,7 @@ export function TaskItemComponent({ task, isLast, sources, onShowSources }: Task
     if (duration < 60) return `${duration}s`;
     return `${Math.floor(duration / 60)}m ${duration % 60}s`;
   };
-  
+
   const duration = getDuration();
   
   return (
