@@ -265,8 +265,7 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
         onReset={handleReset}
       />
       <main className="bg-background flex-1 max-lg:flex-col flex w-full max-lg:h-[calc(100%-82px)] relative">
-        {currentTab === "chat" && (
-          <>
+        <div style={{ display: currentTab === "chat" ? "contents" : "none" }}>
             <div
               ref={editor}
               className="bg-card relative flex-1 overflow-hidden h-full flex flex-col gap-2 pb-3"
@@ -355,8 +354,7 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
               ref={resizer}
               className="bg-border hover:bg-sky-500 active:bg-sky-500 w-1.5 cursor-col-resize h-full max-lg:hidden transition-colors"
             />
-          </>
-        )}
+        </div>
         <Preview
           html={html}
           isResizing={isResizing}
