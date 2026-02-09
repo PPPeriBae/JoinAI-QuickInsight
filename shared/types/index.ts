@@ -16,6 +16,8 @@ export interface HtmlHistory {
   outline?: TreeNode[];      // PPT大纲数据
   sessionDir?: string;       // 会话目录，用于下载
   pptStatus?: 'idle' | 'outlining' | 'generating' | 'done'; // PPT生成状态
+  templateId?: string;       // PPT模板ID，用于检查点恢复时还原模板
+  uploadedFileName?: string; // 上传的文件名，用于检查点恢复时显示文件信息
 }
 
 // ppt大纲数据结构

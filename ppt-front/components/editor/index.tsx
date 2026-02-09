@@ -151,6 +151,8 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
           outline: outline.length > 0 ? [...outline] : undefined,
           sessionDir: sessionDir,
           pptStatus: pptStatus,
+          templateId: selectedTemplate,  // ✅ 保存模板ID，避免覆写时丢失
+          uploadedFileName: uploadedFile?.name || undefined,  // ✅ 保存上传文件名
         };
         if (existingIndex !== -1) {
           // 如果找到相同sessionDir的记录，更新该记录
@@ -544,6 +546,8 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
         outline: [...outline],
         sessionDir: uniqueSessionDir,  // ✅ 使用唯一的 sessionDir
         pptStatus: 'done',
+        templateId: selectedTemplate,  // ✅ 保存当前模板ID，用于检查点恢复时还原模板
+        uploadedFileName: uploadedFile?.name || undefined,  // ✅ 保存上传文件名，用于检查点恢复时显示文件信息
       };
 
       if (existingIndex !== -1) {
@@ -558,10 +562,14 @@ export const AppEditor = ({ project }: { project?: Project | null }) => {
     });
 
     toast.success(type === 'generate' ? '已保存到历史记录' : 'PPT编辑已保存到历史记录');
-  }, [sessionDir, html, mode, outline, extractTitleFromHtml]);
+  }, [sessionDir, html, mode, outline, extractTitleFromHtml, selectedTemplate, uploadedFile]);
 
   // 统一的历史记录保存逻辑 - 当PPT状态变为done时保存
   useUpdateEffect(() => {
+    // ✅ 恢复检查点时跳过，避免不必要的覆写和误导提示
+    if (isRestoringCheckpoint.current) {
+      return;
+    }
     if (pptStatus === 'done') {
       saveCheckpoint('generate');
     }
