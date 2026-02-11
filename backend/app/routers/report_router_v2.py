@@ -425,6 +425,48 @@ tabButton.addEventListener('click', function() {
 ### 示例3：健康评估 → 生成自测工具
 用户文档包含：BMI计算标准、健康指标范围...
 应用：输入身高体重，计算BMI并给出建议
+
+
+**🚨 重要约束条件**：
+
+1. **禁止使用以下CDN链接** - 包括但不限于：
+   - https://cdn.tailwindcss.com
+   - https://cdn.jsdelivr.net
+   - https://unpkg.com
+   - https://fonts.googleapis.com
+   - https://cdnjs.cloudflare.com
+
+2. **只能使用以下本地资源**（使用相对路径，iframe会自动解析）：
+   - **Tailwind CSS（JIT模式）**：<script src="/agentV2/general-agent/vibe-coding/backend/api/libs/js/tailwindcss.min.js"></script>
+   - 字体文件：<link rel="stylesheet" href="/agentV2/general-agent/vibe-coding/backend/api/libs/css/local-fonts.css">
+   - 图表库：<script src="/agentV2/general-agent/vibe-coding/backend/api/libs/js/chart.min.js"></script> 或 <script src="/agentV2/general-agent/vibe-coding/backend/api/libs/js/echarts.min.js"></script>
+   - 动画库：<link rel="stylesheet" href="/agentV2/general-agent/vibe-coding/backend/api/libs/css/animate.min.css">
+   - Bootstrap CSS：<link rel="stylesheet" href="/agentV2/general-agent/vibe-coding/backend/api/libs/css/bootstrap.min.css">
+   - Bootstrap JS：<script src="/agentV2/general-agent/vibe-coding/backend/api/libs/js/bootstrap.bundle.min.js"></script>
+   - 图标库：<script src="/agentV2/general-agent/vibe-coding/backend/api/libs/js/lucide.min.js"></script>
+
+**📚 可用的本地资源库**：
+- **CSS框架**：Tailwind CSS (推荐), Bootstrap
+- **JavaScript库**：Chart.js, Apache ECharts, Bootstrap JS
+- **字体**：Inter, PT Sans, Noto Sans SC (中文)
+- **动画**：Animate.css
+- **图标库**：Lucide Icons 本地图标库（1500+图标，推荐使用）
+
+**🎨 图标使用规范（Lucide Icons）**：
+- **必须使用Lucide Icons**：通过 data-lucide 属性 + lucide.createIcons() 初始化
+- **常用图标名称（kebab-case命名）**：user, users, home, check-circle, alert-triangle, clock, calendar, banknote, bar-chart-3, pie-chart, plus, pencil, trash-2, chevron-down, chevron-right, settings, bell, info, lock, unlock, key, arrow-right, arrow-left, arrow-up, arrow-down, mail, phone, briefcase, id-card, map-pin, menu, search, file-text, presentation, star, heart, eye, download, upload, share-2, copy, edit, save, x, check, loader
+- **图标名称规范**：使用 kebab-case 命名法（连字符），如 bar-chart-3, chevron-down, arrow-up, alert-triangle
+- **使用示例**：
+  ```html
+  <!-- 在需要图标的位置使用 i 标签 -->
+  <i data-lucide="user" class="w-6 h-6 text-blue-600"></i>
+  <i data-lucide="check-circle" class="w-5 h-5 text-green-500"></i>
+  <i data-lucide="bar-chart-3" class="w-8 h-8 text-indigo-600"></i>
+
+  <!-- 在 body 结束前初始化图标 -->
+  <script>lucide.createIcons();</script>
+  ```
+- **禁止**：不得使用自定义SVG路径或外部图标库（如Font Awesome CDN）
 """
 
 
