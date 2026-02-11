@@ -379,12 +379,16 @@ body img {
   max-width: 100%;
   overflow: auto;
   cursor: zoom-out;
+  display: flex;
+  justify-content: center;
+  align-items: center;
 }
 
 .image-container.expanded img {
   max-height: none;
   width: auto !important;
   max-width: none;
+  margin: 0 !important;
 }
 
 /* 展开后显示缩小图标 */

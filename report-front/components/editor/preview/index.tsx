@@ -553,6 +553,29 @@ export const Preview = ({
 
       console.log(`[SaveLongImage] 临时移除了 ${containerInfo.length} 个 .image-container 容器`);
 
+      // ========== 步骤 1.5：临时隐藏闪应用元素 ==========
+      // 需要同时处理两种情况：
+      // 1. 占位符还在（#APP_PLACEHOLDER）
+      // 2. 已替换为实际应用（#app-section）
+      const appPlaceholder = doc.getElementById('APP_PLACEHOLDER');
+      const appSection = doc.getElementById('app-section');
+      let originalAppPlaceholderDisplay: string | null = null;
+      let originalAppSectionDisplay: string | null = null;
+
+      if (appPlaceholder) {
+        // 保存并隐藏占位符
+        originalAppPlaceholderDisplay = (appPlaceholder as HTMLElement).style.display;
+        (appPlaceholder as HTMLElement).style.display = 'none';
+        console.log('[SaveLongImage] 临时隐藏了闪应用占位符');
+      }
+
+      if (appSection) {
+        // 保存并隐藏已替换的闪应用
+        originalAppSectionDisplay = (appSection as HTMLElement).style.display;
+        (appSection as HTMLElement).style.display = 'none';
+        console.log('[SaveLongImage] 临时隐藏了闪应用section');
+      }
+
       // ========== 步骤 2：等待所有图片加载完成 ==========
       // 注意：图片 URL 已经是代理 URL（后端返回的），不需要再替换
       await waitForImages(doc);
@@ -581,9 +604,23 @@ export const Preview = ({
           info.parent.appendChild(info.container);
         }
         info.container.appendChild(info.img);
+
+        // 清除图片可能被添加的内联样式，让CSS样式重新生效
+        info.img.removeAttribute('style');
       });
 
       console.log('[SaveLongImage] 恢复原始状态完成');
+
+      // 恢复闪应用元素显示
+      if (appPlaceholder && originalAppPlaceholderDisplay !== null) {
+        (appPlaceholder as HTMLElement).style.display = originalAppPlaceholderDisplay;
+        console.log('[SaveLongImage] 恢复闪应用占位符显示');
+      }
+
+      if (appSection && originalAppSectionDisplay !== null) {
+        (appSection as HTMLElement).style.display = originalAppSectionDisplay;
+        console.log('[SaveLongImage] 恢复闪应用section显示');
+      }
 
       // ========== 步骤 5：下载长图 ==========
       canvas.toBlob((blob) => {
