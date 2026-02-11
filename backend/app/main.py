@@ -143,6 +143,22 @@ app.mount(
     name="ppt_files"
 )
 
+# 挂载libs静态文件服务，用于报告生成的闪应用访问本地资源（Chart.js、ECharts等）
+# 开发环境和Docker环境都使用相对路径
+from pathlib import Path
+libs_dir = Path(__file__).parent.parent.parent / "shared" / "public" / "libs"
+logging.info(f"[LIBS] 尝试挂载libs目录: {libs_dir}")
+logging.info(f"[LIBS] 目录是否存在: {libs_dir.exists()}")
+if libs_dir.exists():
+    app.mount(
+        "/agentV2/general-agent/vibe-coding/backend/api/libs",
+        StaticFiles(directory=str(libs_dir)),
+        name="libs_files"
+    )
+    logging.info(f"[LIBS] 成功挂载libs静态文件服务到: /agentV2/general-agent/vibe-coding/backend/api/libs")
+else:
+    logging.warning(f"[LIBS] libs目录不存在: {libs_dir}")
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(

@@ -84,11 +84,11 @@ SUPPORTED_EXTENSIONS = ['.pdf', '.docx', '.txt', '.md', '.markdown']
 
 # 支持的模型列表
 SUPPORTED_MODELS = [
-    "Pro/deepseek-ai/DeepSeek-V3.2-Exp",
+    "Pro/deepseek-ai/DeepSeek-V3.2",
     "Pro/deepseek-ai/DeepSeek-V3.1-Terminus",
     "DeepSeek-V3", "DeepSeek-R1", "qwen3_coder", "Qwen3-235B_sort1"
 ]
-DEFAULT_MODEL = "Pro/deepseek-ai/DeepSeek-V3.2-Exp"
+DEFAULT_MODEL = "Pro/deepseek-ai/DeepSeek-V3.2"
 
 # 交互式应用占位符HTML
 APP_PLACEHOLDER_HTML = """
@@ -172,6 +172,48 @@ IFRAME_HTML_TEMPLATE = Template('''
         min-height: 100% !important;
         border-radius: 0 !important;
     }
+
+    /* Loading 样式 */
+    .app-loading {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        background: white;
+        border-radius: 8px;
+        z-index: 5;
+        transition: opacity 0.3s ease;
+    }
+
+    .app-loading.hidden {
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    .spinner {
+        width: 48px;
+        height: 48px;
+        border: 4px solid #e5e7eb;
+        border-top-color: #3b82f6;
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+        to { transform: rotate(360deg); }
+    }
+
+    .loading-text {
+        margin-top: 16px;
+        color: #6b7280;
+        font-size: 14px;
+        font-weight: 500;
+    }
 </style>
 
 <!-- 交互式应用 -->
@@ -190,8 +232,14 @@ IFRAME_HTML_TEMPLATE = Template('''
         </svg>
         返回
     </button>
-    
-    <iframe 
+
+    <!-- Loading 提示 -->
+    <div id="app-loading" class="app-loading">
+        <div class="spinner"></div>
+        <div class="loading-text">正在加载交互式应用...</div>
+    </div>
+
+    <iframe
         id="app-iframe"
         class="app-iframe"
         src="$app_iframe_url"
@@ -200,17 +248,58 @@ IFRAME_HTML_TEMPLATE = Template('''
 </section>
 
 <script>
+(function() {
+    // 监听iframe加载完成，隐藏loading
+    const appIframe = document.getElementById('app-iframe');
+    const appLoading = document.getElementById('app-loading');
+    let loadingHidden = false;
+
+    // 隐藏loading的函数
+    function hideLoading(reason) {
+        if (loadingHidden) return;
+        loadingHidden = true;
+
+        console.log('[Flash App] 隐藏loading，原因:', reason);
+
+        // 延迟一点再隐藏，让过渡更平滑
+        setTimeout(function() {
+            appLoading.classList.add('hidden');
+            // 完全隐藏后移除元素
+            setTimeout(function() {
+                appLoading.style.display = 'none';
+            }, 300);
+        }, 200);
+    }
+
+    // 监听来自iframe的postMessage
+    window.addEventListener('message', function(event) {
+        if (event.data && event.data.type === 'FLASH_APP_READY') {
+            console.log('[Flash App] 收到iframe ready消息');
+            hideLoading('应用加载完成');
+        }
+    });
+
+    // 超时保护：5秒后强制隐藏loading（本地资源加载很快，5秒足够）
+    setTimeout(function() {
+        if (!loadingHidden) {
+            console.warn('[Flash App] 超时保护触发');
+            hideLoading('超时保护');
+        }
+    }, 5000);
+
+    // 展开/收起按钮逻辑
     document.getElementById('expand-btn').addEventListener('click', function() {
         document.getElementById('app-section').classList.add('fullscreen');
         document.getElementById('expand-btn').style.display = 'none';
         document.getElementById('collapse-btn').style.display = 'flex';
     });
-    
+
     document.getElementById('collapse-btn').addEventListener('click', function() {
         document.getElementById('app-section').classList.remove('fullscreen');
         document.getElementById('expand-btn').style.display = 'flex';
         document.getElementById('collapse-btn').style.display = 'none';
     });
+})();
 </script>
 ''')
 
@@ -239,15 +328,89 @@ GEN_APP_SYSTEM_PROMPT = """你是一个专业的移动端网页应用开发助�
   2. 必须包含完整的 HTML 文件（从 <!DOCTYPE html> 开始）
   3. 移动端优先（viewport meta, 响应式设计）
   4. 单文件实现（CSS 和 JS 内联在 HTML 中）
-  5. 可使用 CDN 引入必要库（如 Chart.js, ECharts）
+  5. **本地资源使用规范**（重要）：
+     - 必须使用本地资源，禁止使用任何CDN
+     - Chart.js: `<script src="/agentV2/general-agent/vibe-coding/backend/api/libs/js/chart.min.js"></script>`
+     - ECharts: `<script src="/agentV2/general-agent/vibe-coding/backend/api/libs/js/echarts.min.js"></script>`
+     - 使用绝对路径，确保资源能正确加载
   6. 简洁美观，交互流畅
   7. 中文界面
+  8. **必须在页面完全加载后发送 postMessage 通知父页面**：
+     - 在所有外部资源（CDN库）加载完成后
+     - 在所有图表/组件初始化完成后
+     - 发送代码：`window.parent.postMessage({type: 'FLASH_APP_READY'}, '*');`
+     - 建议在 window.onload 或所有初始化完成后调用
 
 ## 重要：禁止输出
 - ❌ 不要输出 "以下是..." "这是一个..." 等解释性文字
 - ❌ 不要使用 Markdown 代码块（如 ```html）
 - ❌ 不要在 HTML 前后添加任何说明
 - ✅ 直接输出完整的 HTML 代码，或者 <!-- NO_APP_NEEDED -->
+
+## 代码模板（使用 Chart.js 时参考）
+```javascript
+// 在 <head> 中引入本地资源
+<script src="/agentV2/general-agent/vibe-coding/backend/api/libs/js/chart.min.js"></script>
+
+// 在 <script> 中初始化
+window.addEventListener('load', function() {
+    if (typeof Chart === 'undefined') {
+        console.error('Chart.js 加载失败');
+        document.body.innerHTML = '<div style="padding:20px;text-align:center;">图表库加载失败，请刷新重试</div>';
+        window.parent.postMessage({type: 'FLASH_APP_READY'}, '*');
+        return;
+    }
+
+    // 初始化图表
+    const ctx = document.getElementById('myChart').getContext('2d');
+    new Chart(ctx, { /* 配置 */ });
+
+    // 所有初始化完成后通知父页面
+    window.parent.postMessage({type: 'FLASH_APP_READY'}, '*');
+});
+```
+
+## 图表更新最佳实践（重要）
+如果应用中有图表，且需要在标签切换、窗口调整等场景下重新绘制图表，必须：
+
+1. **在全局作用域保存计算结果**：
+```javascript
+// 全局变量保存计算结果
+let calculationResult = null;
+
+function calculate() {
+    // 执行计算
+    const result = { /* 计算结果 */ };
+
+    // 保存到全局变量
+    calculationResult = result;
+
+    // 更新图表
+    updateChart(result);
+}
+
+function updateChart(data) {
+    // 检查参数
+    if (!data) {
+        console.warn('updateChart: 缺少数据参数');
+        return;
+    }
+
+    // 绘制图表
+    // ...
+}
+
+// 标签切换时使用保存的数据
+tabButton.addEventListener('click', function() {
+    if (calculationResult) {
+        updateChart(calculationResult);
+    }
+});
+```
+
+2. **避免无参数调用图表更新函数**：
+   - ❌ 错误：`updateChart()` - 没有传递数据参数
+   - ✅ 正确：`updateChart(savedData)` - 使用保存的数据
 
 ## 示例
 

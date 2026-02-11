@@ -307,6 +307,7 @@ start_backend() {
         -e NODE_ENV=${NODE_ENV:-development} \
         -e PORT=${BACKEND_PORT} \
         -v $(pwd)/backend:/app/backend \
+        -v $(pwd)/shared:/app/shared:ro \
         -v $(pwd)/data/db:/data/db \
         -v $(pwd)/data/logs:/app/logs \
         --restart unless-stopped \
