@@ -2705,7 +2705,7 @@ async for chunk in _generate_html_stream_v3(...):
 
 #### **Report 助手 - 两阶段生成 API 测试通过**
 - ✅ 使用公网 SiliconFlow API 测试成功
-  - **测试模型**：`Pro/deepseek-ai/DeepSeek-V3.2-Exp`
+  - **测试模型**：`Pro/deepseek-ai/DeepSeek-V3.2`
   - **测试场景**：纯搜索模式（无文件上传）
   - **测试查询**：`简述人工智能`
 - **验证结果**：
@@ -2990,7 +2990,7 @@ async for chunk in _generate_html_stream_v3(...):
 #### **公网 LLM API 支持 - SiliconFlow 集成**
 - ✅ 新增 SiliconFlow 公网 API 支持，方便本地开发测试
   - **可用模型**：
-    - DeepSeek V3.2（SiliconFlow）- `Pro/deepseek-ai/DeepSeek-V3.2-Exp`
+    - DeepSeek V3.2（SiliconFlow）- `Pro/deepseek-ai/DeepSeek-V3.2`
     - DeepSeek V3.1 Terminus（SiliconFlow）- `Pro/deepseek-ai/DeepSeek-V3.1-Terminus`
   - **使用方式**：
     - 在前端模型选择器中选择对应的 SiliconFlow 模型
@@ -2998,7 +2998,7 @@ async for chunk in _generate_html_stream_v3(...):
   - **配置方式**：
     - 在 `.env` 文件中配置 `SILICONFLOW_BASE_URL` 和 `SILICONFLOW_API_KEY`
     - 默认 Base URL: `https://api.siliconflow.cn/v1`
-    - 默认模型: `deepseek-ai/DeepSeek-V3.2-Exp`
+    - 默认模型: `deepseek-ai/DeepSeek-V3.2`
   - **技术实现**：
     - 公网 API 使用简单的 Bearer Token 鉴权（区别于内网 HMAC 签名）
     - 在 `juzhi_llm_api.py` 中通过 `provider` 字段区分公网/内网 API

@@ -44,7 +44,7 @@ export const MODELS: Model[] = [
   },
   // ========== 公网 API：SiliconFlow ==========
   {
-    value: "Pro/deepseek-ai/DeepSeek-V3.2-Exp",
+    value: "Pro/deepseek-ai/DeepSeek-V3.2",
     label: "DeepSeek V3.2（SiliconFlow）",
     providers: ["siliconflow"],
     autoProvider: "siliconflow",
