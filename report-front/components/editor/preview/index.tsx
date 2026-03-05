@@ -149,7 +149,7 @@ export const Preview = ({
     isReportIframeInitializedRef.current = true;
   }, [baseUrl, iframeRef]);
 
-  // Report 模式：更新 iframe 内容（使用累积的完整内容，避免不完整 HTML 片段解析问题）
+  // Report 模式：更新 iframe 内容（全量替换 + 占位符检测）
   const updateIframeContent = useCallback((accumulatedContent: string) => {
     if (!iframeRef?.current?.contentDocument) {
       console.warn('[Report-Iframe] 无法更新内容：iframe 不可用');
@@ -158,26 +158,76 @@ export const Preview = ({
 
     const doc = iframeRef.current.contentDocument;
     const container = doc.getElementById('report-content-container');
-
-    if (container) {
-      // 使用 innerHTML 设置累积的完整内容（而不是 insertAdjacentHTML 追加片段）
-      // 这样可以避免不完整 HTML 片段（如 "<div "）被错误解析的问题
-      container.innerHTML = accumulatedContent;
-
-      // 触发 lucide 图标渲染
-      const win = iframeRef.current.contentWindow as any;
-      if (win?.lucide?.createIcons) {
-        win.lucide.createIcons();
-      }
-      // 滚动到底部
-      win?.scrollTo(0, doc.body.scrollHeight);
-    } else {
-      // 如果找不到 container，尝试直接设置 body
-      console.warn('[Report-Iframe] 未找到 report-content-container, 尝试设置到 body');
-      if (doc.body) {
-        doc.body.innerHTML = accumulatedContent;
-      }
+    if (!container) {
+      console.warn('[Report-Iframe] 未找到 report-content-container');
+      return;
     }
+
+    // 检测是否有未闭合的表格
+    const tableOpens = (accumulatedContent.match(/<table[^>]*>/g) || []).length;
+    const tableCloses = (accumulatedContent.match(/<\/table>/g) || []).length;
+    const hasUnclosedTable = tableOpens > tableCloses;
+
+    // 检测是否有未闭合的卡片
+    const cardPattern = /<div\s+class="simple-block"[^>]*>/g;
+    const cardMatches = accumulatedContent.match(cardPattern);
+    let hasUnclosedCard = false;
+
+    if (cardMatches) {
+      // 从最后一个卡片开始位置检测是否闭合
+      const lastCardIndex = accumulatedContent.lastIndexOf(cardMatches[cardMatches.length - 1]);
+      const contentAfterLastCard = accumulatedContent.slice(lastCardIndex);
+      const divsAfter = (contentAfterLastCard.match(/<div/g) || []).length;
+      const closeDivsAfter = (contentAfterLastCard.match(/<\/div>/g) || []).length;
+      hasUnclosedCard = divsAfter > closeDivsAfter;
+    }
+
+    // 检测是否需要占位符
+    const needsPlaceholder = hasUnclosedTable || hasUnclosedCard;
+    const placeholderType = hasUnclosedTable ? 'table' : 'card';
+
+    // 检查 DOM 中是否已有占位符
+    const existingPlaceholder = container.querySelector('.placeholder-skeleton');
+
+    if (needsPlaceholder) {
+      // 需要占位符
+      if (!existingPlaceholder) {
+        // 占位符不存在，需要创建
+        // 找到未完成元素的开始位置
+        let cutIndex = -1;
+        if (hasUnclosedTable) {
+          cutIndex = accumulatedContent.lastIndexOf('<table');
+        } else if (hasUnclosedCard) {
+          const cardPattern = /<div\s+class="simple-block"[^>]*>/g;
+          let match;
+          while ((match = cardPattern.exec(accumulatedContent)) !== null) {
+            cutIndex = match.index;
+          }
+        }
+
+        if (cutIndex !== -1) {
+          // 截取已完成的内容
+          const completedContent = accumulatedContent.substring(0, cutIndex);
+          // 创建占位符
+          const placeholderHtml = `<div class="placeholder-skeleton placeholder-${placeholderType}"></div>`;
+          // 设置内容
+          container.innerHTML = completedContent + placeholderHtml;
+        }
+      }
+      // 如果占位符已存在，不做任何操作，保持占位符 DOM 不变
+    } else {
+      // 不需要占位符，全量替换（会移除占位符）
+      container.innerHTML = accumulatedContent;
+    }
+
+    // 触发 lucide 图标渲染
+    const win = iframeRef.current.contentWindow as any;
+    if (win?.lucide?.createIcons) {
+      win.lucide.createIcons();
+    }
+
+    // 滚动到底部
+    win?.scrollTo(0, doc.body.scrollHeight);
   }, [iframeRef]);
 
   // Report 模式：设置标题

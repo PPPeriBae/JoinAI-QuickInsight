@@ -172,7 +172,8 @@ table {
   border-collapse: collapse;
   margin: 1rem 0;
   font-size: 0.9rem;
-  transition: background-color 0.3s;
+  min-height: 100px;
+  transition: all 0.2s ease;
 }
 
 /* 浅色主题下的表格样式 */
@@ -439,4 +440,33 @@ body img {
   max-width: min(720px, 100%);
   margin: 28px auto;
   border-radius: 10px;
+}
+
+/* ===== 占位符骨架屏样式（Shimmer 效果）===== */
+.placeholder-skeleton {
+  min-height: 200px;
+  border-radius: 8px;
+  margin: 1rem 0;
+  background: linear-gradient(
+    90deg,
+    #f0f0f0 0%,
+    #e0e0e0 20%,
+    #f0f0f0 40%,
+    #f0f0f0 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.5s ease-in-out infinite;
+}
+
+.placeholder-skeleton.placeholder-card {
+  min-height: 160px;
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
 }
