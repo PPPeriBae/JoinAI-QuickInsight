@@ -8,11 +8,12 @@ import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip
 interface FileUploadProps {
   mode: "ui" | "ppt" | "report";
   disabled?: boolean;
+  hasUserInput?: boolean; // 是否有用户输入（用于显示警告）
   // --- MODIFIED: 回调函数现在直接接收 File 对象 ---
   onFileUpload: (file: File) => void;
 }
 
-export function FileUpload({ mode, disabled = false, onFileUpload }: FileUploadProps) {
+export function FileUpload({ mode, disabled = false, hasUserInput = false, onFileUpload }: FileUploadProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const isPPTMode = mode === "ppt";
@@ -93,14 +94,22 @@ export function FileUpload({ mode, disabled = false, onFileUpload }: FileUploadP
         </TooltipTrigger>
         <TooltipContent
           align="start"
-          className="bg-popover text-xs text-popover-foreground py-1 px-2 rounded-md -translate-y-0.5"
+          className={classNames(
+            "text-xs py-1 px-2 rounded-md -translate-y-0.5",
+            hasUserInput && isReportMode
+              ? "bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800"
+              : "bg-popover text-popover-foreground"
+          )}
         >
-          {isPPTMode 
-            ? "支持 PDF, DOCX, DOC, TXT, MD (最大30MB)" 
-            : isReportMode
-            ? "支持 PDF, DOCX, TXT, Markdown (最大10MB)"
-            : "仅在 PPT 或报告模式下可用"
-          }
+          {hasUserInput && isReportMode ? (
+            <span>⚠️ 上传文件后将切换为文件模式，当前问题将作为额外提示词</span>
+          ) : isPPTMode ? (
+            "支持 PDF, DOCX, DOC, TXT, MD (最大30MB)"
+          ) : isReportMode ? (
+            "支持 PDF, DOCX, TXT, Markdown (最大10MB)"
+          ) : (
+            "仅在 PPT 或报告模式下可用"
+          )}
         </TooltipContent>
       </Tooltip>
 

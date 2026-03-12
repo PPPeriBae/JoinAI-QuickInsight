@@ -1182,6 +1182,7 @@ export function AskAI({
             <FileUpload
               mode="report"
               disabled={isAiWorking}
+              hasUserInput={prompt.trim().length > 0}
               onFileUpload={handleFileUpload}
             />
           </div>
